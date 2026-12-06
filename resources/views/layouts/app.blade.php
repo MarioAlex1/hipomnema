@@ -130,18 +130,30 @@
                     </span>
                 </a>
 
-                <a href="#"
-                    class="flex items-center justify-between px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200 transition">
+                @php
+                    $isFlashcards = request()->routeIs('flashcards.*');
+                @endphp
+                <a href="{{ route('flashcards.revisar') }}"
+                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isFlashcards ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
                     <span class="flex items-center gap-2.5">
-                        <i data-lucide="layers" class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500"></i>
+                        <i data-lucide="layers"
+                            class="w-4 h-4 shrink-0 {{ $isFlashcards ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
                         <span>Flashcards</span>
                     </span>
+                    @if (($resumo['flashcards_hoje'] ?? 0) > 0)
+                        <span
+                            class="text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200/80 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/30 px-2 py-0.5 rounded-full">{{ $resumo['flashcards_hoje'] }}</span>
+                    @endif
                 </a>
 
-                <a href="#"
-                    class="flex items-center justify-between px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200 transition">
+                @php
+                    $isQuestoes = request()->routeIs('questoes.*');
+                @endphp
+                <a href="{{ route('questoes.index') }}"
+                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isQuestoes ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
                     <span class="flex items-center gap-2.5">
-                        <i data-lucide="circle-help" class="w-4 h-4 shrink-0 text-slate-400 dark:text-slate-500"></i>
+                        <i data-lucide="circle-help"
+                            class="w-4 h-4 shrink-0 {{ $isQuestoes ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
                         <span>Banco de Questões</span>
                     </span>
                 </a>

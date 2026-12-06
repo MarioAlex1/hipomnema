@@ -1,10 +1,177 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
+use App\Enums\CausaErro;
+use App\Models\Questao;
+use App\Models\RegistroErro;
+use App\Services\MotorRevisaoService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class QuestaoController extends Controller
 {
-    //
+    public function index(Request $request): View
+    {
+        $query = Questao::with(['conhecimento.pai', 'banca'])->latest();
+
+        if ($request->filled('conhecimento_id')) {
+            $query->where('conhecimento_id', $request->integer('conhecimento_id'));
+        }
+
+        if ($request->filled('banca_id')) {
+            $query->where('banca_id', $request->integer('banca_id'));
+        }
+
+        if ($request->string('status')->toString() === 'nao_resolvidas') {
+            $query->where('vezes_resolvidas', 0);
+        } elseif ($request->string('status')->toString() === 'erradas') {
+            $query->whereColumn('vezes_acertadas', '<', 'vezes_resolvidas');
+        }
+
+        return view('questoes.index', [
+            'questoes' => $query->paginate(15),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'conhecimento_id' => ['required', 'exists:conhecimentos,id'],
+            'banca_id'        => ['nullable', 'exists:bancas,id'],
+            'ano'             => ['nullable', 'integer', 'min:1990', 'max:2030'],
+            'orgao'           => ['nullable', 'string', 'max:120'],
+            'enunciado'       => ['required', 'string'],
+            'alternativas'    => ['required', 'array', 'min:2'],
+            'gabarito'        => ['required', 'string', 'max:5'],
+            'comentario'      => ['nullable', 'string'],
+            'imagem_arquivo'  => ['nullable', 'image', 'max:4096'],
+            'imagem_base64'   => ['nullable', 'string'],
+        ]);
+
+        // Filtra alternativas vazias e padroniza chaves (A, B, C, D, E)
+        $dados['alternativas'] = array_filter(
+            $dados['alternativas'],
+            fn ($texto) => filled($texto)
+        );
+        $dados['gabarito'] = strtoupper(trim($dados['gabarito']));
+
+        if ($request->hasFile('imagem_arquivo')) {
+            $dados['imagem_path'] = $request->file('imagem_arquivo')->store('questoes', 'public');
+        } elseif (! empty($dados['imagem_base64']) && str_starts_with($dados['imagem_base64'], 'data:image/')) {
+            $dados['imagem_path'] = $this->salvarBase64($dados['imagem_base64']);
+        }
+
+        unset($dados['imagem_arquivo'], $dados['imagem_base64']);
+
+        Questao::create($dados);
+
+        return back()->with('sucesso', 'Questão cadastrada no banco!');
+    }
+
+    public function importarJson(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'conhecimento_id' => ['required', 'exists:conhecimentos,id'],
+            'banca_id'        => ['nullable', 'exists:bancas,id'],
+            'payload_json'    => ['required', 'json'],
+        ]);
+
+        $lista = json_decode($dados['payload_json'], true);
+
+        if (! is_array($lista)) {
+            return back()->withErrors(['payload_json' => 'O JSON precisa ser um array de questões.']);
+        }
+
+        $importadas = 0;
+
+        DB::transaction(function () use ($lista, $dados, &$importadas): void {
+            foreach ($lista as $item) {
+                if (empty($item['enunciado']) || empty($item['alternativas']) || empty($item['gabarito'])) {
+                    continue;
+                }
+
+                Questao::create([
+                    'conhecimento_id' => $dados['conhecimento_id'],
+                    'banca_id'        => $dados['banca_id'] ?? null,
+                    'ano'             => $item['ano'] ?? null,
+                    'orgao'           => $item['orgao'] ?? null,
+                    'enunciado'       => $item['enunciado'],
+                    'alternativas'    => $item['alternativas'],
+                    'gabarito'        => strtoupper(trim((string) $item['gabarito'])),
+                    'comentario'      => $item['comentario'] ?? null,
+                ]);
+
+                $importadas++;
+            }
+        });
+
+        return back()->with('sucesso', "{$importadas} questões importadas em lote com sucesso!");
+    }
+
+    public function responder(Request $request, Questao $questao, MotorRevisaoService $motor): RedirectResponse
+    {
+        $dados = $request->validate([
+            'marcada'    => ['required', 'string', 'max:10'],
+            'causa_raiz' => ['nullable', 'string'],
+        ]);
+
+        $marcada = strtoupper(trim($dados['marcada']));
+        $acertou = $marcada === strtoupper(trim($questao->gabarito));
+
+        DB::transaction(function () use ($questao, $acertou, $marcada, $dados, $motor): void {
+            $questao->vezes_resolvidas++;
+            if ($acertou) {
+                $questao->vezes_acertadas++;
+            }
+            $questao->save();
+
+            $conhecimento = $questao->conhecimento;
+            $conhecimento->total_questoes++;
+
+            if ($acertou) {
+                $conhecimento->total_acertos++;
+                $conhecimento->save();
+            } else {
+                $conhecimento->save();
+
+                RegistroErro::create([
+                    'conhecimento_id'     => $questao->conhecimento_id,
+                    'banca_id'            => $questao->banca_id,
+                    'questao_id'          => $questao->id,
+                    'enunciado_resumido'  => Str::limit($questao->enunciado, 180),
+                    'alternativa_marcada' => $marcada,
+                    'gabarito'            => $questao->gabarito,
+                    'causa_raiz'          => $dados['causa_raiz'] ?: CausaErro::LACUNA_TEORICA->value,
+                    'conceito_chave'      => $questao->comentario ?: 'Revisar o conceito cobrado nesta questão.',
+                ]);
+
+                $motor->rebaixarParaD1($conhecimento);
+            }
+        });
+
+        return back()->with(
+            $acertou ? 'sucesso' : 'erro_questao',
+            $acertou
+                ? "Acertou! Gabarito {$questao->gabarito} confirmado."
+                : "Você marcou {$marcada}, mas o gabarito é {$questao->gabarito}. Erro enviado para o Caderno e assunto agendado para D1."
+        );
+    }
+
+    private function salvarBase64(string $dataUri): string
+    {
+        [$meta, $conteudo] = explode(',', $dataUri, 2);
+        $extensao = str_contains($meta, 'png') ? 'png' : 'jpg';
+        $caminho = 'questoes/' . Str::uuid() . '.' . $extensao;
+
+        Storage::disk('public')->put($caminho, base64_decode($conteudo));
+
+        return $caminho;
+    }
 }
