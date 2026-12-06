@@ -30,7 +30,7 @@ class Conhecimento extends Model
             'estado_dominio' => EstadoDominio::class,
             'intervalo_dias' => 'integer',
             'ultimo_estudo' => 'date',
-            'proxima_revisao' => 'integer',
+            'proxima_revisao' => 'date',
             'total_questoes' => 'integer',
             'total_acertos' => 'integer',
         ];
