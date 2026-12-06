@@ -148,7 +148,9 @@
                         </div>
 
                         @if ($isAtual)
-                            <button type="button" class="w-full mt-1 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
+                            <button type="button" 
+                            onclick="abrirModalPratica({{ $bloco->conhecimento_id }}, 'QUESTOES', {{ $bloco->id }})"
+                            class="w-full mt-1 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
                                 Registrar Sessão
                             </button>
                         @endif
@@ -203,7 +205,9 @@
                             <button type="button" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
                                 Revisar Flashcards ({{ $topico->flashcards_count ?? 0 }})
                             </button>
-                            <button type="button" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-medium transition">
+                            <button type="button" 
+                            onclick="abrirModalPratica({{ $topico->id }}, 'REVISAO_ATIVA')"
+                            class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-medium transition">
                                 Registrar Prática
                             </button>
                         </div>
@@ -240,7 +244,9 @@
                             </span>
                         </div>
 
-                        <button type="button" class="w-full py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">
+                        <button type="button" 
+                        onclick="abrirModalPratica({{ $item->conhecimento_id }}, 'TEORIA')"
+                        class="w-full py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">
                             Iniciar Estudo (D0)
                         </button>
                     </article>

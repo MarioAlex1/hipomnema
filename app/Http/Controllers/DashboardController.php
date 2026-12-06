@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\EstadoDominio;
+use App\Enums\CausaErro;
+use App\Models\Banca;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
 use App\Models\RegistroErro;
@@ -58,6 +60,9 @@ class DashboardController extends Controller
             'revisoesPendentes' => $revisoesPendentes,
             'metasHoje'         => $metasHoje,
             'errosPendentes'    => RegistroErro::where('superado', false)->count(),
+            'topicos'           => Conhecimento::with('pai')->whereNotNull('parent_id')->orderBy('titulo')->get(),
+            'bancas'            => Banca::orderBy('nome')->get(),
+            'causasErro'        => CausaErro::cases(),
         ]);
     }
 }
