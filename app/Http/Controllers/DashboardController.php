@@ -13,6 +13,8 @@ use App\Models\RegistroErro;
 use App\Models\SessaoPratica;
 use App\Services\CicloService;
 use App\Services\DiagnosticoService;
+use App\Services\MotorRevisaoService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
@@ -89,6 +91,15 @@ class DashboardController extends Controller
                 ->groupBy(fn ($item) => $item->data_planejada?->toDateString())
             : collect();
 
+        $revisoesPorDia = Conhecimento::whereNotNull('proxima_revisao')
+            ->where('estado_dominio', '!=', EstadoDominio::NAO_INICIADO)
+            ->whereBetween('proxima_revisao', [$hoje->toDateString(), $fimSemana->toDateString()])
+            ->toBase()
+            ->selectRaw('proxima_revisao, COUNT(*) as total')
+            ->groupBy('proxima_revisao')
+            ->pluck('total', 'proxima_revisao')
+            ->mapWithKeys(fn ($qtd, $dt) => [Carbon::parse((string) $dt)->toDateString() => (int) $qtd]);
+
         $semanaDias = [];
         for ($i = -2; $i <= 4; $i++) {
             $data = $hoje->copy()->addDays($i);
@@ -108,15 +119,18 @@ class DashboardController extends Controller
             $concluidosDia = $itensDia->count() - $pendentesDia;
 
             $semanaDias[] = [
-                'rotulo'     => $rotuloDia,
-                'data_fmt'   => $data->format('d/m'),
-                'is_hoje'    => $i === 0,
-                'is_passado' => $i < 0,
-                'is_futuro'  => $i > 0,
-                'minutos'    => (int) ($minutosPorDia[$chave] ?? 0),
-                'pendentes'  => $pendentesDia,
-                'concluidos' => $concluidosDia,
-                'total_dia'  => $itensDia->count(),
+                'rotulo'       => $rotuloDia,
+                'data_fmt'     => $data->format('d/m'),
+                'is_hoje'      => $i === 0,
+                'is_passado'   => $i < 0,
+                'is_futuro'    => $i > 0,
+                'minutos'      => (int) ($minutosPorDia[$chave] ?? 0),
+                'pendentes'    => $pendentesDia,
+                'concluidos'   => $concluidosDia,
+                'total_dia'    => $itensDia->count(),
+                'revisoes_dia' => $i === 0
+                    ? (int) $resumo['revisoes_hoje']
+                    : (int) ($revisoesPorDia[$chave] ?? 0),
             ];
         }
 
@@ -162,5 +176,20 @@ class DashboardController extends Controller
             'bancas'            => Banca::orderBy('nome')->get(),
             'causasErro'        => CausaErro::cases(),
         ]);
+    }
+
+    public function redistribuirRevisoes(MotorRevisaoService $motor): RedirectResponse
+    {
+        $objetivo = Objetivo::where('ativo', true)->first();
+        $resultado = $motor->redistribuirRevisoesAcumuladas($objetivo);
+
+        if ($resultado['redistribuidas'] === 0) {
+            return back()->with('sucesso', 'As revisões já estão equilibradas.');
+        }
+
+        return back()->with(
+            'sucesso',
+            "{$resultado['redistribuidas']} revisões redistribuídas em {$resultado['dias']} dias (até {$resultado['ate']}): {$resultado['hoje']} para hoje."
+        );
     }
 }

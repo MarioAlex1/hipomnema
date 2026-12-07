@@ -91,8 +91,12 @@
                                     <span class="text-slate-400 dark:text-slate-600">—</span>
                                 @endif
                             @else
-                                @if ($dia['total_dia'] > 0)
+                                @if ($dia['total_dia'] > 0 && ($dia['revisoes_dia'] ?? 0) > 0)
+                                    <span class="text-slate-600 dark:text-slate-300 font-medium">{{ $dia['total_dia'] }} tóp · {{ $dia['revisoes_dia'] }} rev</span>
+                                @elseif ($dia['total_dia'] > 0)
                                     <span class="text-slate-600 dark:text-slate-300 font-medium">{{ $dia['total_dia'] }} {{ $dia['total_dia'] === 1 ? 'tópico' : 'tópicos' }}</span>
+                                @elseif (($dia['revisoes_dia'] ?? 0) > 0)
+                                    <span class="text-amber-600 dark:text-amber-400 font-medium">{{ $dia['revisoes_dia'] }} {{ $dia['revisoes_dia'] === 1 ? 'revisão' : 'revisões' }}</span>
                                 @else
                                     <span class="text-slate-400 dark:text-slate-500">Livre</span>
                                 @endif
@@ -302,11 +306,25 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <!-- Revisões de hoje -->
             <section class="lg:col-span-7 xl:col-span-8 space-y-3">
-                <div class="flex items-center justify-between px-0.5">
-                    <h2 class="font-semibold text-base text-slate-900 dark:text-slate-100">Revisões de hoje</h2>
-                    <span class="text-xs font-mono text-slate-500 dark:text-slate-400">
-                        {{ $resumo['revisoes_hoje'] }}
-                    </span>
+                <div class="flex items-center justify-between gap-2 px-0.5">
+                    <div class="flex items-center gap-2">
+                        <h2 class="font-semibold text-base text-slate-900 dark:text-slate-100">Revisões de hoje</h2>
+                        <span class="text-xs font-mono text-slate-500 dark:text-slate-400">
+                            {{ $resumo['revisoes_hoje'] }}
+                        </span>
+                    </div>
+
+                    @if ($resumo['revisoes_hoje'] > 3)
+                        <form action="{{ route('revisoes.redistribuir') }}" method="POST">
+                            @csrf
+                            <button type="submit"
+                                title="Espalhar revisões acumuladas nos próximos dias conforme risco de esquecimento, peso e carga diária"
+                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:text-blue-600 hover:border-blue-300 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:text-blue-400 transition">
+                                <i data-lucide="calendar-range" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
+                                <span>Redistribuir</span>
+                            </button>
+                        </form>
+                    @endif
                 </div>
 
                 <div class="space-y-2.5">

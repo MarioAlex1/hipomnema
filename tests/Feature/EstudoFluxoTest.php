@@ -263,4 +263,23 @@ class EstudoFluxoTest extends TestCase
 
         $this->assertSame(EstadoDominio::NAO_INICIADO, $atrasado->fresh()->estado_dominio);
     }
+
+    public function test_redistribuir_revisoes_acumuladas_equilibra_carga_diaria_antes_da_prova(): void
+    {
+        Conhecimento::whereNotNull('parent_id')
+            ->where('estado_dominio', '!=', EstadoDominio::NAO_INICIADO)
+            ->limit(10)
+            ->update(['proxima_revisao' => today()]);
+
+        $totalAntes = Conhecimento::revisaoVencida()->count();
+        $this->assertGreaterThanOrEqual(10, $totalAntes);
+
+        $this->post(route('revisoes.redistribuir'))
+            ->assertRedirect()
+            ->assertSessionHas('sucesso');
+
+        $hojeDepois = Conhecimento::revisaoVencida()->count();
+        $this->assertGreaterThanOrEqual(1, $hojeDepois);
+        $this->assertLessThan($totalAntes, $hojeDepois);
+    }
 }

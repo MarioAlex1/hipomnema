@@ -11,6 +11,7 @@ use App\Models\Conhecimento;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
 use App\Services\CicloService;
+use App\Services\MotorRevisaoService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -140,6 +141,9 @@ class BoaViagemCetredeSeeder extends Seeder
             if (CicloBloco::where('objetivo_id', $objetivo->id)->doesntExist()) {
                 app(CicloService::class)->sincronizarComCronograma($objetivo, 4);
             }
+
+            // Distribui as revisões pendentes de forma equilibrada sem acumular tudo em 1 único dia
+            app(MotorRevisaoService::class)->redistribuirRevisoesAcumuladas($objetivo);
         });
     }
 }

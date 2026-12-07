@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
 Route::post('/praticas', [PraticaController::class, 'store'])->name('praticas.store');
+Route::post('/revisoes/redistribuir', [DashboardController::class, 'redistribuirRevisoes'])->name('revisoes.redistribuir');
 Route::post('/ciclo/{bloco}/registrar', [CicloController::class, 'registrar'])->name('ciclo.registrar');
 Route::post('/ciclo/blocos', [CicloController::class, 'store'])->name('ciclo.store');
 Route::patch('/ciclo/reordenar', [CicloController::class, 'reordenar'])->name('ciclo.reordenar');
