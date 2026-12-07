@@ -29,12 +29,79 @@
                 </h1>
             </div>
 
-            <div class="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-                <span>Prova em <strong class="font-mono text-slate-900 dark:text-amber-400">{{ $resumo['dias_para_prova'] ?? '-' }}d</strong></span>
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                    Prova em <strong class="font-mono text-slate-900 dark:text-amber-400">{{ $resumo['dias_para_prova'] ?? '-' }}d</strong>@if ($objetivo?->data_prova) <span class="font-mono text-slate-400">({{ $objetivo->data_prova->format('d/m') }})</span>@endif
+                </span>
                 <span class="text-slate-300 dark:text-slate-700">·</span>
                 <span>Hoje <strong class="font-mono text-emerald-600 dark:text-emerald-400">{{ $resumo['minutos_hoje'] }} min</strong></span>
+                @if (($sequenciaDias ?? 0) > 0)
+                    <span class="text-slate-300 dark:text-slate-700">·</span>
+                    <span><strong class="font-mono text-blue-600 dark:text-blue-400">{{ $sequenciaDias }}d</strong> seguidos</span>
+                @endif
             </div>
         </div>
+
+        <!-- Linha do tempo da semana (noção de dias e hoje) -->
+        <section
+            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-5 py-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">Ritmo da semana</span>
+                @if (($atrasadosTotal ?? 0) > 0)
+                    <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
+                        {{ $atrasadosTotal }} {{ $atrasadosTotal === 1 ? 'tópico atrasado' : 'tópicos atrasados' }} no cronograma
+                    </span>
+                @else
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Cronograma em dia</span>
+                @endif
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                @foreach ($semanaDias ?? [] as $dia)
+                    <div
+                        class="rounded-xl px-3 py-2.5 border transition {{ $dia['is_hoje'] ? 'border-2 border-blue-500 bg-blue-50/50 dark:bg-blue-950/25 dark:border-blue-500/80' : 'border-slate-200/80 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-950/40' }}">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[11px] font-semibold {{ $dia['is_hoje'] ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400' }}">
+                                {{ $dia['rotulo'] }}
+                            </span>
+                            <span class="text-[11px] font-mono {{ $dia['is_hoje'] ? 'text-blue-600 dark:text-blue-300 font-semibold' : 'text-slate-400 dark:text-slate-500' }}">
+                                {{ $dia['data_fmt'] }}
+                            </span>
+                        </div>
+
+                        <div class="mt-1.5 text-[11px]">
+                            @if ($dia['is_hoje'])
+                                @if ($dia['minutos'] > 0)
+                                    <span class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">{{ $dia['minutos'] }}m hoje</span>
+                                @elseif ($dia['pendentes'] > 0)
+                                    <span class="font-medium text-blue-600 dark:text-blue-400">{{ $dia['pendentes'] }} {{ $dia['pendentes'] === 1 ? 'tópico hoje' : 'tópicos hoje' }}</span>
+                                @elseif ($resumo['revisoes_hoje'] > 0)
+                                    <span class="font-medium text-amber-600 dark:text-amber-400">{{ $resumo['revisoes_hoje'] }} revisões</span>
+                                @else
+                                    <span class="text-slate-500 dark:text-slate-400">Dia livre</span>
+                                @endif
+                            @elseif ($dia['is_passado'])
+                                @if ($dia['pendentes'] > 0)
+                                    <span class="font-medium text-rose-600 dark:text-rose-400">{{ $dia['pendentes'] }} pendente{{ $dia['pendentes'] > 1 ? 's' : '' }}</span>
+                                @elseif ($dia['minutos'] > 0)
+                                    <span class="font-mono text-emerald-600 dark:text-emerald-400">✓ {{ $dia['minutos'] }}m</span>
+                                @elseif ($dia['concluidos'] > 0)
+                                    <span class="text-emerald-600 dark:text-emerald-400 font-medium">✓ Feito</span>
+                                @else
+                                    <span class="text-slate-400 dark:text-slate-600">—</span>
+                                @endif
+                            @else
+                                @if ($dia['total_dia'] > 0)
+                                    <span class="text-slate-600 dark:text-slate-300 font-medium">{{ $dia['total_dia'] }} {{ $dia['total_dia'] === 1 ? 'tópico' : 'tópicos' }}</span>
+                                @else
+                                    <span class="text-slate-400 dark:text-slate-500">Livre</span>
+                                @endif
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
 
         <!-- Cobertura do edital -->
         <section
@@ -108,7 +175,7 @@
                         $modoAtual = ($blocoAtual->conhecimento?->intervalo_dias ?? 0) > 0 ? 'revisao' : 'estudo';
                         $minutosAtual = $faltamAtual > 0 ? $faltamAtual : $blocoAtual->minutos_meta;
                         $tipoRapidoAtual = $modoAtual === 'revisao' ? 'REVISAO_ATIVA' : 'TEORIA';
-                        $dataAtual = ($datasPlanejadas ?? collect())->get($blocoAtual->conhecimento_id);
+                        $prazoAtual = ($itensCiclo ?? collect())->get($blocoAtual->conhecimento_id)?->prazoBadge();
                     @endphp
                     <div
                         class="rounded-xl border-2 border-blue-500/80 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-500/70 p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -122,9 +189,9 @@
                                         {{ $blocoAtual->conhecimento->pai->titulo }}
                                     </span>
                                 @endif
-                                @if ($dataAtual)
-                                    <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                                        · {{ $dataAtual->format('d/m') }}
+                                @if ($prazoAtual && $blocoAtual->conhecimento?->estado_dominio === \App\Enums\EstadoDominio::NAO_INICIADO)
+                                    <span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full {{ $prazoAtual['classes'] }}">
+                                        {{ $prazoAtual['texto'] }}
                                     </span>
                                 @endif
                                 @if ($blocoAtual->conhecimento?->estado_dominio)
@@ -175,7 +242,7 @@
                             $faltam = max(0, $bloco->minutos_meta - $bloco->minutos_feitos);
                             $modoBloco = ($bloco->conhecimento?->intervalo_dias ?? 0) > 0 ? 'revisao' : 'estudo';
                             $minutosBloco = $faltam > 0 ? $faltam : $bloco->minutos_meta;
-                            $dataBloco = ($datasPlanejadas ?? collect())->get($bloco->conhecimento_id);
+                            $prazoBloco = ($itensCiclo ?? collect())->get($bloco->conhecimento_id)?->prazoBadge();
                         @endphp
                         <div
                             class="flex items-start justify-between gap-3 rounded-xl px-3.5 py-3 transition {{ $isAtual ? 'bg-blue-50/40 border border-blue-300 dark:bg-blue-950/15 dark:border-blue-500/40' : 'bg-slate-50/60 border border-slate-200/80 dark:bg-slate-950/40 dark:border-slate-800' }}">
@@ -187,8 +254,10 @@
                                     @if ($bloco->conhecimento?->pai)
                                         <span class="text-slate-400 dark:text-slate-500">· {{ $bloco->conhecimento->pai->titulo }}</span>
                                     @endif
-                                    @if ($dataBloco)
-                                        <span class="font-mono text-slate-400 dark:text-slate-500">· {{ $dataBloco->format('d/m') }}</span>
+                                    @if ($prazoBloco && $bloco->conhecimento?->estado_dominio === \App\Enums\EstadoDominio::NAO_INICIADO)
+                                        <span class="font-mono font-medium px-1.5 py-0.5 rounded-full text-[10px] {{ $prazoBloco['classes'] }}">
+                                            {{ $prazoBloco['texto'] }}
+                                        </span>
                                     @endif
                                     @if ($bloco->concluido_na_volta)
                                         <span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-medium">
@@ -242,6 +311,7 @@
 
                 <div class="space-y-2.5">
                     @forelse ($revisoesPendentes as $topico)
+                        @php $revisaoBadge = $topico->revisaoBadge(); @endphp
                         <article
                             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
                             <div class="space-y-1 min-w-0 flex-1">
@@ -252,6 +322,11 @@
                                     <span class="text-[11px] font-medium px-2 py-0.5 rounded-full {{ $topico->estado_dominio->badgeClasses() }}">
                                         D{{ $topico->intervalo_dias }}
                                     </span>
+                                    @if ($revisaoBadge)
+                                        <span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full {{ $revisaoBadge['classes'] }}">
+                                            {{ $revisaoBadge['texto'] }}
+                                        </span>
+                                    @endif
                                     @if (($topico->erros_pendentes_count ?? 0) > 0)
                                         <span class="text-[11px] font-medium text-rose-600 dark:text-rose-400">
                                             · {{ $topico->erros_pendentes_count }} {{ $topico->erros_pendentes_count === 1 ? 'erro' : 'erros' }}
@@ -299,13 +374,21 @@
 
                 <div class="space-y-2.5">
                     @forelse ($metasHoje as $item)
+                        @php $prazoItem = $item->prazoBadge(); @endphp
                         <article
                             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
-                            <div class="min-w-0">
-                                <p class="text-xs text-slate-500 dark:text-slate-400">
-                                    {{ $item->conhecimento?->pai?->titulo }}@if ($item->data_planejada) · {{ $item->data_planejada->format('d/m') }}@endif
-                                </p>
-                                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug mt-0.5">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                        {{ $item->conhecimento?->pai?->titulo }}
+                                    </p>
+                                    @if ($prazoItem)
+                                        <span class="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full {{ $prazoItem['classes'] }}">
+                                            {{ $prazoItem['texto'] }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                                     {{ $item->conhecimento?->titulo }}
                                 </h3>
                             </div>

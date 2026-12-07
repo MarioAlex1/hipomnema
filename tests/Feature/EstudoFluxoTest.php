@@ -9,6 +9,7 @@ use App\Models\CicloBloco;
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
 use App\Models\Objetivo;
+use App\Models\ObjetivoItem;
 use App\Models\Questao;
 use App\Models\RegistroErro;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -229,5 +230,37 @@ class EstudoFluxoTest extends TestCase
         for ($i = 1; $i < count($blocos); $i++) {
             $this->assertNotSame($blocos[$i - 1]['area'], $blocos[$i]['area']);
         }
+    }
+
+    public function test_ritmo_da_semana_e_badges_de_prazo_nao_marcam_topico_como_estudado(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
+
+        $atrasado = Conhecimento::create([
+            'parent_id'      => $pai->id,
+            'titulo'         => 'Tópico Atrasado Sem Sessão',
+            'estado_dominio' => EstadoDominio::NAO_INICIADO,
+        ]);
+
+        $itemAtrasado = ObjetivoItem::create([
+            'objetivo_id'     => $objetivo->id,
+            'conhecimento_id' => $atrasado->id,
+            'texto_edital'    => $atrasado->titulo,
+            'peso'            => 3,
+            'ordem'           => 999,
+            'data_planejada'  => today()->subDays(2),
+        ]);
+
+        $badge = $itemAtrasado->prazoBadge();
+        $this->assertNotNull($badge);
+        $this->assertStringContainsString('Atrasado 2d', $badge['texto']);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Ritmo da semana')
+            ->assertSee('Atrasado 2d');
+
+        $this->assertSame(EstadoDominio::NAO_INICIADO, $atrasado->fresh()->estado_dominio);
     }
 }
