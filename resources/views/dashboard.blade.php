@@ -8,7 +8,13 @@
 
         $horaAtual = now()->hour;
         $saudacao = $horaAtual < 12 ? 'Bom dia' : ($horaAtual < 18 ? 'Boa tarde' : 'Boa noite');
-        $iniciadosPct = max(0, 100 - ($cobertura['NAO_INICIADO'] ?? 0));
+        $coresCobertura = [
+            'NAO_INICIADO' => 'bg-slate-300 dark:bg-slate-700',
+            'ESTUDADO'     => 'bg-sky-400 dark:bg-sky-500',
+            'REVISADO'     => 'bg-amber-400 dark:bg-amber-400',
+            'CONSOLIDADO'  => 'bg-violet-400 dark:bg-violet-500',
+            'DOMINADO'     => 'bg-emerald-400 dark:bg-emerald-500',
+        ];
     @endphp
 
     <div class="space-y-6">
@@ -30,29 +36,34 @@
             </div>
         </div>
 
-        <!-- Cobertura do Edital (compacta) -->
+        <!-- Cobertura do edital -->
         <section
-            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-5 py-4 shadow-sm space-y-2.5">
-            <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="font-semibold text-slate-900 dark:text-slate-100">Edital</span>
-                <span class="font-mono text-slate-500 dark:text-slate-400">
-                    {{ $iniciadosPct }}% iniciado · {{ $resumo['total_itens'] }} tópicos
+            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-5 py-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">Cobertura do edital</span>
+                <span class="text-xs font-mono text-slate-500 dark:text-slate-400">
+                    {{ $totalTopicos }} {{ $totalTopicos === 1 ? 'tópico' : 'tópicos' }}
                 </span>
             </div>
 
-            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
-                @if (($cobertura['DOMINADO'] ?? 0) > 0)
-                    <div style="width: {{ $cobertura['DOMINADO'] }}%" class="bg-emerald-500 h-full" title="Dominado"></div>
-                @endif
-                @if (($cobertura['CONSOLIDADO'] ?? 0) > 0)
-                    <div style="width: {{ $cobertura['CONSOLIDADO'] }}%" class="bg-violet-500 h-full" title="Consolidado"></div>
-                @endif
-                @if (($cobertura['REVISADO'] ?? 0) > 0)
-                    <div style="width: {{ $cobertura['REVISADO'] }}%" class="bg-amber-400 h-full" title="Revisado"></div>
-                @endif
-                @if (($cobertura['ESTUDADO'] ?? 0) > 0)
-                    <div style="width: {{ $cobertura['ESTUDADO'] }}%" class="bg-sky-500 h-full" title="Estudado"></div>
-                @endif
+            <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex gap-0.5">
+                @foreach ($cobertura as $chave => $item)
+                    @if ($item['qtd'] > 0)
+                        <div style="width: {{ $item['largura'] }}%"
+                            class="{{ $coresCobertura[$chave] ?? 'bg-slate-300' }} h-full transition-all"
+                            title="{{ $item['label'] }}: {{ $item['qtd'] }} ({{ $item['pct'] }}%)"></div>
+                    @endif
+                @endforeach
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+                @foreach ($cobertura as $chave => $item)
+                    <span class="inline-flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full {{ $coresCobertura[$chave] ?? 'bg-slate-300' }} shrink-0"></span>
+                        <span>{{ $item['label'] }}</span>
+                        <strong class="font-mono font-semibold text-slate-800 dark:text-slate-200">{{ $item['pct'] }}%</strong>
+                    </span>
+                @endforeach
             </div>
         </section>
 

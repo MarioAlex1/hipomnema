@@ -25,14 +25,23 @@ class DashboardController extends Controller
         $resumo     = $diagnostico->resumoDashboard($objetivo);
         $blocoAtual = $objetivo ? $ciclo->blocoAtual($objetivo) : null;
 
-        // Percentuais para a barra de cobertura do edital (topo do protótipo)
-        $totalTopicos = Conhecimento::whereNotNull('parent_id')->count();
+        // Percentuais para a barra de cobertura do edital
+        $contagensPorEstado = Conhecimento::whereNotNull('parent_id')
+            ->toBase()
+            ->selectRaw('estado_dominio, COUNT(*) as total')
+            ->groupBy('estado_dominio')
+            ->pluck('total', 'estado_dominio');
+
+        $totalTopicos = (int) $contagensPorEstado->sum();
         $cobertura = [];
         foreach (EstadoDominio::cases() as $estado) {
-            $qtd = Conhecimento::whereNotNull('parent_id')
-                ->where('estado_dominio', $estado)
-                ->count();
-            $cobertura[$estado->value] = $totalTopicos > 0 ? round(($qtd / $totalTopicos) * 100) : 0;
+            $qtd = (int) ($contagensPorEstado[$estado->value] ?? 0);
+            $cobertura[$estado->value] = [
+                'label'   => $estado->label(),
+                'qtd'     => $qtd,
+                'pct'     => $totalTopicos > 0 ? (int) round(($qtd / $totalTopicos) * 100) : 0,
+                'largura' => $totalTopicos > 0 ? round(($qtd / $totalTopicos) * 100, 2) : 0.0,
+            ];
         }
 
         $revisoesPendentes = Conhecimento::with('pai')
@@ -57,6 +66,7 @@ class DashboardController extends Controller
             'blocoAtual'        => $blocoAtual,
             'cicloBlocos'       => $objetivo?->cicloBlocos ?? collect(),
             'cobertura'         => $cobertura,
+            'totalTopicos'      => $totalTopicos,
             'revisoesPendentes' => $revisoesPendentes,
             'metasHoje'         => $metasHoje,
             'errosPendentes'    => RegistroErro::where('superado', false)->count(),
