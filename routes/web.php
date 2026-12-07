@@ -17,6 +17,7 @@ Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 Route::post('/praticas', [PraticaController::class, 'store'])->name('praticas.store');
 Route::post('/ciclo/{bloco}/registrar', [CicloController::class, 'registrar'])->name('ciclo.registrar');
 Route::post('/ciclo/blocos', [CicloController::class, 'store'])->name('ciclo.store');
+Route::patch('/ciclo/reordenar', [CicloController::class, 'reordenar'])->name('ciclo.reordenar');
 Route::patch('/ciclo/{bloco}', [CicloController::class, 'update'])->name('ciclo.update');
 Route::delete('/ciclo/{bloco}', [CicloController::class, 'destroy'])->name('ciclo.destroy');
 Route::post('/ciclo/reiniciar-volta', [CicloController::class, 'reiniciarVolta'])->name('ciclo.reiniciar');

@@ -175,4 +175,42 @@ class EstudoFluxoTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('sucesso');
     }
+
+    public function test_ciclo_ajax_store_update_reordenar_e_destroy_funcionam(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+
+        $respStore = $this->postJson(route('ciclo.store'), [
+            'conhecimento_id' => $topico->id,
+            'minutos_meta'    => 75,
+        ]);
+
+        $respStore->assertOk()->assertJsonPath('sucesso', true);
+        $blocos = $respStore->json('blocos');
+        $novoBloco = collect($blocos)->last();
+
+        $this->patchJson(route('ciclo.update', $novoBloco['id']), [
+            'conhecimento_id' => $topico->id,
+            'minutos_meta'    => 90,
+            'ordem'           => $novoBloco['ordem'],
+        ])->assertOk()->assertJsonPath('sucesso', true);
+
+        $idsInvertidos = collect($blocos)->pluck('id')->reverse()->values()->all();
+        $respReordenar = $this->patchJson(route('ciclo.reordenar'), [
+            'ordem' => $idsInvertidos,
+        ]);
+        $respReordenar->assertOk()->assertJsonPath('sucesso', true);
+        $this->assertSame($idsInvertidos[0], $respReordenar->json('blocos.0.id'));
+
+        $this->deleteJson(route('ciclo.destroy', $novoBloco['id']))
+            ->assertOk()
+            ->assertJsonPath('sucesso', true);
+
+        $this->postJson(route('ciclo.reiniciar'))
+            ->assertOk()
+            ->assertJsonPath('sucesso', true);
+
+        $this->assertGreaterThanOrEqual(1, CicloBloco::where('objetivo_id', $objetivo->id)->count());
+    }
 }
