@@ -9,12 +9,17 @@ use App\Http\Controllers\PraticaController;
 use App\Http\Controllers\ConhecimentoController;
 use App\Http\Controllers\FlashcardController;
 use App\Http\Controllers\QuestaoController;
+use App\Http\Controllers\EstudoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
 Route::post('/praticas', [PraticaController::class, 'store'])->name('praticas.store');
 Route::post('/ciclo/{bloco}/registrar', [CicloController::class, 'registrar'])->name('ciclo.registrar');
+Route::post('/ciclo/blocos', [CicloController::class, 'store'])->name('ciclo.store');
+Route::patch('/ciclo/{bloco}', [CicloController::class, 'update'])->name('ciclo.update');
+Route::delete('/ciclo/{bloco}', [CicloController::class, 'destroy'])->name('ciclo.destroy');
+Route::post('/ciclo/reiniciar-volta', [CicloController::class, 'reiniciarVolta'])->name('ciclo.reiniciar');
 
 Route::get('/erros', [ErroController::class, 'index'])->name('erros.index');
 Route::post('/erros', [ErroController::class, 'store'])->name('erros.store');
@@ -32,3 +37,6 @@ Route::get('/questoes', [QuestaoController::class, 'index'])->name('questoes.ind
 Route::post('/questoes', [QuestaoController::class, 'store'])->name('questoes.store');
 Route::post('/questoes/importar-json', [QuestaoController::class, 'importarJson'])->name('questoes.importar');
 Route::post('/questoes/{questao}/responder', [QuestaoController::class, 'responder'])->name('questoes.responder');
+
+Route::get('/estudar/{conhecimento}', [EstudoController::class, 'show'])->name('estudar.show');
+Route::patch('/estudar/{conhecimento}/resumo', [EstudoController::class, 'salvarResumo'])->name('estudar.resumo');

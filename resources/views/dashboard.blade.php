@@ -108,7 +108,7 @@
                         concluída
                     </p>
                 </div>
-                <button type="button"
+                <button type="button" onclick="abrirModalCiclo()"
                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700/80 transition">
                     <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400"></i>
                     <span>Configurar Ciclo</span>
@@ -242,6 +242,10 @@
                                     class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
                                     Revisar Flashcards ({{ $topico->flashcards_count ?? 0 }})
                                 </a>
+                                <a href="{{ route('estudar.show', $topico->id) }}"
+                                    class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-semibold transition">
+                                    Sala de Estudo
+                                </a>
                                 <button type="button" onclick="abrirModalPratica({{ $topico->id }}, 'REVISAO_ATIVA')"
                                     class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-medium transition">
                                     Registrar Prática
@@ -285,10 +289,10 @@
                                 </span>
                             </div>
 
-                            <button type="button" onclick="abrirModalPratica({{ $item->conhecimento_id }}, 'TEORIA')"
-                                class="w-full py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">
-                                Iniciar Estudo (D0)
-                            </button>
+                            <a href="{{ route('estudar.show', $item->conhecimento_id) }}"
+                                class="block text-center w-full py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">
+                                Entrar na Sala (D0)
+                            </a>
                         </article>
                     @empty
                         <div
@@ -301,4 +305,5 @@
             </section>
         </div>
     </div>
+    @include('partials.modal-ciclo')
 @endsection

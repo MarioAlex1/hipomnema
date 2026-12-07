@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\CicloBloco;
+use App\Models\Objetivo;
 use App\Services\CicloService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class CicloController extends Controller
 {
@@ -20,5 +22,82 @@ class CicloController extends Controller
         $ciclo->registrarMinutos($bloco, (int) $dados['minutos']);
 
         return back()->with('sucesso', 'Minutos somados ao bloco do ciclo!');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'conhecimento_id' => ['required', 'exists:conhecimentos,id'],
+            'minutos_meta'    => ['required', 'integer', 'min:10', 'max:600'],
+            'ordem'           => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+
+        DB::transaction(function () use ($objetivo, $dados): void {
+            $proximaOrdem = ($objetivo->cicloBlocos()->max('ordem') ?? 0) + 1;
+
+            $bloco = CicloBloco::create([
+                'objetivo_id'       => $objetivo->id,
+                'conhecimento_id'   => $dados['conhecimento_id'],
+                'ordem'             => $dados['ordem'] ?? $proximaOrdem,
+                'minutos_meta'      => $dados['minutos_meta'],
+                'minutos_feitos'    => 0,
+                'concluido_na_volta' => false,
+            ]);
+
+            $this->normalizarOrdem($objetivo->id, $bloco);
+        });
+
+        return back()->with('sucesso', 'Bloco adicionado ao ciclo de estudos!');
+    }
+
+    public function update(Request $request, CicloBloco $bloco): RedirectResponse
+    {
+        $dados = $request->validate([
+            'conhecimento_id' => ['required', 'exists:conhecimentos,id'],
+            'minutos_meta'    => ['required', 'integer', 'min:10', 'max:600'],
+            'ordem'           => ['required', 'integer', 'min:1'],
+        ]);
+
+        DB::transaction(function () use ($bloco, $dados): void {
+            $bloco->update([
+                'conhecimento_id'     => (int) $dados['conhecimento_id'],
+                'minutos_meta'        => (int) $dados['minutos_meta'],
+                'ordem'               => (int) $dados['ordem'],
+                'concluido_na_volta'  => $bloco->minutos_feitos >= (int) $dados['minutos_meta'],
+            ]);
+
+            $this->normalizarOrdem($bloco->objetivo_id, $bloco->id);
+        });
+
+        return back()->with('sucesso', 'Bloco atualizado com sucesso!');
+    }
+
+    public function destroy(CicloBloco $bloco): RedirectResponse
+    {
+        DB::transaction(function () use ($bloco): void {
+            $objetivoId = $bloco->objetivo_id;
+            $bloco->delete();
+            $this->normalizarOrdem($objetivoId);
+        });
+
+        return back()->with('sucesso', 'Bloco removido do ciclo.');
+    }
+
+    private function normalizarOrdem(int $objetivoId, ?int $prioritarioId = null): void
+    {
+        $blocos = CicloBloco::where('objetivo_id', $objetivoId)
+            ->orderBy('ordem')
+            ->get()
+            ->sortBy(fn(CicloBloco $b) => [$b->ordem, $b->id === $prioritarioId ? 0 : 1, $b->id])
+            ->values();
+
+        foreach ($blocos as $index => $item) {
+            $novaOrdem = $index + 1;
+            if ($item->ordem !== $novaOrdem) {
+                $item->update(['ordem' => $novaOrdem]);
+            }
+        }
     }
 }
