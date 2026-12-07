@@ -213,4 +213,21 @@ class EstudoFluxoTest extends TestCase
 
         $this->assertGreaterThanOrEqual(1, CicloBloco::where('objetivo_id', $objetivo->id)->count());
     }
+
+    public function test_sincronizar_ciclo_gera_quatro_blocos_cronologicos_intercalados(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+
+        $resp = $this->postJson(route('ciclo.sincronizar'));
+        $resp->assertOk()->assertJsonPath('sucesso', true);
+
+        $blocos = $resp->json('blocos');
+        $this->assertCount(4, $blocos);
+        $this->assertSame(4, CicloBloco::where('objetivo_id', $objetivo->id)->count());
+
+        // Garante que não há duas disciplinas iguais consecutivas quando há alternativas
+        for ($i = 1; $i < count($blocos); $i++) {
+            $this->assertNotSame($blocos[$i - 1]['area'], $blocos[$i]['area']);
+        }
+    }
 }

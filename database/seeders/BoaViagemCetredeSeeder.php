@@ -10,6 +10,7 @@ use App\Models\CicloBloco;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
+use App\Services\CicloService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -100,7 +101,6 @@ class BoaViagemCetredeSeeder extends Seeder
             ];
 
             $ordem = 1;
-            $blocosCiclo = [];
 
             foreach ($edital as $area => $topicos) {
                 $raiz = Conhecimento::firstOrCreate(
@@ -133,26 +133,12 @@ class BoaViagemCetredeSeeder extends Seeder
                             'data_planejada' => $item['data'],
                         ]
                     );
-
-                    // Separa os assuntos da Semana 5 (07/12) e revisões para o ciclo inicial
-                    if (count($blocosCiclo) < 6 && in_array($item['data'], ['2026-12-05', '2026-12-07', '2026-12-08', '2026-12-09'], true)) {
-                        $blocosCiclo[] = $conhecimento;
-                    }
                 }
             }
 
-            // Monta a primeira volta do ciclo diário (75m Específicos / 60m Gerais)
+            // Monta os 4 blocos iniciais em ordem cronológica e intercalando disciplinas
             if (CicloBloco::where('objetivo_id', $objetivo->id)->doesntExist()) {
-                foreach ($blocosCiclo as $idx => $conhecimento) {
-                    $isEspecifico = str_starts_with($conhecimento->pai?->titulo ?? '', 'Específicos');
-
-                    CicloBloco::create([
-                        'objetivo_id'     => $objetivo->id,
-                        'conhecimento_id' => $conhecimento->id,
-                        'ordem'           => $idx + 1,
-                        'minutos_meta'    => $isEspecifico ? 75 : 60,
-                    ]);
-                }
+                app(CicloService::class)->sincronizarComCronograma($objetivo, 4);
             }
         });
     }

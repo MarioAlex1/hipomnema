@@ -32,6 +32,12 @@
                         class="px-2 py-0.5 rounded-full text-[11px] font-medium {{ $conhecimento->estado_dominio->badgeClasses() }}">
                         {{ $conhecimento->estado_dominio->label() }} (D{{ $conhecimento->intervalo_dias }})
                     </span>
+                    @if ($blocoCiclo)
+                        <span
+                            class="px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-blue-50 text-blue-700 border border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30">
+                            Ciclo #{{ $blocoCiclo->ordem }} · {{ $blocoCiclo->minutos_feitos }}/{{ $blocoCiclo->minutos_meta }}m
+                        </span>
+                    @endif
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2.5">
@@ -72,6 +78,11 @@
                     <button type="button" onclick="resetarTimer()" title="Zerar cronômetro"
                         class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                         Zerar
+                    </button>
+                    <button type="button" id="btn-timer-autostart" onclick="toggleAutoStartTimer()"
+                        title="Iniciar cronômetro automaticamente ao entrar na sala"
+                        class="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition">
+                        Auto
                     </button>
                 </div>
             </div>
@@ -575,6 +586,7 @@
         const CSRF_TOKEN = @json(csrf_token());
         const CONHECIMENTO_ID = {{ $conhecimento->id }};
         const STORAGE_KEY = 'hipomnema_timer_' + CONHECIMENTO_ID;
+        const AUTOSTART_KEY = 'hipomnema_timer_autostart';
         const TAB_STORAGE_KEY = 'hipomnema_tab_' + CONHECIMENTO_ID;
         const MINUTOS_URL = @json($minutosUrl);
 
@@ -582,6 +594,8 @@
         // 1. CRONÔMETRO PERSISTENTE
         // ==============================
         let timerState = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        let autoStartEnabled = localStorage.getItem(AUTOSTART_KEY) === '1';
+        let alertaMetaTocado = false;
         const inputMinutosSessao = document.getElementById('input-minutos-sessao');
         let minutosEditadosManualmente = false;
 
@@ -592,8 +606,8 @@
         if (MINUTOS_URL && (!timerState || (!timerState.rodando && (timerState.acumuladoSeg || 0) === 0))) {
             timerState = {
                 acumuladoSeg: 0,
-                rodando: true,
-                inicioTimestamp: Date.now(),
+                rodando: autoStartEnabled,
+                inicioTimestamp: autoStartEnabled ? Date.now() : null,
                 modo: 'url',
                 alvoSeg: MINUTOS_URL * 60
             };
@@ -608,6 +622,40 @@
             };
         } else if (timerState.modo === 'url' && !timerState.alvoSeg && MINUTOS_URL) {
             timerState.alvoSeg = MINUTOS_URL * 60;
+        }
+
+        function atualizarBotaoAutoStart() {
+            const btn = document.getElementById('btn-timer-autostart');
+            if (!btn) return;
+            if (autoStartEnabled) {
+                btn.className = 'px-2 py-1.5 rounded-lg border border-blue-200 dark:border-blue-500/40 bg-blue-50 dark:bg-blue-500/15 text-[11px] font-semibold text-blue-600 dark:text-blue-400 transition';
+                btn.title = 'Início automático ativado ao entrar na sala (clique para desativar)';
+            } else {
+                btn.className = 'px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition';
+                btn.title = 'Início automático desativado (clique para ativar ao entrar na sala)';
+            }
+        }
+
+        function toggleAutoStartTimer() {
+            autoStartEnabled = !autoStartEnabled;
+            localStorage.setItem(AUTOSTART_KEY, autoStartEnabled ? '1' : '0');
+            atualizarBotaoAutoStart();
+        }
+
+        function tocarSinalMeta() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(660, ctx.currentTime);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.6);
+            } catch (_) {}
         }
 
         function segundosTotais() {
@@ -646,12 +694,17 @@
             if (alvoSeg !== null && decorrido >= alvoSeg) {
                 displayEl.classList.remove('text-blue-600', 'dark:text-blue-400');
                 displayEl.classList.add('text-emerald-600', 'dark:text-emerald-400');
+                if (timerState.rodando && !alertaMetaTocado) {
+                    alertaMetaTocado = true;
+                    tocarSinalMeta();
+                }
             } else {
                 displayEl.classList.add('text-blue-600', 'dark:text-blue-400');
                 displayEl.classList.remove('text-emerald-600', 'dark:text-emerald-400');
             }
 
-            document.getElementById('btn-timer-toggle').textContent = timerState.rodando ? 'Pausar' : 'Iniciar';
+            const toggleBtn = document.getElementById('btn-timer-toggle');
+            toggleBtn.textContent = timerState.rodando ? 'Pausar' : (decorrido > 0 ? 'Continuar' : 'Iniciar');
 
             if (!minutosEditadosManualmente && (timerState.rodando || decorrido > 0)) {
                 inputMinutosSessao.value = Math.max(1, Math.round(decorrido / 60));
@@ -672,6 +725,7 @@
         }
 
         function resetarTimer() {
+            alertaMetaTocado = false;
             timerState = {
                 acumuladoSeg: 0,
                 rodando: false,
@@ -685,6 +739,7 @@
         }
 
         function mudarModoTimer() {
+            alertaMetaTocado = false;
             timerState.modo = document.getElementById('timer-modo').value;
             if (timerState.modo === 'url' && MINUTOS_URL) {
                 timerState.alvoSeg = MINUTOS_URL * 60;
@@ -701,6 +756,7 @@
         if ([...selectModo.options].some(o => o.value === timerState.modo)) {
             selectModo.value = timerState.modo;
         }
+        atualizarBotaoAutoStart();
         atualizarTelaTimer();
         setInterval(atualizarTelaTimer, 1000);
 

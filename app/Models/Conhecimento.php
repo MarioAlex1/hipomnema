@@ -83,4 +83,43 @@ class Conhecimento extends Model
 
         return round(($this->total_acertos / $this->total_questoes) * 100, 1);
     }
+
+    /**
+     * Rótulo relativo da próxima revisão para destacar vencimentos e atrasos.
+     */
+    public function revisaoBadge(): ?array
+    {
+        if (! $this->proxima_revisao || $this->estado_dominio === EstadoDominio::NAO_INICIADO) {
+            return null;
+        }
+
+        $diff = (int) today()->diffInDays($this->proxima_revisao->copy()->startOfDay(), false);
+
+        if ($diff < 0) {
+            $dias = abs($diff);
+            return [
+                'texto'   => "Atrasada {$dias}d",
+                'classes' => 'bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+            ];
+        }
+
+        if ($diff === 0) {
+            return [
+                'texto'   => 'Hoje',
+                'classes' => 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+            ];
+        }
+
+        if ($diff === 1) {
+            return [
+                'texto'   => 'Amanhã',
+                'classes' => 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+            ];
+        }
+
+        return [
+            'texto'   => $this->proxima_revisao->format('d/m'),
+            'classes' => 'bg-slate-100 text-slate-500 border border-slate-200/80 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
+        ];
+    }
 }

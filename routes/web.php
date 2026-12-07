@@ -21,6 +21,7 @@ Route::patch('/ciclo/reordenar', [CicloController::class, 'reordenar'])->name('c
 Route::patch('/ciclo/{bloco}', [CicloController::class, 'update'])->name('ciclo.update');
 Route::delete('/ciclo/{bloco}', [CicloController::class, 'destroy'])->name('ciclo.destroy');
 Route::post('/ciclo/reiniciar-volta', [CicloController::class, 'reiniciarVolta'])->name('ciclo.reiniciar');
+Route::post('/ciclo/sincronizar', [CicloController::class, 'sincronizar'])->name('ciclo.sincronizar');
 
 Route::get('/erros', [ErroController::class, 'index'])->name('erros.index');
 Route::post('/erros', [ErroController::class, 'store'])->name('erros.store');

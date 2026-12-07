@@ -6,7 +6,10 @@
         'id'                 => $b->id,
         'ordem'              => $b->ordem,
         'conhecimento_id'    => $b->conhecimento_id,
+        'titulo'             => $b->conhecimento?->titulo,
+        'area'               => $b->conhecimento?->pai?->titulo,
         'minutos_meta'       => $b->minutos_meta,
+        'minutos_feitos'     => $b->minutos_feitos,
         'concluido_na_volta' => $b->concluido_na_volta,
     ]);
 
@@ -49,49 +52,62 @@
         </div>
 
         <!-- Lista de Blocos -->
-        <div id="ciclo-lista-blocos" class="space-y-2 max-h-[50vh] overflow-y-auto pr-1"></div>
+        <div id="ciclo-lista-blocos" class="space-y-2 max-h-[48vh] overflow-y-auto pr-1"></div>
 
-        <!-- Adicionar Bloco (1 linha limpa) -->
+        <!-- Adicionar Bloco -->
         <form onsubmit="return adicionarBlocoCicloAjax(event)"
-            class="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap sm:flex-nowrap items-center gap-2">
-            <select id="ciclo-novo-conhecimento" required
-                class="flex-1 min-w-[200px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
-                <option value="" disabled selected>Adicionar disciplina ou tópico...</option>
-                @if ($disciplinasCiclo->isNotEmpty())
-                    <optgroup label="Disciplinas">
-                        @foreach ($disciplinasCiclo as $disc)
-                            <option value="{{ $disc->id }}">{{ $disc->titulo }}</option>
-                        @endforeach
-                    </optgroup>
-                @endif
-                @foreach ($topicosCiclo->groupBy(fn ($t) => $t->pai?->titulo ?? 'Outros') as $area => $lista)
-                    <optgroup label="{{ $area }}">
-                        @foreach ($lista as $top)
-                            <option value="{{ $top->id }}">{{ $top->titulo }}</option>
-                        @endforeach
-                    </optgroup>
-                @endforeach
-            </select>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-                <input type="number" id="ciclo-nova-meta" value="60" min="10" max="600" step="5" required
-                    aria-label="Meta em minutos"
-                    class="w-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2 py-2 text-xs font-mono text-center focus:border-blue-500 outline-none">
-                <span class="text-xs text-slate-400">min</span>
+            class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="relative flex-1 min-w-[180px]">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text" id="ciclo-filtro-topico" oninput="filtrarOpcoesAdicionarCiclo()"
+                        placeholder="Filtrar disciplina ou tópico para adicionar..."
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pl-8 pr-3 py-1.5 text-xs focus:border-blue-500 outline-none">
+                </div>
+                <div class="flex items-center gap-1 text-[11px] font-mono">
+                    @foreach ([30, 45, 60, 75, 90] as $preset)
+                        <button type="button" onclick="definirMetaPresetCiclo({{ $preset }})"
+                            class="px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-blue-500/15 dark:hover:text-blue-400 transition">
+                            {{ $preset }}m
+                        </button>
+                    @endforeach
+                </div>
             </div>
 
-            <button type="submit"
-                class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shrink-0">
-                + Adicionar
-            </button>
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <select id="ciclo-novo-conhecimento" required
+                    class="flex-1 min-w-[200px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
+                    <option value="" disabled selected>Selecionar disciplina ou tópico...</option>
+                </select>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <input type="number" id="ciclo-nova-meta" value="60" min="10" max="600" step="5" required
+                        aria-label="Meta em minutos"
+                        class="w-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2 py-2 text-xs font-mono text-center focus:border-blue-500 outline-none">
+                    <span class="text-xs text-slate-400">min</span>
+                </div>
+
+                <button type="submit"
+                    class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shrink-0">
+                    + Adicionar
+                </button>
+            </div>
         </form>
 
         <!-- Rodapé -->
-        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-            <button type="button" onclick="confirmarReiniciarVoltaCiclo()"
-                class="text-xs font-medium text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300 transition">
-                <span id="texto-reiniciar-volta">Reiniciar volta atual</span>
-            </button>
+        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-4">
+                <button type="button" onclick="sincronizarCicloAjax()"
+                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>Sincronizar 4 próximos</span>
+                </button>
+
+                <button type="button" onclick="confirmarReiniciarVoltaCiclo()"
+                    class="text-xs font-medium text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300 transition">
+                    <span id="texto-reiniciar-volta">Reiniciar volta atual</span>
+                </button>
+            </div>
 
             <button type="button" onclick="fecharModalCiclo()"
                 class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
@@ -107,6 +123,7 @@
         store: @json(route('ciclo.store')),
         reordenar: @json(route('ciclo.reordenar')),
         reiniciar: @json(route('ciclo.reiniciar')),
+        sincronizar: @json(route('ciclo.sincronizar')),
         baseBloco: @json(url('/ciclo')),
     };
 
@@ -114,6 +131,7 @@
     const cicloOpcoesConhecimento = @json($opcoesConhecimentoJson);
     let cicloModificado = false;
     let cicloDragId = null;
+    let cicloEditandoId = null;
     let cicloMetaTimers = {};
     let cicloStatusTimer = null;
     let reiniciarConfirmando = false;
@@ -123,6 +141,7 @@
         const modal = document.getElementById('modal-ciclo');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+        filtrarOpcoesAdicionarCiclo();
         renderizarBlocosCiclo();
     }
 
@@ -177,6 +196,47 @@
         return html;
     }
 
+    function definirMetaPresetCiclo(minutos) {
+        const input = document.getElementById('ciclo-nova-meta');
+        if (input) input.value = minutos;
+    }
+
+    function filtrarOpcoesAdicionarCiclo() {
+        const select = document.getElementById('ciclo-novo-conhecimento');
+        if (!select) return;
+        const termo = (document.getElementById('ciclo-filtro-topico')?.value || '').trim().toLowerCase();
+        const valorAtual = select.value;
+
+        const filtradas = cicloOpcoesConhecimento.filter(opt =>
+            !termo ||
+            opt.label.toLowerCase().includes(termo) ||
+            opt.grupo.toLowerCase().includes(termo)
+        );
+
+        let html = '<option value="" disabled selected>Selecionar disciplina ou tópico...</option>';
+        let grupoAtual = null;
+        for (const opt of filtradas) {
+            if (opt.grupo !== grupoAtual) {
+                if (grupoAtual !== null) html += '</optgroup>';
+                grupoAtual = opt.grupo;
+                html += `<optgroup label="${escCiclo(grupoAtual)}">`;
+            }
+            const sel = valorAtual && Number(opt.id) === Number(valorAtual) ? 'selected' : '';
+            html += `<option value="${opt.id}" ${sel}>${escCiclo(opt.label)}</option>`;
+        }
+        if (grupoAtual !== null) html += '</optgroup>';
+
+        if (filtradas.length === 0) {
+            html = '<option value="" disabled selected>Nenhum tópico encontrado...</option>';
+        }
+        select.innerHTML = html;
+    }
+
+    function alternarEdicaoBlocoCiclo(blocoId) {
+        cicloEditandoId = cicloEditandoId === blocoId ? null : blocoId;
+        renderizarBlocosCiclo();
+    }
+
     function renderizarBlocosCiclo() {
         atualizarResumoVoltaCiclo();
         const container = document.getElementById('ciclo-lista-blocos');
@@ -187,46 +247,74 @@
             return;
         }
 
-        container.innerHTML = cicloBlocosState.map((bloco, idx) => `
-            <div draggable="true"
-                ondragstart="cicloOnDragStart(event, ${bloco.id})"
-                ondragover="event.preventDefault()"
-                ondrop="cicloOnDrop(event, ${bloco.id})"
-                ondragend="event.currentTarget.classList.remove('opacity-50')"
-                class="group flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 hover:border-slate-300 dark:hover:border-slate-700 transition cursor-grab active:cursor-grabbing">
+        const atualBloco = cicloBlocosState.find(b => !b.concluido_na_volta);
 
-                <div class="flex items-center gap-1 shrink-0">
-                    <span class="w-5 text-center font-mono text-xs text-slate-400 dark:text-slate-500">${idx + 1}</span>
-                    <div class="flex flex-col">
-                        <button type="button" onclick="moverBlocoCiclo(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}
-                            class="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-20 disabled:pointer-events-none">
-                            <i data-lucide="chevron-up" class="w-3 h-3"></i>
+        container.innerHTML = cicloBlocosState.map((bloco, idx) => {
+            const isAtual = atualBloco && atualBloco.id === bloco.id;
+            const editando = Number(cicloEditandoId) === Number(bloco.id);
+            const optInfo = cicloOpcoesConhecimento.find(o => Number(o.id) === Number(bloco.conhecimento_id));
+            const titulo = bloco.titulo || optInfo?.label || 'Tópico';
+            const area = bloco.area || (optInfo && optInfo.grupo !== 'Disciplinas' ? optInfo.grupo : '');
+
+            return `
+                <div draggable="true"
+                    ondragstart="cicloOnDragStart(event, ${bloco.id})"
+                    ondragover="event.preventDefault()"
+                    ondrop="cicloOnDrop(event, ${bloco.id})"
+                    ondragend="event.currentTarget.classList.remove('opacity-50')"
+                    class="group flex items-start gap-2.5 px-3 py-2.5 rounded-xl border ${isAtual ? 'border-blue-300 bg-blue-50/40 dark:border-blue-500/40 dark:bg-blue-950/20' : 'border-slate-200/90 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950/50'} hover:border-slate-300 dark:hover:border-slate-700 transition cursor-grab active:cursor-grabbing">
+
+                    <div class="flex items-center gap-1 shrink-0 pt-0.5">
+                        <span class="w-5 text-center font-mono text-xs ${isAtual ? 'font-bold text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500'}">${idx + 1}</span>
+                        <div class="flex flex-col">
+                            <button type="button" onclick="moverBlocoCiclo(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}
+                                class="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-20 disabled:pointer-events-none">
+                                <i data-lucide="chevron-up" class="w-3 h-3"></i>
+                            </button>
+                            <button type="button" onclick="moverBlocoCiclo(${idx}, 1)" ${idx === cicloBlocosState.length - 1 ? 'disabled' : ''}
+                                class="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-20 disabled:pointer-events-none">
+                                <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            ${area ? `<span class="text-slate-400 dark:text-slate-500">${escCiclo(area)}</span>` : ''}
+                            ${bloco.concluido_na_volta
+                                ? '<span class="text-emerald-600 dark:text-emerald-400 font-medium">· Concluído</span>'
+                                : (isAtual ? '<span class="px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 font-semibold text-[10px]">Atual</span>' : '')}
+                        </div>
+
+                        ${editando ? `
+                            <select onchange="atualizarBlocoCiclo(${bloco.id}, this.value, null); cicloEditandoId = null;"
+                                class="w-full rounded-lg border border-blue-400 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2 py-1.5 text-xs font-medium outline-none">
+                                ${montarOptionsSelectBloco(bloco.conhecimento_id)}
+                            </select>
+                        ` : `
+                            <p class="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                                ${escCiclo(titulo)}
+                            </p>
+                        `}
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0 pt-0.5">
+                        <button type="button" onclick="alternarEdicaoBlocoCiclo(${bloco.id})" title="${editando ? 'Fechar edição' : 'Trocar tópico'}"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                         </button>
-                        <button type="button" onclick="moverBlocoCiclo(${idx}, 1)" ${idx === cicloBlocosState.length - 1 ? 'disabled' : ''}
-                            class="p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-20 disabled:pointer-events-none">
-                            <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                        <input type="number" value="${bloco.minutos_meta}" min="10" max="600" step="5"
+                            oninput="agendarAtualizacaoMeta(${bloco.id}, this.value)"
+                            class="w-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-1.5 py-1 text-xs font-mono text-center focus:border-blue-500 outline-none">
+                        <span class="text-[11px] text-slate-400">min</span>
+                        <button type="button" onclick="removerBlocoCicloAjax(${bloco.id})" title="Remover"
+                            class="p-1.5 rounded-lg text-slate-300 group-hover:text-slate-400 hover:!text-rose-600 dark:text-slate-600 dark:hover:!text-rose-400 transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>
                 </div>
-
-                <select onchange="atualizarBlocoCiclo(${bloco.id}, this.value, null)"
-                    class="flex-1 min-w-0 rounded-lg border border-transparent hover:border-slate-200 dark:hover:border-slate-700 focus:border-blue-500 bg-transparent focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-slate-100 px-2 py-1.5 text-xs font-medium outline-none truncate">
-                    ${montarOptionsSelectBloco(bloco.conhecimento_id)}
-                </select>
-
-                <div class="flex items-center gap-1 shrink-0">
-                    <input type="number" value="${bloco.minutos_meta}" min="10" max="600" step="5"
-                        oninput="agendarAtualizacaoMeta(${bloco.id}, this.value)"
-                        class="w-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-1.5 py-1 text-xs font-mono text-center focus:border-blue-500 outline-none">
-                    <span class="text-[11px] text-slate-400">min</span>
-                </div>
-
-                <button type="button" onclick="removerBlocoCicloAjax(${bloco.id})" title="Remover"
-                    class="p-1.5 rounded-lg text-slate-300 group-hover:text-slate-400 hover:!text-rose-600 dark:text-slate-600 dark:hover:!text-rose-400 transition shrink-0">
-                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                </button>
-            </div>
-        `).join('');
+            `;
+        }).join('');
 
         if (window.lucide) lucide.createIcons();
     }
@@ -361,13 +449,37 @@
             const data = await resp.json();
             cicloBlocosState = data.blocos;
             cicloModificado = true;
-            select.selectedIndex = 0;
+            const filtro = document.getElementById('ciclo-filtro-topico');
+            if (filtro) filtro.value = '';
+            filtrarOpcoesAdicionarCiclo();
             renderizarBlocosCiclo();
             mostrarStatusCiclo('Salvo');
         } else {
             mostrarStatusCiclo('Erro ao adicionar', true);
         }
         return false;
+    }
+
+    async function sincronizarCicloAjax() {
+        mostrarStatusCiclo('Sincronizando...');
+        const resp = await fetch(CICLO_URLS.sincronizar, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': CICLO_CSRF
+            }
+        });
+
+        if (resp.ok) {
+            const data = await resp.json();
+            cicloBlocosState = data.blocos;
+            cicloModificado = true;
+            cicloEditandoId = null;
+            renderizarBlocosCiclo();
+            mostrarStatusCiclo('Sincronizado (4 blocos)');
+        } else {
+            mostrarStatusCiclo('Erro ao sincronizar', true);
+        }
     }
 
     async function confirmarReiniciarVoltaCiclo() {

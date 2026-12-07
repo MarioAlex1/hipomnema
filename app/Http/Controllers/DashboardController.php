@@ -10,8 +10,10 @@ use App\Models\Banca;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
 use App\Models\RegistroErro;
+use App\Models\SessaoPratica;
 use App\Services\CicloService;
 use App\Services\DiagnosticoService;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -60,19 +62,97 @@ class DashboardController extends Controller
                 ->get()
             : collect();
 
-        $datasPlanejadas = $objetivo && $objetivo->cicloBlocos->isNotEmpty()
+        $itensCiclo = $objetivo && $objetivo->cicloBlocos->isNotEmpty()
             ? $objetivo->itens()
                 ->whereIn('conhecimento_id', $objetivo->cicloBlocos->pluck('conhecimento_id'))
                 ->get()
-                ->mapWithKeys(fn ($item) => [$item->conhecimento_id => $item->data_planejada])
+                ->keyBy('conhecimento_id')
             : collect();
+
+        // Linha do tempo da semana (-2d, Ontem, Hoje, Amanhã, +3d)
+        $hoje = today();
+        $inicioSemana = $hoje->copy()->subDays(2);
+        $fimSemana = $hoje->copy()->addDays(4);
+
+        $minutosPorDia = SessaoPratica::toBase()
+            ->whereBetween('data_pratica', [$inicioSemana->toDateString(), $fimSemana->toDateString()])
+            ->selectRaw('data_pratica, SUM(minutos_liquidos) as total')
+            ->groupBy('data_pratica')
+            ->pluck('total', 'data_pratica')
+            ->mapWithKeys(fn ($val, $dt) => [Carbon::parse((string) $dt)->toDateString() => (int) $val]);
+
+        $itensSemana = $objetivo
+            ? $objetivo->itens()
+                ->with('conhecimento')
+                ->whereBetween('data_planejada', [$inicioSemana->toDateString(), $fimSemana->toDateString()])
+                ->get()
+                ->groupBy(fn ($item) => $item->data_planejada?->toDateString())
+            : collect();
+
+        $semanaDias = [];
+        for ($i = -2; $i <= 4; $i++) {
+            $data = $hoje->copy()->addDays($i);
+            $chave = $data->toDateString();
+            $itensDia = $itensSemana->get($chave, collect());
+
+            $rotuloDia = match ($i) {
+                -1      => 'Ontem',
+                0       => 'Hoje',
+                1       => 'Amanhã',
+                default => ucfirst($data->locale('pt_BR')->minDayName),
+            };
+
+            $pendentesDia = $itensDia->filter(
+                fn ($it) => $it->conhecimento?->estado_dominio === EstadoDominio::NAO_INICIADO
+            )->count();
+            $concluidosDia = $itensDia->count() - $pendentesDia;
+
+            $semanaDias[] = [
+                'rotulo'     => $rotuloDia,
+                'data_fmt'   => $data->format('d/m'),
+                'is_hoje'    => $i === 0,
+                'is_passado' => $i < 0,
+                'is_futuro'  => $i > 0,
+                'minutos'    => (int) ($minutosPorDia[$chave] ?? 0),
+                'pendentes'  => $pendentesDia,
+                'concluidos' => $concluidosDia,
+                'total_dia'  => $itensDia->count(),
+            ];
+        }
+
+        $atrasadosTotal = $objetivo
+            ? $objetivo->itens()
+                ->whereDate('data_planejada', '<', $hoje->toDateString())
+                ->whereHas('conhecimento', fn ($q) => $q->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+                ->count()
+            : 0;
+
+        // Sequência de dias seguidos estudando (streak)
+        $diasComSessao = SessaoPratica::toBase()
+            ->select('data_pratica')
+            ->distinct()
+            ->orderByDesc('data_pratica')
+            ->limit(60)
+            ->pluck('data_pratica')
+            ->map(fn ($dt) => Carbon::parse((string) $dt)->toDateString())
+            ->flip();
+
+        $sequenciaDias = 0;
+        $cursor = $diasComSessao->has($hoje->toDateString()) ? $hoje->copy() : $hoje->copy()->subDay();
+        while ($diasComSessao->has($cursor->toDateString())) {
+            $sequenciaDias++;
+            $cursor->subDay();
+        }
 
         return view('dashboard', [
             'objetivo'          => $objetivo,
             'resumo'            => $resumo,
             'blocoAtual'        => $blocoAtual,
             'cicloBlocos'       => $objetivo?->cicloBlocos ?? collect(),
-            'datasPlanejadas'   => $datasPlanejadas,
+            'itensCiclo'        => $itensCiclo,
+            'semanaDias'        => $semanaDias,
+            'atrasadosTotal'    => $atrasadosTotal,
+            'sequenciaDias'     => $sequenciaDias,
             'cobertura'         => $cobertura,
             'totalTopicos'      => $totalTopicos,
             'revisoesPendentes' => $revisoesPendentes,
