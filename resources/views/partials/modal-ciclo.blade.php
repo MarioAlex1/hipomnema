@@ -4,7 +4,8 @@
 @endphp
 
 <div id="modal-ciclo"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 overflow-y-auto">
+    onclick="if (event.target === this) fecharModalCiclo()"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
     <div
         class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full p-6 space-y-5 shadow-xl my-8">
         <!-- Cabeçalho -->
@@ -14,8 +15,10 @@
                 <p class="text-xs text-slate-500 dark:text-slate-400">Defina a ordem da fila circular e a meta em minutos
                     de cada bloco</p>
             </div>
-            <button type="button" onclick="fecharModalCiclo()"
-                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm">✕</button>
+            <button type="button" onclick="fecharModalCiclo()" aria-label="Fechar"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
         </div>
 
         <!-- Blocos Existentes -->
@@ -32,14 +35,14 @@
                         <div class="w-16 shrink-0">
                             <label class="block text-[10px] uppercase font-mono text-slate-400 mb-0.5">Ordem</label>
                             <input type="number" name="ordem" value="{{ $bloco->ordem }}" min="1" required
-                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs font-mono text-center">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2 py-1.5 text-xs font-mono text-center focus:border-blue-500 outline-none">
                         </div>
 
                         <div class="flex-1 min-w-[180px]">
                             <label class="block text-[10px] uppercase font-mono text-slate-400 mb-0.5">Disciplina /
                                 Tópico</label>
                             <select name="conhecimento_id" required
-                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs focus:border-blue-500 outline-none">
                                 <optgroup label="Disciplinas (Áreas)">
                                     @foreach ($disciplinasCiclo as $disc)
                                         <option value="{{ $disc->id }}" @selected($bloco->conhecimento_id == $disc->id)>
@@ -60,7 +63,7 @@
                                 (min)</label>
                             <input type="number" name="minutos_meta" value="{{ $bloco->minutos_meta }}" min="10"
                                 max="600" step="5" required
-                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs font-mono">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 px-2 py-1.5 text-xs font-mono focus:border-blue-500 outline-none">
                         </div>
 
                         <div class="pt-4 shrink-0">
@@ -96,7 +99,8 @@
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Disciplina ou
                         Tópico</label>
                     <select name="conhecimento_id" required
-                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs">
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
+                        <option value="" disabled selected>Selecione a disciplina ou tópico...</option>
                         <optgroup label="Disciplinas (Áreas)">
                             @foreach ($disciplinasCiclo as $disc)
                                 <option value="{{ $disc->id }}">{{ $disc->titulo }}</option>
@@ -115,7 +119,7 @@
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Meta (min)</label>
                     <input type="number" name="minutos_meta" value="60" min="10" max="600"
                         step="5" required
-                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs font-mono">
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-mono focus:border-blue-500 outline-none">
                 </div>
 
                 <button type="submit"

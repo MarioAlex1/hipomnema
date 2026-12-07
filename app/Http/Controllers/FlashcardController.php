@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -33,7 +34,7 @@ class FlashcardController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $dados = $request->validate([
             'conhecimento_id' => ['required', 'exists:conhecimentos,id'],
@@ -44,18 +45,35 @@ class FlashcardController extends Controller
         $dados['intervalo_dias'] = 1;
         $dados['proxima_revisao'] = today();
 
-        Flashcard::create($dados);
+        $card = Flashcard::create($dados);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'sucesso'  => true,
+                'mensagem' => 'Flashcard criado e já disponível na fila de revisão!',
+                'card'     => [
+                    'id'              => $card->id,
+                    'pergunta'        => $card->pergunta,
+                    'resposta'        => $card->resposta,
+                    'intervalo_dias'  => $card->intervalo_dias,
+                    'proxima_revisao' => $card->proxima_revisao?->format('d/m/Y'),
+                    'vencido'         => true,
+                ],
+            ]);
+        }
 
         return back()->with('sucesso', 'Flashcard criado e já disponível na fila de revisão!');
     }
 
-    public function responder(Request $request, Flashcard $flashcard): RedirectResponse
+    public function responder(Request $request, Flashcard $flashcard): RedirectResponse|JsonResponse
     {
         $dados = $request->validate([
             'acertou' => ['required', 'boolean'],
         ]);
 
-        if ((bool) $dados['acertou']) {
+        $acertou = (bool) $dados['acertou'];
+
+        if ($acertou) {
             $novoIntervalo = match (true) {
                 $flashcard->intervalo_dias <= 1 => 3,
                 $flashcard->intervalo_dias <= 3 => 7,
@@ -74,6 +92,15 @@ class FlashcardController extends Controller
         }
 
         $flashcard->save();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'sucesso'         => true,
+                'acertou'         => $acertou,
+                'intervalo_dias'  => $flashcard->intervalo_dias,
+                'proxima_revisao' => $flashcard->proxima_revisao?->format('d/m/Y'),
+            ]);
+        }
 
         return back();
     }

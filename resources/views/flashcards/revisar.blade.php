@@ -29,16 +29,19 @@
             class="hidden bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">Criar Novo Flashcard</h2>
-                <button type="button" onclick="toggleFormCard()"
-                    class="text-xs text-slate-400 hover:text-slate-600">✕</button>
+                <button type="button" onclick="toggleFormCard()" aria-label="Fechar"
+                    class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
             </div>
 
             <form action="{{ route('flashcards.store') }}" method="POST" class="space-y-4">
                 @csrf
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Conhecimento</label>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Conhecimento</label>
                     <select name="conhecimento_id" required
-                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm">
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">
+                        <option value="" disabled @selected(!$conhecimentoId)>Selecione o tópico...</option>
                         @foreach ($topicos ?? [] as $topico)
                             <option value="{{ $topico->id }}" @selected($conhecimentoId === $topico->id)>
                                 {{ $topico->pai?->titulo }} › {{ $topico->titulo }}
@@ -48,25 +51,25 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Pergunta
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Pergunta
                         (Frente)</label>
                     <textarea name="pergunta" rows="2" required placeholder="Ex: Qual a diferença entre INNER JOIN e LEFT JOIN?"
-                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"></textarea>
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"></textarea>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Resposta
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Resposta
                         (Verso)</label>
                     <textarea name="resposta" rows="3" required
                         placeholder="Ex: INNER JOIN retorna apenas correspondências; LEFT JOIN preserva todas as linhas da tabela à esquerda..."
-                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm"></textarea>
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"></textarea>
                 </div>
 
                 <div class="flex justify-end gap-2">
                     <button type="button" onclick="toggleFormCard()"
-                        class="px-3.5 py-2 rounded-lg text-xs text-slate-600 dark:text-slate-400">Cancelar</button>
+                        class="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
                     <button type="submit"
-                        class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Salvar
+                        class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">Salvar
                         Flashcard</button>
                 </div>
             </form>

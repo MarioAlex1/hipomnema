@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Models\Conhecimento;
+use App\Models\Flashcard;
 use App\Models\Objetivo;
+use App\Models\Questao;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ConhecimentoController extends Controller
@@ -59,5 +62,158 @@ class ConhecimentoController extends Controller
         Conhecimento::create($dados);
 
         return back()->with('sucesso', 'Tópico adicionado à árvore de conhecimentos.');
+    }
+
+    public function importarPacote(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'conhecimento_id'   => ['required', 'exists:conhecimentos,id'],
+            'banca_id'          => ['nullable', 'exists:bancas,id'],
+            'substituir_resumo' => ['nullable', 'boolean'],
+            'payload_json'      => ['required', 'json'],
+        ]);
+
+        $payload = json_decode($dados['payload_json'], true);
+
+        if (! is_array($payload) || array_is_list($payload)) {
+            return back()->withErrors([
+                'payload_json' => 'O JSON do pacote deve ser um objeto contendo as chaves resumo, links, flashcards e/ou questoes.',
+            ]);
+        }
+
+        $contagem = [
+            'resumo'     => false,
+            'links'      => 0,
+            'flashcards' => 0,
+            'questoes'   => 0,
+        ];
+
+        $conhecimento = DB::transaction(function () use ($dados, $payload, $request, &$contagem): Conhecimento {
+            $conhecimento = Conhecimento::lockForUpdate()->findOrFail($dados['conhecimento_id']);
+            $alterouConhecimento = false;
+
+            if (! empty($payload['resumo']) && is_string($payload['resumo'])) {
+                $novoResumo = trim($payload['resumo']);
+                if ($novoResumo !== '') {
+                    if ($request->boolean('substituir_resumo') || blank($conhecimento->resumo)) {
+                        $conhecimento->resumo = $novoResumo;
+                    } else {
+                        $conhecimento->resumo = trim((string) $conhecimento->resumo) . "\n\n" . $novoResumo;
+                    }
+                    $alterouConhecimento = true;
+                    $contagem['resumo'] = true;
+                }
+            }
+
+            if (! empty($payload['links']) && is_array($payload['links'])) {
+                $linksAtuais = $conhecimento->links_estudo ?? [];
+                $urlsExistentes = array_column($linksAtuais, 'url');
+
+                foreach ($payload['links'] as $item) {
+                    if (! is_array($item)) {
+                        continue;
+                    }
+                    $url = trim((string) ($item['url'] ?? ''));
+                    $titulo = trim((string) ($item['titulo'] ?? $item['title'] ?? ''));
+
+                    if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
+                        continue;
+                    }
+                    $esquema = parse_url($url, PHP_URL_SCHEME);
+                    if (! in_array($esquema, ['http', 'https'], true) || in_array($url, $urlsExistentes, true)) {
+                        continue;
+                    }
+
+                    $linksAtuais[] = [
+                        'titulo' => mb_substr($titulo !== '' ? $titulo : $url, 0, 140),
+                        'url'    => mb_substr($url, 0, 500),
+                    ];
+                    $urlsExistentes[] = $url;
+                    $contagem['links']++;
+                    $alterouConhecimento = true;
+                }
+
+                $conhecimento->links_estudo = array_values($linksAtuais);
+            }
+
+            if ($alterouConhecimento) {
+                $conhecimento->save();
+            }
+
+            if (! empty($payload['flashcards']) && is_array($payload['flashcards'])) {
+                foreach ($payload['flashcards'] as $card) {
+                    if (! is_array($card)) {
+                        continue;
+                    }
+                    $pergunta = trim((string) ($card['pergunta'] ?? $card['frente'] ?? ''));
+                    $resposta = trim((string) ($card['resposta'] ?? $card['verso'] ?? ''));
+
+                    if ($pergunta === '' || $resposta === '') {
+                        continue;
+                    }
+
+                    Flashcard::create([
+                        'conhecimento_id' => $conhecimento->id,
+                        'pergunta'        => $pergunta,
+                        'resposta'        => $resposta,
+                        'intervalo_dias'  => 1,
+                        'proxima_revisao' => today(),
+                    ]);
+                    $contagem['flashcards']++;
+                }
+            }
+
+            if (! empty($payload['questoes']) && is_array($payload['questoes'])) {
+                foreach ($payload['questoes'] as $q) {
+                    if (! is_array($q) || empty($q['enunciado']) || empty($q['alternativas']) || ! is_array($q['alternativas']) || empty($q['gabarito'])) {
+                        continue;
+                    }
+
+                    $alternativas = array_filter($q['alternativas'], fn ($texto) => filled($texto));
+                    if (count($alternativas) < 2) {
+                        continue;
+                    }
+
+                    Questao::create([
+                        'conhecimento_id' => $conhecimento->id,
+                        'banca_id'        => $dados['banca_id'] ?? null,
+                        'ano'             => isset($q['ano']) && is_numeric($q['ano']) ? (int) $q['ano'] : null,
+                        'orgao'           => ! empty($q['orgao']) ? mb_substr(trim((string) $q['orgao']), 0, 120) : null,
+                        'enunciado'       => trim((string) $q['enunciado']),
+                        'alternativas'    => $alternativas,
+                        'gabarito'        => mb_substr(strtoupper(trim((string) $q['gabarito'])), 0, 5),
+                        'comentario'      => ! empty($q['comentario']) ? trim((string) $q['comentario']) : null,
+                    ]);
+                    $contagem['questoes']++;
+                }
+            }
+
+            return $conhecimento;
+        });
+
+        $partes = [];
+        if ($contagem['resumo']) {
+            $partes[] = 'resumo atualizado';
+        }
+        if ($contagem['links'] > 0) {
+            $partes[] = "{$contagem['links']} link(s)";
+        }
+        if ($contagem['flashcards'] > 0) {
+            $partes[] = "{$contagem['flashcards']} flashcard(s)";
+        }
+        if ($contagem['questoes'] > 0) {
+            $partes[] = "{$contagem['questoes']} questão(ões)";
+        }
+
+        if ($partes === []) {
+            return back()->withErrors([
+                'payload_json' => 'Nenhum item válido foi encontrado no JSON enviado.',
+            ]);
+        }
+
+        return back()->with(
+            'sucesso',
+            "Pacote importado para \"{$conhecimento->titulo}\": " . implode(', ', $partes) . '.'
+        );
     }
 }

@@ -28,6 +28,7 @@ Route::patch('/erros/{erro}/superar', [ErroController::class, 'superar'])->name(
 Route::get('/conhecimentos', [ConhecimentoController::class, 'index'])->name('conhecimentos.index');
 Route::get('/conhecimentos/{conhecimento}', [ConhecimentoController::class, 'show'])->name('conhecimentos.show');
 Route::post('/conhecimentos', [ConhecimentoController::class, 'store'])->name('conhecimentos.store');
+Route::post('/conhecimentos/importar-pacote', [ConhecimentoController::class, 'importarPacote'])->name('conhecimentos.importar-pacote');
 
 Route::get('/flashcards/revisar', [FlashcardController::class, 'revisar'])->name('flashcards.revisar');
 Route::post('/flashcards', [FlashcardController::class, 'store'])->name('flashcards.store');
@@ -40,3 +41,5 @@ Route::post('/questoes/{questao}/responder', [QuestaoController::class, 'respond
 
 Route::get('/estudar/{conhecimento}', [EstudoController::class, 'show'])->name('estudar.show');
 Route::patch('/estudar/{conhecimento}/resumo', [EstudoController::class, 'salvarResumo'])->name('estudar.resumo');
+Route::post('/estudar/{conhecimento}/links', [EstudoController::class, 'adicionarLink'])->name('estudar.links.store');
+Route::delete('/estudar/{conhecimento}/links/{indice}', [EstudoController::class, 'removerLink'])->name('estudar.links.destroy');

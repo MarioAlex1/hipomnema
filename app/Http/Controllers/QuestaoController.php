@@ -8,6 +8,7 @@ use App\Enums\CausaErro;
 use App\Models\Questao;
 use App\Models\RegistroErro;
 use App\Services\MotorRevisaoService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,7 +116,7 @@ class QuestaoController extends Controller
         return back()->with('sucesso', "{$importadas} questões importadas em lote com sucesso!");
     }
 
-    public function responder(Request $request, Questao $questao, MotorRevisaoService $motor): RedirectResponse
+    public function responder(Request $request, Questao $questao, MotorRevisaoService $motor): RedirectResponse|JsonResponse
     {
         $dados = $request->validate([
             'marcada'    => ['required', 'string', 'max:10'],
@@ -123,9 +124,11 @@ class QuestaoController extends Controller
         ]);
 
         $marcada = strtoupper(trim($dados['marcada']));
-        $acertou = $marcada === strtoupper(trim($questao->gabarito));
+        $gabarito = strtoupper(trim($questao->gabarito));
+        $acertou = $marcada === $gabarito;
+        $erroCriado = null;
 
-        DB::transaction(function () use ($questao, $acertou, $marcada, $dados, $motor): void {
+        DB::transaction(function () use ($questao, $acertou, $marcada, $dados, $motor, &$erroCriado): void {
             $questao->vezes_resolvidas++;
             if ($acertou) {
                 $questao->vezes_acertadas++;
@@ -141,7 +144,7 @@ class QuestaoController extends Controller
             } else {
                 $conhecimento->save();
 
-                RegistroErro::create([
+                $erroCriado = RegistroErro::create([
                     'conhecimento_id'     => $questao->conhecimento_id,
                     'banca_id'            => $questao->banca_id,
                     'questao_id'          => $questao->id,
@@ -156,12 +159,40 @@ class QuestaoController extends Controller
             }
         });
 
-        return back()->with(
-            $acertou ? 'sucesso' : 'erro_questao',
-            $acertou
-                ? "Acertou! Gabarito {$questao->gabarito} confirmado."
-                : "Você marcou {$marcada}, mas o gabarito é {$questao->gabarito}. Erro enviado para o Caderno e assunto agendado para D1."
-        );
+        $mensagem = $acertou
+            ? "Acertou! Gabarito {$gabarito} confirmado."
+            : "Você marcou {$marcada}, mas o gabarito é {$gabarito}. Erro enviado para o Caderno e assunto agendado para D1.";
+
+        $conhecimentoAtualizado = $questao->conhecimento->fresh();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'acertou'           => $acertou,
+                'marcada'           => $marcada,
+                'gabarito'          => $gabarito,
+                'comentario'        => $questao->comentario,
+                'vezes_resolvidas'  => $questao->vezes_resolvidas,
+                'vezes_acertadas'   => $questao->vezes_acertadas,
+                'estado_label'      => $conhecimentoAtualizado->estado_dominio->label(),
+                'intervalo_dias'    => $conhecimentoAtualizado->intervalo_dias,
+                'estado_classes'    => $conhecimentoAtualizado->estado_dominio->badgeClasses(),
+                'erro'              => $erroCriado ? [
+                    'causa_label'    => $erroCriado->causa_raiz->label(),
+                    'conceito_chave' => $erroCriado->conceito_chave,
+                ] : null,
+                'mensagem'          => $mensagem,
+            ]);
+        }
+
+        return back()
+            ->with($acertou ? 'sucesso' : 'erro_questao', $mensagem)
+            ->with('questao_respondida', [
+                'id'         => $questao->id,
+                'acertou'    => $acertou,
+                'marcada'    => $marcada,
+                'gabarito'   => $gabarito,
+                'comentario' => $questao->comentario,
+            ]);
     }
 
     private function salvarBase64(string $dataUri): string

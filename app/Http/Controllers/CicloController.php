@@ -46,7 +46,7 @@ class CicloController extends Controller
                 'concluido_na_volta' => false,
             ]);
 
-            $this->normalizarOrdem($objetivo->id, $bloco);
+            $this->normalizarOrdem($objetivo->id, $bloco->id);
         });
 
         return back()->with('sucesso', 'Bloco adicionado ao ciclo de estudos!');
@@ -83,6 +83,18 @@ class CicloController extends Controller
         });
 
         return back()->with('sucesso', 'Bloco removido do ciclo.');
+    }
+
+    public function reiniciarVolta(): RedirectResponse
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+
+        CicloBloco::where('objetivo_id', $objetivo->id)->update([
+            'minutos_feitos'     => 0,
+            'concluido_na_volta' => false,
+        ]);
+
+        return back()->with('sucesso', 'Volta atual do ciclo reiniciada com sucesso!');
     }
 
     private function normalizarOrdem(int $objetivoId, ?int $prioritarioId = null): void

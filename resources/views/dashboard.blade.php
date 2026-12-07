@@ -9,13 +9,17 @@
 
     <div class="space-y-6">
         <!-- Cabeçalho -->
+        @php
+            $horaAtual = now()->hour;
+            $saudacao = $horaAtual < 12 ? 'Bom dia' : ($horaAtual < 18 ? 'Boa tarde' : 'Boa noite');
+        @endphp
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <p class="text-xs font-medium text-slate-500 dark:text-slate-400 capitalize">
                     {{ now()->locale('pt_BR')->translatedFormat('l, d \d\e F') }}
                 </p>
                 <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 mt-0.5">
-                    Bom dia, Mario
+                    {{ $saudacao }}, Mario
                 </h1>
             </div>
             <div class="flex flex-wrap items-center gap-3 text-sm">
@@ -178,11 +182,23 @@
                             </div>
 
                             @if ($isAtual)
-                                <button type="button"
-                                    onclick="abrirModalPratica({{ $bloco->conhecimento_id }}, 'QUESTOES', {{ $bloco->id }})"
-                                    class="w-full mt-1 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
-                                    Registrar Sessão
-                                </button>
+                                @php
+                                    $modoBloco = ($bloco->conhecimento?->intervalo_dias ?? 0) > 0 ? 'revisao' : 'estudo';
+                                    $minutosBloco = $faltam > 0 ? $faltam : $bloco->minutos_meta;
+                                    $tipoRapidoBloco = $modoBloco === 'revisao' ? 'REVISAO_ATIVA' : 'TEORIA';
+                                @endphp
+                                <div class="pt-1 space-y-1.5">
+                                    <a href="{{ route('estudar.show', ['conhecimento' => $bloco->conhecimento_id, 'ciclo_bloco_id' => $bloco->id, 'minutos' => $minutosBloco, 'modo' => $modoBloco]) }}"
+                                        class="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
+                                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                                        <span>Entrar na Sala do Bloco</span>
+                                    </a>
+                                    <button type="button"
+                                        onclick="abrirModalPratica({{ $bloco->conhecimento_id }}, '{{ $tipoRapidoBloco }}', {{ $bloco->id }})"
+                                        class="w-full py-1.5 px-2.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/70 transition">
+                                        Registro rápido
+                                    </button>
+                                </div>
                             @endif
                         </div>
                     </div>
@@ -223,32 +239,37 @@
                                 </span>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span
-                                    class="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 font-mono">
-                                    D{{ $topico->intervalo_dias }}
-                                </span>
-                                @if (($topico->erros_pendentes_count ?? 0) > 0)
-                                    <span
-                                        class="text-xs font-medium px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
-                                        {{ $topico->erros_pendentes_count }}
-                                        {{ $topico->erros_pendentes_count === 1 ? 'erro pendente' : 'erros pendentes' }}
-                                    </span>
-                                @endif
-                            </div>
+                            @if (($topico->total_questoes ?? 0) > 0 || ($topico->erros_pendentes_count ?? 0) > 0)
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if (($topico->total_questoes ?? 0) > 0)
+                                        <span
+                                            class="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 font-mono">
+                                            Acerto: {{ $topico->taxaAcerto() }}%
+                                        </span>
+                                    @endif
+                                    @if (($topico->erros_pendentes_count ?? 0) > 0)
+                                        <span
+                                            class="text-xs font-medium px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
+                                            {{ $topico->erros_pendentes_count }}
+                                            {{ $topico->erros_pendentes_count === 1 ? 'erro pendente' : 'erros pendentes' }}
+                                        </span>
+                                    @endif
+                                </div>
+                            @endif
 
                             <div class="flex flex-wrap items-center gap-2 pt-0.5">
-                                <a href="{{ route('flashcards.revisar', ['conhecimento_id' => $topico->id]) }}"
-                                    class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
-                                    Revisar Flashcards ({{ $topico->flashcards_count ?? 0 }})
+                                <a href="{{ route('estudar.show', ['conhecimento' => $topico->id, 'minutos' => 45, 'modo' => 'revisao']) }}"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
+                                    <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                                    <span>Entrar na Sala (Revisão)</span>
                                 </a>
-                                <a href="{{ route('estudar.show', $topico->id) }}"
+                                <a href="{{ route('flashcards.revisar', ['conhecimento_id' => $topico->id]) }}"
                                     class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-semibold transition">
-                                    Sala de Estudo
+                                    Flashcards ({{ $topico->flashcards_count ?? 0 }})
                                 </a>
                                 <button type="button" onclick="abrirModalPratica({{ $topico->id }}, 'REVISAO_ATIVA')"
-                                    class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-medium transition">
-                                    Registrar Prática
+                                    class="px-3 py-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 text-xs font-medium transition">
+                                    Registro rápido
                                 </button>
                             </div>
                         </article>
@@ -289,7 +310,7 @@
                                 </span>
                             </div>
 
-                            <a href="{{ route('estudar.show', $item->conhecimento_id) }}"
+                            <a href="{{ route('estudar.show', ['conhecimento' => $item->conhecimento_id, 'modo' => 'estudo']) }}"
                                 class="block text-center w-full py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">
                                 Entrar na Sala (D0)
                             </a>

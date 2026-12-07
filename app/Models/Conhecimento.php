@@ -16,6 +16,7 @@ class Conhecimento extends Model
         'parent_id',
         'titulo',
         'resumo',
+        'links_estudo',
         'estado_dominio',
         'intervalo_dias',
         'ultimo_estudo',
@@ -27,6 +28,7 @@ class Conhecimento extends Model
     protected function casts(): array
     {
         return [
+            'links_estudo' => 'array',
             'estado_dominio' => EstadoDominio::class,
             'intervalo_dias' => 'integer',
             'ultimo_estudo' => 'date',
