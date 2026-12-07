@@ -25,7 +25,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        View::composer('layouts.app', function ($view): void {
+        View::composer(['layouts.app', 'flashcards.*', 'questoes.*'], function ($view): void {
             $objetivo = Objetivo::with('banca')->where('ativo', true)->first();
             $resumo = app(DiagnosticoService::class)->resumoDashboard($objetivo);
 
