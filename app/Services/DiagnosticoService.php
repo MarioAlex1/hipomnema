@@ -10,9 +10,13 @@ use App\Models\Flashcard;
 use App\Models\Objetivo;
 use App\Models\RegistroErro;
 use App\Models\SessaoPratica;
+use Illuminate\Support\Collection;
 
 class DiagnosticoService
 {
+    public function __construct(private readonly MotorRevisaoService $motor)
+    {
+    }
     public function resumoDashboard(?Objetivo $objetivo): array
     {
         $diasParaProva = $objetivo?->data_prova
@@ -44,5 +48,28 @@ class DiagnosticoService
             'erros_pendentes'   => RegistroErro::where('superado', false)->count(),
             'minutos_hoje'      => (int) SessaoPratica::whereDate('data_pratica', today())->sum('minutos_liquidos'),
         ];
+    }
+
+    /**
+     * @return Collection<int, Conhecimento>
+     */
+    public function revisoesPendentes(?Objetivo $objetivo, int $limite = 15): Collection
+    {
+        $vencidas = Conhecimento::with('pai')
+            ->withCount(['flashcards', 'erros as erros_pendentes_count' => fn ($q) => $q->where('superado', false)])
+            ->revisaoVencida()
+            ->get();
+
+        $ordenadas = $this->motor->ordenarRevisoesAtrasadas($vencidas, $objetivo);
+
+        $planoHoje = $this->motor->planoHojeRedistribuido($objetivo);
+        if ($planoHoje !== null && $planoHoje !== []) {
+            $filtradas = $ordenadas->whereIn('id', $planoHoje)->values();
+            if ($filtradas->isNotEmpty()) {
+                return $filtradas->take($limite)->values();
+            }
+        }
+
+        return $ordenadas->take($limite)->values();
     }
 }

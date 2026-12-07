@@ -279,7 +279,12 @@ class EstudoFluxoTest extends TestCase
             ->assertSessionHas('sucesso');
 
         $hojeDepois = Conhecimento::revisaoVencida()->count();
-        $this->assertGreaterThanOrEqual(1, $hojeDepois);
-        $this->assertLessThan($totalAntes, $hojeDepois);
+        $this->assertSame($totalAntes, $hojeDepois);
+
+        $objetivo = Objetivo::where('ativo', true)->first();
+        $planoHoje = app(\App\Services\MotorRevisaoService::class)->planoHojeRedistribuido($objetivo);
+        $this->assertIsArray($planoHoje);
+        $this->assertGreaterThanOrEqual(1, count($planoHoje));
+        $this->assertLessThan($totalAntes, count($planoHoje));
     }
 }

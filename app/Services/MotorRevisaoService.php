@@ -6,11 +6,13 @@ namespace App\Services;
 
 use App\Enums\EstadoDominio;
 use App\Models\Conhecimento;
+use App\Models\Flashcard;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
 use App\Models\SessaoPratica;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class MotorRevisaoService
 {
@@ -19,40 +21,91 @@ class MotorRevisaoService
     public function processarSessao(SessaoPratica $sessao): void
     {
         $conhecimento = $sessao->conhecimento;
-        $conhecimento->ultimo_estudo = $sessao->data_pratica ?? today();
+        $hoje = today();
+        $conhecimento->ultimo_estudo = $sessao->data_pratica ?? $hoje;
 
-        // Caso 1: Estudo teórico inicial (sem bateria de questões)
+        // RN02 (Parte 1): Estudo teórico sem bateria de questões
         if ($sessao->tipo === 'TEORIA' && $sessao->total_questoes === 0) {
+            $conhecimento->intervalo_dias = 1;
+            $conhecimento->proxima_revisao = $hoje->copy()->addDay();
+
             if ($conhecimento->estado_dominio === EstadoDominio::NAO_INICIADO) {
                 $conhecimento->estado_dominio = EstadoDominio::ESTUDADO;
-                $conhecimento->intervalo_dias = 1;
-                $conhecimento->proxima_revisao = today()->addDay();
             }
 
             $conhecimento->save();
             return;
         }
 
-        // Caso 2: Prática com questões ou Revisão Ativa
+        // RN02 (Parte 2): Revisão ativa sem bateria de questões
+        if ($sessao->tipo === 'REVISAO_ATIVA' && $sessao->total_questoes === 0) {
+            $novoIntervalo = $this->avancarIntervalo($conhecimento->intervalo_dias);
+            if ($conhecimento->total_questoes < 20) {
+                $novoIntervalo = min($novoIntervalo, 15);
+            }
+
+            $conhecimento->intervalo_dias = $novoIntervalo;
+            $conhecimento->proxima_revisao = $hoje->copy()->addDays($novoIntervalo);
+
+            if ($conhecimento->estado_dominio === EstadoDominio::ESTUDADO) {
+                $conhecimento->estado_dominio = EstadoDominio::REVISADO;
+            }
+
+            $conhecimento->save();
+            return;
+        }
+
+        // Caso 3: Prática com questões
         if ($sessao->total_questoes > 0) {
             $conhecimento->total_questoes += $sessao->total_questoes;
             $conhecimento->total_acertos += $sessao->acertos;
 
             $taxaSessao = ($sessao->acertos / $sessao->total_questoes) * 100;
 
-            // RN03: Acertou menos de 70% na sessão -> volta para D1
+            // Acertou menos de 70% na sessão -> volta para D1
             if ($taxaSessao < 70.0) {
                 $this->rebaixarParaD1($conhecimento);
                 return;
             }
 
-            // RN01: Acertou >= 70% -> sobe 1 degrau na escada D1 -> D60
+            // Acertou >= 70% -> sobe 1 degrau na escada D1 -> D60
             $novoIntervalo = $this->avancarIntervalo($conhecimento->intervalo_dias);
             $conhecimento->intervalo_dias = $novoIntervalo;
-            $conhecimento->proxima_revisao = today()->addDays($novoIntervalo);
+            $conhecimento->proxima_revisao = $hoje->copy()->addDays($novoIntervalo);
 
-            // RN02: Promove o estado de domínio conforme o degrau e taxa acumulada
-            $conhecimento->estado_dominio = $this->calcularEstadoDominio($conhecimento);
+            // RN01: Promove o estado de domínio conforme degrau e histórico acumulado
+            $conhecimento->estado_dominio = $this->calcularEstadoDominio($conhecimento, $taxaSessao);
+        }
+
+        $conhecimento->save();
+    }
+
+    public function registrarErroFlashcard(Flashcard $flashcard): void
+    {
+        $amanha = today()->addDay();
+
+        $flashcard->intervalo_dias = 1;
+        $flashcard->revisoes_erradas++;
+        $flashcard->proxima_revisao = $amanha;
+        $flashcard->save();
+
+        $conhecimento = $flashcard->conhecimento;
+        if (! $conhecimento) {
+            return;
+        }
+
+        if ($conhecimento->proxima_revisao === null || $conhecimento->proxima_revisao->gt($amanha)) {
+            $conhecimento->proxima_revisao = $amanha;
+        }
+
+        $chaveErrosHoje = sprintf('flashcard_erros:%d:%s', $conhecimento->id, today()->toDateString());
+        Cache::add($chaveErrosHoje, 0, today()->endOfDay());
+        $errosHoje = (int) Cache::increment($chaveErrosHoje);
+
+        if ($errosHoje >= 2 && in_array($conhecimento->estado_dominio, [EstadoDominio::DOMINADO, EstadoDominio::CONSOLIDADO], true)) {
+            $conhecimento->estado_dominio = EstadoDominio::REVISADO;
+        } elseif ($conhecimento->estado_dominio === EstadoDominio::DOMINADO) {
+            $conhecimento->estado_dominio = EstadoDominio::CONSOLIDADO;
         }
 
         $conhecimento->save();
@@ -87,23 +140,85 @@ class MotorRevisaoService
         return self::ESCADA[$proximoIndice];
     }
 
-    private function calcularEstadoDominio(Conhecimento $conhecimento): EstadoDominio
+    private function calcularEstadoDominio(Conhecimento $conhecimento, float $taxaSessao): EstadoDominio
     {
-        $semErrosPendentes = $conhecimento->erros()->where('superado', false)->doesntExist();
+        $taxaHistorica = $conhecimento->total_questoes > 0
+            ? ($conhecimento->total_acertos / $conhecimento->total_questoes) * 100
+            : 0.0;
+
+        $errosPendentes = $conhecimento->erros()->where('superado', false)->count();
 
         if (
             $conhecimento->intervalo_dias >= 30
-            && $conhecimento->taxaAcerto() >= 85.0
-            && $semErrosPendentes
+            && $conhecimento->total_questoes >= 20
+            && $taxaHistorica >= 85.0
+            && $taxaSessao >= 85.0
+            && $errosPendentes === 0
         ) {
             return EstadoDominio::DOMINADO;
         }
 
-        if ($conhecimento->intervalo_dias >= 7) {
+        if (
+            $conhecimento->intervalo_dias >= 7
+            && $conhecimento->total_questoes >= 10
+            && $taxaHistorica >= 75.0
+        ) {
             return EstadoDominio::CONSOLIDADO;
         }
 
         return EstadoDominio::REVISADO;
+    }
+
+    /**
+     * Ordena revisões vencidas de forma determinística conforme RN06:
+     * 1. erros_pendentes_count DESC
+     * 2. atraso relativo (dias_atraso / max(1, intervalo_dias)) DESC
+     * 3. peso no objetivo ativo DESC
+     * 4. conhecimentos.id ASC
+     *
+     * @param Collection<int, Conhecimento> $acumuladas
+     * @return Collection<int, Conhecimento>
+     */
+    public function ordenarRevisoesAtrasadas(Collection $acumuladas, ?Objetivo $objetivo = null, ?Carbon $hoje = null): Collection
+    {
+        $hoje = ($hoje ?? today())->copy()->startOfDay();
+
+        $pesos = $objetivo
+            ? ObjetivoItem::where('objetivo_id', $objetivo->id)->pluck('peso', 'conhecimento_id')
+            : collect();
+
+        $itens = $acumuladas->all();
+
+        usort($itens, static function (Conhecimento $a, Conhecimento $b) use ($hoje, $pesos): int {
+            $errosA = (int) ($a->erros_pendentes_count ?? 0);
+            $errosB = (int) ($b->erros_pendentes_count ?? 0);
+            if ($errosA !== $errosB) {
+                return $errosB <=> $errosA;
+            }
+
+            $diasAtrasoA = $a->proxima_revisao
+                ? max(0, (int) $a->proxima_revisao->copy()->startOfDay()->diffInDays($hoje, false))
+                : 0;
+            $diasAtrasoB = $b->proxima_revisao
+                ? max(0, (int) $b->proxima_revisao->copy()->startOfDay()->diffInDays($hoje, false))
+                : 0;
+
+            $atrasoRelativoA = $diasAtrasoA / max(1, (int) $a->intervalo_dias);
+            $atrasoRelativoB = $diasAtrasoB / max(1, (int) $b->intervalo_dias);
+            if ($atrasoRelativoA !== $atrasoRelativoB) {
+                return $atrasoRelativoB <=> $atrasoRelativoA;
+            }
+
+            $pesoA = (int) ($pesos[$a->id] ?? 0);
+            $pesoB = (int) ($pesos[$b->id] ?? 0);
+            if ($pesoA !== $pesoB) {
+                return $pesoB <=> $pesoA;
+            }
+
+            return $a->id <=> $b->id;
+        });
+
+        return collect($itens)->values();
     }
 
     /**
@@ -124,6 +239,8 @@ class MotorRevisaoService
             ->get();
 
         if ($acumuladas->count() <= 3) {
+            Cache::forget($this->chavePlanoRedistribuicao($objetivo, $hoje));
+
             return [
                 'redistribuidas' => 0,
                 'hoje'           => $acumuladas->count(),
@@ -134,21 +251,7 @@ class MotorRevisaoService
 
         $janelaDias = $this->calcularJanelaRedistribuicao($objetivo, $hoje);
 
-        $pesos = $objetivo
-            ? ObjetivoItem::where('objetivo_id', $objetivo->id)->pluck('peso', 'conhecimento_id')
-            : collect();
-
-        // Prioriza maior risco de esquecimento (tempo sem estudar), erros pendentes, baixa taxa e peso
-        $fila = $acumuladas->sortByDesc(function (Conhecimento $c) use ($hoje, $pesos): int {
-            $diasSemEstudo = $c->ultimo_estudo
-                ? max(0, (int) $c->ultimo_estudo->copy()->startOfDay()->diffInDays($hoje, false))
-                : 14;
-            $erros = (int) ($c->erros_pendentes_count ?? 0);
-            $peso = (int) ($pesos[$c->id] ?? 3);
-            $baixaTaxa = ($c->total_questoes > 0 && $c->taxaAcerto() < 70.0) ? 10 : 0;
-
-            return ($erros * 15) + $baixaTaxa + ($diasSemEstudo * 2) + ($peso * 3);
-        })->values()->all();
+        $fila = $this->ordenarRevisoesAtrasadas($acumuladas, $objetivo, $hoje)->all();
 
         $capacidades = $this->calcularCapacidadesDiarias($objetivo, $hoje, $janelaDias, count($fila));
 
@@ -192,12 +295,19 @@ class MotorRevisaoService
             }
         }
 
-        DB::transaction(function () use ($agendamentos): void {
-            foreach ($agendamentos as [$conhecimento, $dataAlvo]) {
-                $conhecimento->proxima_revisao = $dataAlvo;
-                $conhecimento->save();
+        // RN06: Nunca sobrescreve proxima_revisao no banco; persiste apenas o plano em cache
+        $planoHoje = [];
+        foreach ($agendamentos as [$conhecimento, $dataAlvo]) {
+            if ($dataAlvo->isSameDay($hoje)) {
+                $planoHoje[] = $conhecimento->id;
             }
-        });
+        }
+
+        Cache::put(
+            $this->chavePlanoRedistribuicao($objetivo, $hoje),
+            $planoHoje,
+            $hoje->copy()->endOfDay()
+        );
 
         return [
             'redistribuidas' => count($agendamentos),
@@ -205,6 +315,22 @@ class MotorRevisaoService
             'dias'           => $diasUsados,
             'ate'            => $ultimaData->format('d/m'),
         ];
+    }
+
+    /**
+     * @return array<int, int>|null
+     */
+    public function planoHojeRedistribuido(?Objetivo $objetivo = null, ?Carbon $hoje = null): ?array
+    {
+        $hoje = $hoje ?? today();
+        $plano = Cache::get($this->chavePlanoRedistribuicao($objetivo, $hoje));
+
+        return is_array($plano) ? $plano : null;
+    }
+
+    private function chavePlanoRedistribuicao(?Objetivo $objetivo, Carbon $hoje): string
+    {
+        return sprintf('revisoes_plano:%d:%s', $objetivo?->id ?? 0, $hoje->toDateString());
     }
 
     private function calcularJanelaRedistribuicao(?Objetivo $objetivo, Carbon $hoje): int

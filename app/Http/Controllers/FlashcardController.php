@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
+use App\Services\MotorRevisaoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,7 +66,7 @@ class FlashcardController extends Controller
         return back()->with('sucesso', 'Flashcard criado e já disponível na fila de revisão!');
     }
 
-    public function responder(Request $request, Flashcard $flashcard): RedirectResponse|JsonResponse
+    public function responder(Request $request, Flashcard $flashcard, MotorRevisaoService $motor): RedirectResponse|JsonResponse
     {
         $dados = $request->validate([
             'acertou' => ['required', 'boolean'],
@@ -85,13 +86,10 @@ class FlashcardController extends Controller
             $flashcard->intervalo_dias = $novoIntervalo;
             $flashcard->revisoes_certas++;
             $flashcard->proxima_revisao = today()->addDays($novoIntervalo);
+            $flashcard->save();
         } else {
-            $flashcard->intervalo_dias = 1;
-            $flashcard->revisoes_erradas++;
-            $flashcard->proxima_revisao = today()->addDay();
+            $motor->registrarErroFlashcard($flashcard);
         }
-
-        $flashcard->save();
 
         if ($request->expectsJson()) {
             return response()->json([

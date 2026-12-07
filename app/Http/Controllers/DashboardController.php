@@ -48,12 +48,7 @@ class DashboardController extends Controller
             ];
         }
 
-        $revisoesPendentes = Conhecimento::with('pai')
-            ->withCount(['flashcards', 'erros as erros_pendentes_count' => fn ($q) => $q->where('superado', false)])
-            ->revisaoVencida()
-            ->orderBy('proxima_revisao')
-            ->limit(15)
-            ->get();
+        $revisoesPendentes = $diagnostico->revisoesPendentes($objetivo, 15);
 
         $metasHoje = $objetivo
             ? $objetivo->itens()
