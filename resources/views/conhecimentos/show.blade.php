@@ -13,7 +13,7 @@
                 <a href="{{ route('conhecimentos.index') }}"
                     class="inline-flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">
                     <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-                    <span>Voltar para Árvore &amp; Edital</span>
+                    <span>Árvore &amp; Edital</span>
                 </a>
                 @if ($conhecimento->pai)
                     <p class="text-xs text-slate-500 dark:text-slate-400 pt-1">{{ $conhecimento->pai->titulo }}</p>
@@ -30,18 +30,9 @@
                     <span>Entrar na Sala de Estudo</span>
                 </a>
                 <button type="button" onclick="abrirModalImportarPacote({{ $conhecimento->id }})"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
                     <i data-lucide="package-plus" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
-                    <span>Importar Pacote (JSON)</span>
-                </button>
-                <button type="button" onclick="abrirModalErro({{ $conhecimento->id }})"
-                    class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
-                    + Erro
-                </button>
-                <button type="button"
-                    onclick="abrirModalPratica({{ $conhecimento->id }}, '{{ $conhecimento->intervalo_dias === 0 ? 'TEORIA' : 'REVISAO_ATIVA' }}')"
-                    class="px-3 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition">
-                    Registro rápido
+                    <span>Importar JSON</span>
                 </button>
             </div>
         </div>
@@ -76,13 +67,7 @@
         @if (filled($conhecimento->resumo) || !empty($conhecimento->links_estudo))
             <section
                 class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
-                <div class="flex items-center justify-between">
-                    <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">Resumo &amp; Materiais Salvos</h2>
-                    <a href="{{ route('estudar.show', $conhecimento) }}"
-                        class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-                        Editar na Sala de Estudo →
-                    </a>
-                </div>
+                <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">Resumo &amp; Materiais Salvos</h2>
                 @if (filled($conhecimento->resumo))
                     <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed line-clamp-6">
                         {{ $conhecimento->resumo }}

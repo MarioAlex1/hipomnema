@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\EstadoDominio;
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
 use App\Models\Objetivo;
+use App\Models\ObjetivoItem;
 use App\Models\Questao;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,25 +19,39 @@ class ConhecimentoController extends Controller
 {
     public function index(Request $request): View
     {
-        $objetivo = Objetivo::where('ativo', true)->first();
+        $objetivo = Objetivo::with('banca')->where('ativo', true)->first();
         $filtro = $request->string('filtro')->toString();
 
         $areas = Conhecimento::with([
-            'filhos' => function ($query) use ($filtro) {
-                if ($filtro === 'revisar') {
-                    $query->revisaoVencida();
-                } elseif ($filtro === 'nao_iniciado') {
-                    $query->where('estado_dominio', 'NAO_INICIADO');
-                }
+            'filhos' => function ($query) {
                 $query->withCount([
                     'erros as erros_pendentes_count' => fn ($q) => $q->where('superado', false),
                     'flashcards',
                     'questoes',
+                ])->with([
+                    'sessoes' => fn ($q) => $q->latest('data_pratica')->limit(3),
                 ])->orderBy('id');
             },
         ])->whereNull('parent_id')->orderBy('id')->get();
 
-        return view('conhecimentos.index', compact('objetivo', 'areas', 'filtro'));
+        $itensEdital = $objetivo
+            ? ObjetivoItem::with('conhecimento.pai')
+                ->where('objetivo_id', $objetivo->id)
+                ->orderBy('ordem')
+                ->get()
+            : collect();
+
+        $itensPorConhecimento = $itensEdital->keyBy('conhecimento_id');
+        $estados = EstadoDominio::cases();
+
+        return view('conhecimentos.index', compact(
+            'objetivo',
+            'areas',
+            'filtro',
+            'itensEdital',
+            'itensPorConhecimento',
+            'estados'
+        ));
     }
 
     public function show(Conhecimento $conhecimento): View

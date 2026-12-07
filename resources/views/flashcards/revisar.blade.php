@@ -4,16 +4,13 @@
     <div class="max-w-3xl mx-auto space-y-6">
         <!-- Cabeçalho -->
         <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
-                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Recuperação ativa espaçada</p>
-                <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 mt-0.5">Flashcards</h1>
-            </div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Flashcards</h1>
 
             <div class="flex items-center gap-2">
                 @if ($conhecimentoId)
                     <a href="{{ route('flashcards.revisar') }}"
                         class="px-3 py-2 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300">
-                        Ver todas as disciplinas
+                        Todas as disciplinas
                     </a>
                 @endif
                 <button type="button" onclick="toggleFormCard()"
@@ -65,9 +62,7 @@
                         class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"></textarea>
                 </div>
 
-                <div class="flex justify-end gap-2">
-                    <button type="button" onclick="toggleFormCard()"
-                        class="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+                <div class="flex justify-end">
                     <button type="submit"
                         class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">Salvar
                         Flashcard</button>
@@ -152,31 +147,19 @@
                         </form>
                     </div>
                 </div>
-
-                <p class="text-xs font-mono text-slate-400 dark:text-slate-500 pt-2">
-                    Intervalo atual da carta: D{{ $cartaAtual->intervalo_dias }}
-                </p>
             </div>
         @else
             <!-- Fila Zerada -->
             <div
-                class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-10 text-center shadow-sm space-y-3">
+                class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-10 text-center shadow-sm space-y-2.5">
                 <div
-                    class="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    class="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
                 </div>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">Fila de flashcards em dia!</h2>
-                <p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                    Você tem {{ $totalCards }}
-                    {{ $totalCards === 1 ? 'flashcard cadastrado' : 'flashcards cadastrados' }} no sistema e nenhum vencido
-                    para agora.
+                <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Fila de flashcards em dia!</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    {{ $totalCards }} {{ $totalCards === 1 ? 'carta cadastrada' : 'cartas cadastradas' }} · nenhuma pendente agora.
                 </p>
-                <div class="pt-2">
-                    <button type="button" onclick="toggleFormCard()"
-                        class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
-                        + Criar Novo Flashcard
-                    </button>
-                </div>
             </div>
         @endif
     </div>

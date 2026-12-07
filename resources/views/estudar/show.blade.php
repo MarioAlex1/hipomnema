@@ -21,72 +21,56 @@
         <!-- Barra Superior da Sala de Estudos -->
         <div
             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-            <div class="space-y-1.5 min-w-0 flex-1">
+            <div class="space-y-1 min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <a href="{{ route('dashboard') }}"
-                        class="hover:text-blue-600 dark:hover:text-blue-400 transition">Hoje</a>
-                    <span>›</span>
+                    <a href="{{ route('dashboard') }}" class="hover:text-blue-600 dark:hover:text-blue-400 transition">Hoje</a>
                     @if ($conhecimento->pai)
-                        <a href="{{ route('conhecimentos.index') }}"
-                            class="hover:text-blue-600 dark:hover:text-blue-400 transition truncate max-w-[220px]">
-                            {{ $conhecimento->pai->titulo }}
-                        </a>
                         <span>›</span>
+                        <span class="truncate max-w-[220px]">{{ $conhecimento->pai->titulo }}</span>
                     @endif
                     <span id="badge-estado-topico"
-                        class="px-2.5 py-0.5 rounded-full text-[11px] font-medium {{ $conhecimento->estado_dominio->badgeClasses() }}">
+                        class="px-2 py-0.5 rounded-full text-[11px] font-medium {{ $conhecimento->estado_dominio->badgeClasses() }}">
                         {{ $conhecimento->estado_dominio->label() }} (D{{ $conhecimento->intervalo_dias }})
                     </span>
-                    @if ($blocoCiclo)
-                        <span
-                            class="px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-blue-50 text-blue-700 border border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30">
-                            Bloco {{ $blocoCiclo->ordem }}
-                        </span>
-                    @endif
                 </div>
 
-                <div class="flex flex-wrap items-center gap-3">
+                <div class="flex flex-wrap items-center gap-2.5">
                     <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                         {{ $conhecimento->titulo }}
                     </h1>
                     <button type="button" onclick="abrirModalImportarPacote({{ $conhecimento->id }})"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-xs font-semibold transition">
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:border-slate-700 text-xs font-medium transition">
                         <i data-lucide="package-plus" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
-                        <span>Importar Pacote (JSON)</span>
+                        <span>Importar JSON</span>
                     </button>
                 </div>
             </div>
 
             <!-- Cronômetro Integrado -->
             <div
-                class="flex flex-wrap items-center gap-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 shrink-0">
-                <div class="space-y-0.5">
-                    <select id="timer-modo" onchange="mudarModoTimer()"
-                        class="text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 font-medium focus:border-blue-500 outline-none">
-                        @if ($minutosUrl)
-                            <option value="url">Contagem {{ $minutosUrl }} min</option>
-                        @endif
-                        <option value="livre">Cronômetro Livre</option>
-                        <option value="pomodoro25">Pomodoro 25 min</option>
-                        <option value="pomodoro50">Bloco 50 min</option>
-                    </select>
-                    <p id="timer-sublabel" class="text-[10px] font-mono text-slate-400 dark:text-slate-500 pl-0.5">
-                        Pronto para iniciar
-                    </p>
-                </div>
+                class="flex flex-wrap items-center gap-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 shrink-0">
+                <select id="timer-modo" onchange="mudarModoTimer()"
+                    class="text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 font-medium focus:border-blue-500 outline-none">
+                    @if ($minutosUrl)
+                        <option value="url">Contagem {{ $minutosUrl }} min</option>
+                    @endif
+                    <option value="livre">Livre</option>
+                    <option value="pomodoro25">25 min</option>
+                    <option value="pomodoro50">50 min</option>
+                </select>
 
                 <div id="timer-display"
-                    class="font-mono text-2xl font-bold tracking-wider text-blue-600 dark:text-blue-400 px-2 tabular-nums">
+                    class="font-mono text-xl sm:text-2xl font-bold tracking-wider text-blue-600 dark:text-blue-400 px-1.5 tabular-nums">
                     00:00:00
                 </div>
 
                 <div class="flex items-center gap-1.5">
                     <button type="button" id="btn-timer-toggle" onclick="toggleTimer()"
-                        class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
+                        class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
                         Iniciar
                     </button>
                     <button type="button" onclick="resetarTimer()" title="Zerar cronômetro"
-                        class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                         Zerar
                     </button>
                 </div>
@@ -147,110 +131,15 @@
                         </div>
                     @endif
 
-                    <!-- Links & Materiais de Apoio -->
-                    <div
-                        class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">Links &amp; Materiais de Apoio</h2>
-                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                    Salve vídeo-aulas, artigos e documentações do tópico ou pesquise direto.
-                                </p>
-                            </div>
-                        </div>
-
-                        <!-- Pesquisa Direta Dinâmica -->
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500 mr-1">
-                                Pesquisa rápida:
-                            </span>
-                            <a href="https://www.youtube.com/results?search_query={{ urlencode($termoBusca . ' concurso aula') }}"
-                                target="_blank" rel="noopener noreferrer"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/80 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:border-rose-500/30 dark:hover:bg-rose-500/20 transition">
-                                <i data-lucide="youtube" class="w-3.5 h-3.5"></i>
-                                <span>Vídeo-aulas</span>
-                            </a>
-                            <a href="https://www.google.com/search?q={{ urlencode('questoes ' . $bancaNomeBusca . ' ' . $termoBusca) }}"
-                                target="_blank" rel="noopener noreferrer"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200/80 hover:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/30 dark:hover:bg-blue-500/20 transition">
-                                <i data-lucide="search" class="w-3.5 h-3.5"></i>
-                                <span>Questões {{ $bancaNomeBusca }}</span>
-                            </a>
-                            <a href="https://www.google.com/search?q={{ urlencode($termoBusca . ' resumo concurso') }}"
-                                target="_blank" rel="noopener noreferrer"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-700 transition">
-                                <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
-                                <span>Resumo / Teoria</span>
-                            </a>
-                        </div>
-
-                        <!-- Lista de Links Salvos -->
-                        <div id="lista-links-salvos" class="space-y-2">
-                            @forelse ($linksSalvos as $idx => $link)
-                                <div
-                                    class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
-                                    <a href="{{ $link['url'] ?? '#' }}" target="_blank" rel="noopener noreferrer"
-                                        class="flex items-center gap-2.5 min-w-0 flex-1 group">
-                                        <i data-lucide="external-link"
-                                            class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0"></i>
-                                        <div class="min-w-0">
-                                            <span
-                                                class="text-xs font-semibold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition block truncate">
-                                                {{ $link['titulo'] ?? $link['url'] }}
-                                            </span>
-                                            <span class="text-[11px] font-mono text-slate-400 dark:text-slate-500 block truncate">
-                                                {{ $link['url'] ?? '' }}
-                                            </span>
-                                        </div>
-                                    </a>
-                                    <form action="{{ route('estudar.links.destroy', [$conhecimento, $idx]) }}" method="POST"
-                                        onsubmit="return removerLinkAjax(event, {{ $idx }})">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" title="Remover link"
-                                            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition">
-                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                        </button>
-                                    </form>
-                                </div>
-                            @empty
-                                <p id="links-vazio-msg" class="text-xs text-slate-400 dark:text-slate-500 italic">
-                                    Nenhum link salvo neste tópico ainda.
-                                </p>
-                            @endforelse
-                        </div>
-
-                        <!-- Adicionar Link -->
-                        <form id="form-adicionar-link" action="{{ route('estudar.links.store', $conhecimento) }}" method="POST"
-                            onsubmit="return adicionarLinkAjax(event)"
-                            class="pt-3 border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                            @csrf
-                            <input type="text" name="titulo" id="novo-link-titulo" required maxlength="140"
-                                placeholder="Título (ex.: Aula Joins PostgreSQL)"
-                                class="sm:col-span-5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">
-                            <input type="url" name="url" id="novo-link-url" required maxlength="500"
-                                placeholder="https://..."
-                                class="sm:col-span-5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-mono focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">
-                            <button type="submit"
-                                class="sm:col-span-2 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
-                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                                <span>Salvar</span>
-                            </button>
-                        </form>
-                    </div>
-
                     <!-- Resumo Teórico & Anotações -->
                     <div
-                        class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">
-                                    Resumo Teórico, Comandos &amp; Regras de Prova
-                                </h2>
-                                <span class="text-[11px] text-slate-400 dark:text-slate-500">Salvo direto no nó canônico</span>
-                            </div>
+                        class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">
+                                Resumo &amp; Anotações
+                            </h2>
                             <span id="status-resumo-salvo" class="text-xs font-medium text-emerald-600 dark:text-emerald-400 hidden">
-                                ✓ Anotações salvas
+                                ✓ Salvo
                             </span>
                         </div>
 
@@ -258,17 +147,92 @@
                             onsubmit="return salvarResumoAjax(event)" class="space-y-3">
                             @csrf
                             @method('PATCH')
-                            <textarea name="resumo" id="textarea-resumo" rows="13"
-                                placeholder="Escreva aqui seu resumo do tópico, sintaxe SQL, conceitos de Engenharia de Software, macetes da banca..."
+                            <textarea name="resumo" id="textarea-resumo" rows="12"
+                                placeholder="Anote aqui definições, macetes, sintaxes e regras de prova..."
                                 class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 text-sm leading-relaxed font-sans focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">{{ $conhecimento->resumo }}</textarea>
 
                             <div class="flex justify-end">
                                 <button type="submit" id="btn-salvar-resumo"
-                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
-                                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
                                     <span>Salvar Anotações</span>
                                 </button>
                             </div>
+                        </form>
+                    </div>
+
+                    <!-- Links & Materiais de Apoio -->
+                    <div
+                        class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">Links &amp; Materiais de Apoio</h2>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <a href="https://www.youtube.com/results?search_query={{ urlencode($termoBusca . ' concurso aula') }}"
+                                    target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 transition">
+                                    <i data-lucide="youtube" class="w-3 h-3"></i>
+                                    <span>Vídeo-aulas</span>
+                                </a>
+                                <a href="https://www.google.com/search?q={{ urlencode('questoes ' . $bancaNomeBusca . ' ' . $termoBusca) }}"
+                                    target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-300 dark:hover:bg-blue-500/20 transition">
+                                    <i data-lucide="search" class="w-3 h-3"></i>
+                                    <span>Questões</span>
+                                </a>
+                                <a href="https://www.google.com/search?q={{ urlencode($termoBusca . ' resumo concurso') }}"
+                                    target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-700 hover:bg-slate-200/70 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition">
+                                    <i data-lucide="book-open" class="w-3 h-3"></i>
+                                    <span>Teoria</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Lista de Links Salvos -->
+                        <div id="lista-links-salvos" class="space-y-2">
+                            @forelse ($linksSalvos as $idx => $link)
+                                <div
+                                    class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+                                    <a href="{{ $link['url'] ?? '#' }}" target="_blank" rel="noopener noreferrer"
+                                        class="flex items-center gap-2 min-w-0 flex-1 group">
+                                        <i data-lucide="external-link"
+                                            class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0"></i>
+                                        <span
+                                            class="text-xs font-medium text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition truncate">
+                                            {{ $link['titulo'] ?? $link['url'] }}
+                                        </span>
+                                    </a>
+                                    <form action="{{ route('estudar.links.destroy', [$conhecimento, $idx]) }}" method="POST"
+                                        onsubmit="return removerLinkAjax(event, {{ $idx }})">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" title="Remover link"
+                                            class="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            @empty
+                                <p id="links-vazio-msg" class="text-xs text-slate-400 dark:text-slate-500">
+                                    Nenhum link salvo ainda.
+                                </p>
+                            @endforelse
+                        </div>
+
+                        <!-- Adicionar Link -->
+                        <form id="form-adicionar-link" action="{{ route('estudar.links.store', $conhecimento) }}" method="POST"
+                            onsubmit="return adicionarLinkAjax(event)"
+                            class="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex flex-wrap sm:flex-nowrap gap-2">
+                            @csrf
+                            <input type="text" name="titulo" id="novo-link-titulo" required maxlength="140"
+                                placeholder="Título do link"
+                                class="flex-1 min-w-[140px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-1.5 text-xs focus:border-blue-500 outline-none">
+                            <input type="url" name="url" id="novo-link-url" required maxlength="500"
+                                placeholder="https://..."
+                                class="flex-1 min-w-[180px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-1.5 text-xs font-mono focus:border-blue-500 outline-none">
+                            <button type="submit"
+                                class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shrink-0">
+                                + Salvar
+                            </button>
                         </form>
                     </div>
                 </section>
@@ -378,14 +342,10 @@
                         <p id="deck-vazio-sub" class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
                             Nenhuma carta vencida para este tópico agora.
                         </p>
-                        <div class="pt-1 flex flex-wrap justify-center gap-2">
+                        <div class="pt-1 flex justify-center">
                             <button type="button" id="btn-estudar-todas-cartas" onclick="alternarFiltroDeck('todos')"
                                 class="px-4 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-xs font-semibold transition">
                                 Praticar todas as cartas do tópico
-                            </button>
-                            <button type="button" onclick="abrirModalImportarPacote({{ $conhecimento->id }})"
-                                class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
-                                Importar Pacote (JSON)
                             </button>
                         </div>
                     </div>
@@ -469,20 +429,10 @@
                         </article>
                     @empty
                         <div
-                            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-8 text-center space-y-3 shadow-sm">
+                            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-8 text-center shadow-sm">
                             <p class="text-sm text-slate-500 dark:text-slate-400">
-                                Nenhuma questão vinculada a este tópico ainda.
+                                Nenhuma questão cadastrada neste tópico ainda.
                             </p>
-                            <div class="flex flex-wrap justify-center gap-2">
-                                <button type="button" onclick="abrirModalImportarPacote({{ $conhecimento->id }})"
-                                    class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
-                                    Importar Pacote (JSON)
-                                </button>
-                                <a href="{{ route('questoes.index', ['conhecimento_id' => $conhecimento->id]) }}"
-                                    class="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
-                                    Ir para Banco de Questões →
-                                </a>
-                            </div>
                         </div>
                     @endforelse
                 </section>
@@ -537,7 +487,7 @@
                         <div class="grid grid-cols-2 gap-2.5">
                             <div>
                                 <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
-                                    Questões extras
+                                    Questões (opcional)
                                 </label>
                                 <input type="number" name="total_questoes" value="0" min="0"
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs font-mono focus:border-blue-500 outline-none">
@@ -550,14 +500,11 @@
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs font-mono focus:border-blue-500 outline-none">
                             </div>
                         </div>
-                        <p class="text-[11px] text-slate-400 dark:text-slate-500 leading-snug">
-                            Questões da aba ao lado já são contabilizadas ao responder; preencha acima apenas baterias externas.
-                        </p>
 
                         <button type="submit"
                             class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm flex items-center justify-center gap-1.5">
                             <i data-lucide="check" class="w-4 h-4"></i>
-                            <span>Finalizar &amp; Atualizar Revisão</span>
+                            <span>Concluir Sessão</span>
                         </button>
                     </form>
                 </section>
@@ -694,20 +641,14 @@
             }
 
             const displayEl = document.getElementById('timer-display');
-            const sublabelEl = document.getElementById('timer-sublabel');
             displayEl.textContent = formatarTempo(exibicao);
 
             if (alvoSeg !== null && decorrido >= alvoSeg) {
                 displayEl.classList.remove('text-blue-600', 'dark:text-blue-400');
                 displayEl.classList.add('text-emerald-600', 'dark:text-emerald-400');
-                sublabelEl.textContent = `Meta concluída · ${Math.round(decorrido / 60)} min decorridos`;
             } else {
                 displayEl.classList.add('text-blue-600', 'dark:text-blue-400');
                 displayEl.classList.remove('text-emerald-600', 'dark:text-emerald-400');
-                const minDec = Math.floor(decorrido / 60);
-                sublabelEl.textContent = timerState.rodando
-                    ? `Rodando · ${minDec} min decorrido(s)`
-                    : (decorrido > 0 ? `Pausado · ${minDec} min decorrido(s)` : 'Pronto para iniciar');
             }
 
             document.getElementById('btn-timer-toggle').textContent = timerState.rodando ? 'Pausar' : 'Iniciar';
@@ -797,21 +738,18 @@
         function renderizarLinksSalvos(links) {
             const container = document.getElementById('lista-links-salvos');
             if (!links || links.length === 0) {
-                container.innerHTML = '<p id="links-vazio-msg" class="text-xs text-slate-400 dark:text-slate-500 italic">Nenhum link salvo neste tópico ainda.</p>';
+                container.innerHTML = '<p id="links-vazio-msg" class="text-xs text-slate-400 dark:text-slate-500">Nenhum link salvo ainda.</p>';
                 return;
             }
             const baseUrl = @json(url('/estudar/' . $conhecimento->id . '/links'));
             container.innerHTML = links.map((link, idx) => `
-                <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
-                    <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2.5 min-w-0 flex-1 group">
+                <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+                    <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 min-w-0 flex-1 group">
                         <i data-lucide="external-link" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0"></i>
-                        <div class="min-w-0">
-                            <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition block truncate">${escapeHtml(link.titulo || link.url)}</span>
-                            <span class="text-[11px] font-mono text-slate-400 dark:text-slate-500 block truncate">${escapeHtml(link.url)}</span>
-                        </div>
+                        <span class="text-xs font-medium text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition truncate">${escapeHtml(link.titulo || link.url)}</span>
                     </a>
                     <form action="${baseUrl}/${idx}" method="POST" onsubmit="return removerLinkAjax(event, ${idx})">
-                        <button type="submit" title="Remover link" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/40 transition">
+                        <button type="submit" title="Remover link" class="p-1 rounded text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
                     </form>

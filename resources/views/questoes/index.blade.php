@@ -3,11 +3,8 @@
 @section('content')
 <div class="space-y-6">
     <!-- Cabeçalho -->
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Prática direcionada e acervo próprio</p>
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 mt-0.5">Banco de Questões</h1>
-        </div>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Banco de Questões</h1>
 
         <div class="flex flex-wrap items-center gap-2 text-xs">
             <button type="button" onclick="abrirModalQuestao('modal-importar-json')"
@@ -129,18 +126,8 @@
                 </form>
             </article>
         @empty
-            <div class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-10 text-center space-y-3 shadow-sm">
+            <div class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-10 text-center shadow-sm">
                 <p class="text-sm text-slate-500 dark:text-slate-400">Nenhuma questão encontrada para este filtro.</p>
-                <div class="flex justify-center gap-2">
-                    <button type="button" onclick="abrirModalQuestao('modal-importar-json')"
-                        class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200">
-                        Importar JSON
-                    </button>
-                    <button type="button" onclick="abrirModalQuestao('modal-nova-questao')"
-                        class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">
-                        + Nova Questão
-                    </button>
-                </div>
             </div>
         @endforelse
     </div>

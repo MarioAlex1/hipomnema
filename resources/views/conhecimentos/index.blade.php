@@ -2,135 +2,627 @@
 
 @section('content')
     @php
-        $totalExibidos = $areas->sum(fn ($area) => $area->filhos->count());
+        $topicosMap = [];
+        $areasPayload = [];
+        $primeiroTopicoId = null;
+
+        foreach ($areas as $area) {
+            $totalQuestoesArea = $area->filhos->sum('total_questoes');
+            $totalAcertosArea = $area->filhos->sum('total_acertos');
+            $acertoArea = $totalQuestoesArea > 0 ? round(($totalAcertosArea / $totalQuestoesArea) * 100) . '%' : '—';
+            $cardsArea = $area->filhos->sum('flashcards_count');
+            $proxArea = $area->filhos->pluck('proxima_revisao')->filter()->sort()->first()?->format('d/m') ?? '—';
+
+            // Estado predominante da disciplina (pelo maior nível alcançado ou mais comum entre iniciados)
+            $iniciados = $area->filhos->filter(fn ($f) => $f->estado_dominio !== \App\Enums\EstadoDominio::NAO_INICIADO);
+            if ($iniciados->isEmpty()) {
+                $estadoArea = \App\Enums\EstadoDominio::NAO_INICIADO;
+            } elseif ($iniciados->count() === $area->filhos->count() && $area->filhos->every(fn ($f) => $f->estado_dominio === \App\Enums\EstadoDominio::DOMINADO)) {
+                $estadoArea = \App\Enums\EstadoDominio::DOMINADO;
+            } else {
+                $estadoArea = $iniciados->sortBy(fn ($f) => match ($f->estado_dominio) {
+                    \App\Enums\EstadoDominio::ESTUDADO     => 1,
+                    \App\Enums\EstadoDominio::REVISADO     => 2,
+                    \App\Enums\EstadoDominio::CONSOLIDADO  => 3,
+                    \App\Enums\EstadoDominio::DOMINADO     => 4,
+                    default                                => 0,
+                })->first()->estado_dominio;
+            }
+
+            $filhosIds = [];
+            foreach ($area->filhos as $topico) {
+                $primeiroTopicoId ??= $topico->id;
+                $filhosIds[] = $topico->id;
+
+                $itemEdital = $itensPorConhecimento->get($topico->id);
+                $modoTopico = $topico->intervalo_dias > 0 ? 'revisao' : 'estudo';
+                $minutosTopico = $topico->intervalo_dias > 0 ? 45 : null;
+                $revisaoVencida = $topico->proxima_revisao && $topico->proxima_revisao->lte(today()) && $topico->estado_dominio !== \App\Enums\EstadoDominio::NAO_INICIADO;
+
+                $topicosMap[$topico->id] = [
+                    'id'              => $topico->id,
+                    'area_id'         => $area->id,
+                    'area_titulo'     => $area->titulo,
+                    'titulo'          => $topico->titulo,
+                    'estado_value'    => $topico->estado_dominio->value,
+                    'estado_label'    => $topico->estado_dominio->label(),
+                    'estado_classes'  => $topico->estado_dominio->badgeClasses(),
+                    'intervalo_dias'  => $topico->intervalo_dias,
+                    'revisao_vencida' => $revisaoVencida,
+                    'acerto'          => $topico->total_questoes > 0 ? $topico->taxaAcerto() . '%' : '—',
+                    'proxima_revisao' => $topico->proxima_revisao?->format('d/m') ?? '—',
+                    'cards'           => $topico->flashcards_count,
+                    'questoes'        => $topico->questoes_count,
+                    'resumo'          => $topico->resumo,
+                    'texto_edital'    => $itemEdital?->texto_edital,
+                    'peso'            => $itemEdital?->peso,
+                    'data_planejada'  => $itemEdital?->data_planejada?->format('d/m'),
+                    'sessoes'         => $topico->sessoes->map(fn ($s) => [
+                        'data'      => $s->data_pratica?->format('d/m'),
+                        'tipo'      => match ($s->tipo) {
+                            'TEORIA'        => 'Teoria',
+                            'REVISAO_ATIVA' => 'Revisão ativa',
+                            'QUESTOES'      => 'Questões',
+                            default         => $s->tipo,
+                        },
+                        'resultado' => $s->total_questoes > 0
+                            ? "{$s->acertos}/{$s->total_questoes}"
+                            : ($s->minutos_liquidos > 0 ? $s->minutos_liquidos . ' min' : '—'),
+                    ])->values()->all(),
+                    'url_sala'        => route('estudar.show', array_filter([
+                        'conhecimento' => $topico->id,
+                        'minutos'      => $minutosTopico,
+                        'modo'         => $modoTopico,
+                    ])),
+                    'url_flashcards'  => route('flashcards.revisar', ['conhecimento_id' => $topico->id]),
+                    'url_detalhe'     => route('conhecimentos.show', $topico),
+                ];
+            }
+
+            $areasPayload[] = [
+                'id'              => $area->id,
+                'titulo'          => $area->titulo,
+                'estado_label'    => $estadoArea->label(),
+                'estado_classes'  => $estadoArea->badgeClasses(),
+                'acerto'          => $acertoArea,
+                'proxima_revisao' => $proxArea,
+                'cards'           => $cardsArea,
+                'filhos_ids'      => $filhosIds,
+            ];
+        }
     @endphp
 
-    <div class="space-y-6">
-        <!-- Cabeçalho e Filtros -->
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Mapeamento hierárquico do edital</p>
-                <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 mt-0.5">
-                    Árvore &amp; Edital
-                </h1>
-            </div>
+    <div class="space-y-5">
+        <!-- Cabeçalho -->
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                Árvore &amp; Edital
+            </h1>
 
             <div class="flex flex-wrap items-center gap-2 text-xs">
-                <a href="{{ route('conhecimentos.index') }}"
-                    class="px-3 py-1.5 rounded-lg font-medium border transition {{ $filtro === '' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800' }}">
-                    Todos
-                </a>
-                <a href="{{ route('conhecimentos.index', ['filtro' => 'revisar']) }}"
-                    class="px-3 py-1.5 rounded-lg font-medium border transition {{ $filtro === 'revisar' ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800' }}">
-                    Revisar Hoje
-                </a>
-                <a href="{{ route('conhecimentos.index', ['filtro' => 'nao_iniciado']) }}"
-                    class="px-3 py-1.5 rounded-lg font-medium border transition {{ $filtro === 'nao_iniciado' ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-700 dark:border-slate-600 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800' }}">
-                    Não Iniciados
-                </a>
-
                 <button type="button" onclick="abrirModalImportarPacote()"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition shadow-sm ml-1">
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
                     <i data-lucide="package-plus" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
                     <span>Importar Pacote (JSON)</span>
+                </button>
+                <button type="button" onclick="abrirModalNovoConhecimento()"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white transition shadow-sm">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Novo Conhecimento</span>
                 </button>
             </div>
         </div>
 
-        <!-- Árvore por Disciplina -->
-        <div class="space-y-4">
-            @forelse ($areas as $area)
-                @if ($area->filhos->isNotEmpty())
-                    <section
-                        class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
-                        <div
-                            class="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-950/50 border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="folder-tree" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
-                                <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">{{ $area->titulo }}
-                                </h2>
-                            </div>
-                            <span class="text-xs font-mono text-slate-500 dark:text-slate-400">{{ $area->filhos->count() }}
-                                {{ $area->filhos->count() === 1 ? 'tópico' : 'tópicos' }}</span>
-                        </div>
+        <!-- Abas de Visão -->
+        <div class="flex items-center gap-6 border-b border-slate-200 dark:border-slate-800 text-xs font-medium">
+            <button type="button" id="tab-visao-arvore" onclick="trocarVisaoArvore('arvore')"
+                class="pb-3 border-b-2 border-blue-600 text-slate-900 dark:text-slate-100 font-semibold transition">
+                Visão Hierárquica (Árvore)
+            </button>
+            <button type="button" id="tab-visao-edital" onclick="trocarVisaoArvore('edital')"
+                class="pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition">
+                Mapeamento do Edital ({{ $objetivo?->banca?->nome ?? 'Edital' }})
+            </button>
+        </div>
 
-                        <div class="divide-y divide-slate-200/80 dark:divide-slate-800">
-                            @foreach ($area->filhos as $topico)
-                                @php
-                                    $modoTopico = $topico->intervalo_dias > 0 ? 'revisao' : 'estudo';
-                                    $minutosTopico = $topico->intervalo_dias > 0 ? 45 : null;
-                                @endphp
-                                <div
-                                    class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition">
-                                    <div class="min-w-0 flex-1 space-y-1">
-                                        <a href="{{ route('conhecimentos.show', $topico) }}"
-                                            class="text-sm font-medium text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition block">
-                                            {{ $topico->titulo }}
-                                        </a>
-                                        <div
-                                            class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                                            <span>Acerto: <strong
-                                                    class="text-slate-700 dark:text-slate-200">{{ $topico->taxaAcerto() }}%</strong>
-                                                ({{ $topico->total_acertos }}/{{ $topico->total_questoes }})</span>
-                                            <span>Próx. revisão: <strong
-                                                    class="text-slate-700 dark:text-slate-200">{{ $topico->proxima_revisao?->format('d/m') ?? '—' }}</strong></span>
-                                            <span>Cards: {{ $topico->flashcards_count }} · Questões:
-                                                {{ $topico->questoes_count }}</span>
-                                            @if ($topico->erros_pendentes_count > 0)
-                                                <span
-                                                    class="text-rose-600 dark:text-rose-400 font-semibold">{{ $topico->erros_pendentes_count }}
-                                                    {{ $topico->erros_pendentes_count === 1 ? 'erro' : 'erros' }}</span>
-                                            @endif
-                                        </div>
-                                    </div>
+        <!-- Barra de Busca e Filtro -->
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="relative flex-1 min-w-[220px]">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <input type="text" id="arvore-busca" oninput="filtrarArvore()"
+                    placeholder="Buscar conhecimento..."
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 pl-10 pr-4 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none shadow-sm">
+            </div>
 
-                                    <div class="flex flex-wrap items-center gap-2 shrink-0">
-                                        <span
-                                            class="text-[11px] font-medium px-2.5 py-0.5 rounded-full {{ $topico->estado_dominio->badgeClasses() }}">
-                                            {{ $topico->estado_dominio->label() }} (D{{ $topico->intervalo_dias }})
-                                        </span>
+            <select id="arvore-filtro-estado" onchange="filtrarArvore()"
+                class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-blue-500 outline-none shadow-sm">
+                <option value="">Estado de domínio</option>
+                <option value="REVISAR" @selected($filtro === 'revisar')>Revisar hoje</option>
+                @foreach ($estados as $estado)
+                    <option value="{{ $estado->value }}" @selected($filtro === 'nao_iniciado' && $estado->value === 'NAO_INICIADO')>
+                        {{ $estado->label() }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
 
-                                        <a href="{{ route('estudar.show', array_filter(['conhecimento' => $topico->id, 'minutos' => $minutosTopico, 'modo' => $modoTopico])) }}"
-                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white transition shadow-sm">
-                                            <i data-lucide="play" class="w-3 h-3"></i>
-                                            <span>Sala</span>
-                                        </a>
-
-                                        <button type="button" onclick="abrirModalImportarPacote({{ $topico->id }})"
-                                            title="Importar pacote JSON neste tópico"
-                                            class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
-                                            <i data-lucide="package-plus" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
-                                            <span>Importar</span>
-                                        </button>
-
-                                        <button type="button"
-                                            onclick="abrirModalPratica({{ $topico->id }}, '{{ $topico->intervalo_dias === 0 ? 'TEORIA' : 'REVISAO_ATIVA' }}')"
-                                            class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
-                                            Registro rápido
-                                        </button>
-                                    </div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </section>
-                @endif
-            @empty
-            @endforelse
-
-            @if ($totalExibidos === 0)
-                <div
-                    class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-10 text-center shadow-sm space-y-2">
-                    <p class="text-sm font-medium text-slate-600 dark:text-slate-300">
-                        Nenhum tópico encontrado para este filtro.
-                    </p>
-                    <a href="{{ route('conhecimentos.index') }}"
-                        class="inline-block text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
-                        Ver todos os tópicos →
-                    </a>
+        <!-- Grid Master-Detail -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <!-- Coluna Esquerda (8 cols): Tabela Recolhível ou Mapeamento do Edital -->
+            <div class="lg:col-span-8">
+                <!-- VISÃO 1: ÁRVORE HIERÁRQUICA -->
+                <div id="visao-arvore"
+                    class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200/80 dark:border-slate-800 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                    <th class="py-3 pl-5 pr-3 font-semibold">Nó</th>
+                                    <th class="py-3 px-3 font-semibold">Estado</th>
+                                    <th class="py-3 px-3 font-semibold text-right">Acerto</th>
+                                    <th class="py-3 px-3 font-semibold text-right">Próx. Revisão</th>
+                                    <th class="py-3 pl-3 pr-5 font-semibold text-right">Cards</th>
+                                </tr>
+                            </thead>
+                            <tbody id="arvore-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                                <!-- renderizado via JS -->
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            @endif
+
+                <!-- VISÃO 2: MAPEAMENTO DO EDITAL -->
+                <div id="visao-edital"
+                    class="hidden bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200/80 dark:border-slate-800 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                    <th class="py-3 pl-5 pr-3 font-semibold">Item do Edital</th>
+                                    <th class="py-3 px-3 font-semibold">Estado</th>
+                                    <th class="py-3 px-3 font-semibold text-right">Peso</th>
+                                    <th class="py-3 pl-3 pr-5 font-semibold text-right">Planejado</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                                @forelse ($itensEdital as $item)
+                                    @php $topico = $item->conhecimento; @endphp
+                                    @if ($topico)
+                                        <tr data-edital-row="{{ $topico->id }}"
+                                            data-busca="{{ mb_strtolower($topico->titulo . ' ' . ($topico->pai?->titulo ?? '') . ' ' . ($item->texto_edital ?? '')) }}"
+                                            data-estado="{{ $topico->estado_dominio->value }}"
+                                            onclick="selecionarTopico({{ $topico->id }})"
+                                            class="edital-row cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                                            <td class="py-3 pl-5 pr-3">
+                                                <span class="block font-medium text-slate-800 dark:text-slate-100">{{ $topico->titulo }}</span>
+                                                <span class="text-[11px] text-slate-400 dark:text-slate-500">{{ $topico->pai?->titulo }}</span>
+                                            </td>
+                                            <td class="py-3 px-3 whitespace-nowrap">
+                                                <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full {{ $topico->estado_dominio->badgeClasses() }}">
+                                                    {{ $topico->estado_dominio->label() }}
+                                                </span>
+                                            </td>
+                                            <td class="py-3 px-3 text-right font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                                {{ $item->peso }}/5
+                                            </td>
+                                            <td class="py-3 pl-3 pr-5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                                {{ $item->data_planejada?->format('d/m') ?? '—' }}
+                                            </td>
+                                        </tr>
+                                    @endif
+                                @empty
+                                    <tr>
+                                        <td colspan="4" class="py-8 text-center text-slate-400">
+                                            Nenhum item mapeado no objetivo ativo.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                                <tr id="edital-vazio" class="hidden">
+                                    <td colspan="4" class="py-10 text-center text-slate-400 dark:text-slate-500">
+                                        Nenhum item do edital encontrado para este filtro.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Coluna Direita (4 cols): Painel de Inspeção do Tópico -->
+            <aside id="painel-detalhe"
+                class="lg:col-span-4 lg:sticky lg:top-6 bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
+                <div id="detalhe-conteudo" class="space-y-4">
+                    <!-- preenchido via JS -->
+                </div>
+                <div id="detalhe-vazio" class="hidden py-10 text-center text-xs text-slate-400 dark:text-slate-500">
+                    Selecione um tópico na árvore para visualizar o resumo, edital e sessões.
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Modal: Novo Conhecimento -->
+    <div id="modal-novo-conhecimento"
+        onclick="if (event.target === this) fecharModalNovoConhecimento()"
+        class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h3 class="font-bold text-base text-slate-900 dark:text-slate-100">Novo Conhecimento</h3>
+                <button type="button" onclick="fecharModalNovoConhecimento()" aria-label="Fechar"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form action="{{ route('conhecimentos.store') }}" method="POST" class="space-y-4">
+                @csrf
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        Disciplina pai (deixe em branco para criar uma nova disciplina)
+                    </label>
+                    <select name="parent_id"
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 outline-none">
+                        <option value="">Nova Disciplina (Nó raiz)</option>
+                        @foreach ($areas as $area)
+                            <option value="{{ $area->id }}">{{ $area->titulo }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Título</label>
+                    <input type="text" name="titulo" required maxlength="180" placeholder="Ex.: Padrões de Projeto"
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Resumo (opcional)</label>
+                    <textarea name="resumo" rows="3" placeholder="Anotações iniciais..."
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 outline-none"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <button type="button" onclick="fecharModalNovoConhecimento()"
+                        class="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+                        Salvar
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
     @include('partials.modal-importar-pacote')
+
+    <script>
+        const AREAS_DATA = @json($areasPayload);
+        const TOPICOS_MAP = @json($topicosMap);
+        let topicoSelecionadoId = @json($primeiroTopicoId);
+        let areasAbertas = new Set(AREAS_DATA.length > 0 ? [AREAS_DATA[0].id] : []);
+
+        function toggleArea(areaId) {
+            if (areasAbertas.has(areaId)) {
+                areasAbertas.delete(areaId);
+            } else {
+                areasAbertas.add(areaId);
+            }
+            renderizarArvore();
+        }
+
+        function selecionarTopico(topicoId) {
+            topicoSelecionadoId = topicoId;
+            const topico = TOPICOS_MAP[topicoId];
+            if (topico) {
+                areasAbertas.add(topico.area_id);
+            }
+            renderizarArvore();
+            renderizarDetalhe(topicoId);
+
+            if (window.innerWidth < 1024) {
+                document.getElementById('painel-detalhe')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function limparSelecao() {
+            topicoSelecionadoId = null;
+            renderizarArvore();
+            renderizarDetalhe(null);
+        }
+
+        function filtrarArvore() {
+            renderizarArvore({ ajustarSelecao: true });
+            filtrarTabelaEdital();
+        }
+
+        function filtrarTabelaEdital() {
+            const termo = (document.getElementById('arvore-busca')?.value || '').trim().toLowerCase();
+            const estadoFiltro = document.getElementById('arvore-filtro-estado')?.value || '';
+            const rows = document.querySelectorAll('.edital-row');
+            let visiveis = 0;
+
+            rows.forEach(tr => {
+                const matchTexto = !termo || tr.dataset.busca.includes(termo);
+                const topico = TOPICOS_MAP[Number(tr.dataset.editalRow)];
+                const matchEstado = !estadoFiltro ||
+                    (estadoFiltro === 'REVISAR' ? Boolean(topico?.revisao_vencida) : tr.dataset.estado === estadoFiltro);
+
+                const visivel = matchTexto && matchEstado;
+                tr.classList.toggle('hidden', !visivel);
+                if (visivel) visiveis++;
+            });
+
+            const vazio = document.getElementById('edital-vazio');
+            if (vazio) {
+                vazio.classList.toggle('hidden', rows.length === 0 || visiveis > 0);
+            }
+        }
+
+        function renderizarArvore(opcoes = {}) {
+            const termo = (document.getElementById('arvore-busca')?.value || '').trim().toLowerCase();
+            const estadoFiltro = document.getElementById('arvore-filtro-estado')?.value || '';
+            const filtrando = Boolean(termo || estadoFiltro);
+            const tbody = document.getElementById('arvore-tbody');
+
+            let html = '';
+            let exibidos = 0;
+            const visiveisIds = [];
+
+            for (const area of AREAS_DATA) {
+                const filhosFiltrados = area.filhos_ids
+                    .map(id => TOPICOS_MAP[id])
+                    .filter(t => {
+                        if (!t) return false;
+                        const matchTexto = !termo ||
+                            t.titulo.toLowerCase().includes(termo) ||
+                            t.area_titulo.toLowerCase().includes(termo) ||
+                            (t.texto_edital && t.texto_edital.toLowerCase().includes(termo));
+                        const matchEstado = !estadoFiltro ||
+                            (estadoFiltro === 'REVISAR' ? t.revisao_vencida : t.estado_value === estadoFiltro);
+                        return matchTexto && matchEstado;
+                    });
+
+                const areaVaziaMatch = area.filhos_ids.length === 0 && (!filtrando || (termo && !estadoFiltro && area.titulo.toLowerCase().includes(termo)));
+                if (filhosFiltrados.length === 0 && !areaVaziaMatch) continue;
+                exibidos++;
+
+                for (const t of filhosFiltrados) {
+                    visiveisIds.push(Number(t.id));
+                }
+
+                const aberta = filtrando || areasAbertas.has(area.id);
+
+                html += `
+                    <tr onclick="toggleArea(${area.id})"
+                        class="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <td class="py-3 pl-4 pr-3 font-semibold text-slate-900 dark:text-slate-100">
+                            <span class="inline-flex items-center gap-2">
+                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                <span>${esc(area.titulo)}</span>
+                            </span>
+                        </td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${area.estado_classes}">
+                                ${esc(area.estado_label)}
+                            </span>
+                        </td>
+                        <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(area.acerto)}</td>
+                        <td class="py-3 px-3 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(area.proxima_revisao)}</td>
+                        <td class="py-3 pl-3 pr-5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${area.cards}</td>
+                    </tr>
+                `;
+
+                if (aberta) {
+                    for (const t of filhosFiltrados) {
+                        const selecionado = Number(t.id) === Number(topicoSelecionadoId);
+                        html += `
+                            <tr onclick="selecionarTopico(${t.id})"
+                                class="cursor-pointer transition ${
+                                    selecionado
+                                        ? 'bg-blue-50/70 dark:bg-blue-950/30 border-l-2 border-l-blue-600'
+                                        : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
+                                }">
+                                <td class="py-2.5 pl-10 pr-3 text-slate-700 dark:text-slate-200 ${selecionado ? 'font-semibold text-slate-900 dark:text-white' : ''}">
+                                    ${esc(t.titulo)}
+                                </td>
+                                <td class="py-2.5 px-3 whitespace-nowrap">
+                                    <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${t.estado_classes}">
+                                        ${esc(t.estado_label)}
+                                    </span>
+                                </td>
+                                <td class="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(t.acerto)}</td>
+                                <td class="py-2.5 px-3 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(t.proxima_revisao)}</td>
+                                <td class="py-2.5 pl-3 pr-5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${t.cards}</td>
+                            </tr>
+                        `;
+                    }
+                }
+            }
+
+            if (exibidos === 0) {
+                html = `
+                    <tr>
+                        <td colspan="5" class="py-10 text-center text-slate-400 dark:text-slate-500">
+                            Nenhum conhecimento encontrado para este filtro.
+                        </td>
+                    </tr>
+                `;
+            }
+
+            if (opcoes.ajustarSelecao && topicoSelecionadoId !== null && !visiveisIds.includes(Number(topicoSelecionadoId))) {
+                topicoSelecionadoId = visiveisIds.length > 0 ? visiveisIds[0] : null;
+                renderizarDetalhe(topicoSelecionadoId);
+                if (topicoSelecionadoId !== null) {
+                    return renderizarArvore({ ajustarSelecao: false });
+                }
+            }
+
+            tbody.innerHTML = html;
+
+            document.querySelectorAll('.edital-row').forEach(tr => {
+                const selecionado = Number(tr.dataset.editalRow) === Number(topicoSelecionadoId);
+                tr.classList.toggle('bg-blue-50/70', selecionado);
+                tr.classList.toggle('dark:bg-blue-950/30', selecionado);
+            });
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderizarDetalhe(topicoId) {
+            const t = TOPICOS_MAP[topicoId];
+            const conteudo = document.getElementById('detalhe-conteudo');
+            const vazio = document.getElementById('detalhe-vazio');
+
+            if (!t) {
+                conteudo.classList.add('hidden');
+                vazio.classList.remove('hidden');
+                return;
+            }
+
+            vazio.classList.add('hidden');
+            conteudo.classList.remove('hidden');
+
+            const editalHtml = t.texto_edital ? `
+                <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-3 space-y-1">
+                    <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">Texto do edital</span>
+                    <p class="text-xs italic text-slate-600 dark:text-slate-300 leading-relaxed">“${esc(t.texto_edital)}”</p>
+                </div>
+            ` : '';
+
+            const pesoDataHtml = (t.peso || t.data_planejada) ? `
+                <div class="grid grid-cols-2 gap-3 text-xs pt-1">
+                    ${t.peso ? `
+                        <div>
+                            <span class="text-[11px] text-slate-400 dark:text-slate-500 block">Peso</span>
+                            <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">${t.peso}/5</span>
+                        </div>
+                    ` : ''}
+                    ${t.data_planejada ? `
+                        <div>
+                            <span class="text-[11px] text-slate-400 dark:text-slate-500 block">Planejado</span>
+                            <span class="font-mono font-semibold text-slate-800 dark:text-slate-200">${esc(t.data_planejada)}</span>
+                        </div>
+                    ` : ''}
+                </div>
+            ` : '';
+
+            const sessoesHtml = t.sessoes && t.sessoes.length > 0 ? `
+                <div class="space-y-2 pt-1">
+                    <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">Últimas sessões</span>
+                    <div class="space-y-1.5 text-xs">
+                        ${t.sessoes.map(s => `
+                            <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                                <span class="truncate"><span class="font-mono text-slate-400">${esc(s.data)}</span> · ${esc(s.tipo)}</span>
+                                <span class="font-mono text-slate-700 dark:text-slate-200 shrink-0">${esc(s.resultado)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            ` : '';
+
+            conteudo.innerHTML = `
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] text-slate-400 dark:text-slate-500 truncate">${esc(t.area_titulo)}</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a href="${t.url_detalhe}" title="Abrir página completa"
+                                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                            </a>
+                            <button type="button" onclick="limparSelecao()" title="Fechar painel" aria-label="Fechar painel"
+                                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                        ${esc(t.titulo)}
+                    </h2>
+                    <div>
+                        <span class="inline-block text-[11px] font-medium px-2.5 py-0.5 rounded-full ${t.estado_classes}">
+                            ${esc(t.estado_label)} (D${t.intervalo_dias})
+                        </span>
+                    </div>
+                </div>
+
+                <div class="space-y-1">
+                    <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">Resumo</span>
+                    <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line line-clamp-5">${t.resumo ? esc(t.resumo) : '<span class="text-slate-400 italic">Nenhum resumo cadastrado ainda.</span>'}</p>
+                </div>
+
+                ${editalHtml}
+                ${pesoDataHtml}
+                ${sessoesHtml}
+
+                <div class="pt-2 space-y-2">
+                    <a href="${t.url_sala}"
+                        class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                        <span>Entrar na Sala</span>
+                    </a>
+                    <div class="flex items-center justify-between text-[11px] pt-0.5">
+                        <button type="button" onclick="abrirModalImportarPacote(${t.id})"
+                            class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
+                            Importar JSON
+                        </button>
+                        ${t.cards > 0 ? `
+                            <a href="${t.url_flashcards}"
+                                class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
+                                Flashcards (${t.cards})
+                            </a>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function trocarVisaoArvore(visao) {
+            const tabArvore = document.getElementById('tab-visao-arvore');
+            const tabEdital = document.getElementById('tab-visao-edital');
+            const painelArvore = document.getElementById('visao-arvore');
+            const painelEdital = document.getElementById('visao-edital');
+
+            if (visao === 'arvore') {
+                painelArvore.classList.remove('hidden');
+                painelEdital.classList.add('hidden');
+                tabArvore.className = 'pb-3 border-b-2 border-blue-600 text-slate-900 dark:text-slate-100 font-semibold transition';
+                tabEdital.className = 'pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition';
+            } else {
+                painelArvore.classList.add('hidden');
+                painelEdital.classList.remove('hidden');
+                tabEdital.className = 'pb-3 border-b-2 border-blue-600 text-slate-900 dark:text-slate-100 font-semibold transition';
+                tabArvore.className = 'pb-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition';
+            }
+        }
+
+        function abrirModalNovoConhecimento() {
+            const modal = document.getElementById('modal-novo-conhecimento');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function fecharModalNovoConhecimento() {
+            const modal = document.getElementById('modal-novo-conhecimento');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function esc(str) {
+            return String(str ?? '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+            })[m]);
+        }
+
+        filtrarArvore();
+        if (topicoSelecionadoId) {
+            renderizarDetalhe(topicoSelecionadoId);
+        } else {
+            renderizarDetalhe(null);
+        }
+    </script>
 @endsection
