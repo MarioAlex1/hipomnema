@@ -18,7 +18,7 @@ class DashboardController extends Controller
 {
     public function index(DiagnosticoService $diagnostico, CicloService $ciclo): View
     {
-        $objetivo = Objetivo::with(['banca', 'cicloBlocos.conhecimento'])
+        $objetivo = Objetivo::with(['banca', 'cicloBlocos.conhecimento.pai'])
             ->where('ativo', true)
             ->first();
 
@@ -60,11 +60,19 @@ class DashboardController extends Controller
                 ->get()
             : collect();
 
+        $datasPlanejadas = $objetivo && $objetivo->cicloBlocos->isNotEmpty()
+            ? $objetivo->itens()
+                ->whereIn('conhecimento_id', $objetivo->cicloBlocos->pluck('conhecimento_id'))
+                ->get()
+                ->mapWithKeys(fn ($item) => [$item->conhecimento_id => $item->data_planejada])
+            : collect();
+
         return view('dashboard', [
             'objetivo'          => $objetivo,
             'resumo'            => $resumo,
             'blocoAtual'        => $blocoAtual,
             'cicloBlocos'       => $objetivo?->cicloBlocos ?? collect(),
+            'datasPlanejadas'   => $datasPlanejadas,
             'cobertura'         => $cobertura,
             'totalTopicos'      => $totalTopicos,
             'revisoesPendentes' => $revisoesPendentes,

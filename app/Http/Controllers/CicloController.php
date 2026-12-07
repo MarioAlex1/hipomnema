@@ -167,6 +167,22 @@ class CicloController extends Controller
         return back()->with('sucesso', 'Volta atual do ciclo reiniciada com sucesso!');
     }
 
+    public function sincronizar(Request $request, CicloService $ciclo): RedirectResponse|JsonResponse
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $ciclo->sincronizarComCronograma($objetivo, 4);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'sucesso'  => true,
+                'mensagem' => 'Ciclo sincronizado com os 4 próximos tópicos intercalados!',
+                'blocos'   => $this->blocosSerializados($objetivo->id),
+            ]);
+        }
+
+        return back()->with('sucesso', 'Ciclo sincronizado com os 4 próximos tópicos do cronograma!');
+    }
+
     private function normalizarOrdem(int $objetivoId, ?int $prioritarioId = null): void
     {
         $blocos = CicloBloco::where('objetivo_id', $objetivoId)
