@@ -23,11 +23,13 @@ class DiagnosticoService
             ? (int) today()->diffInDays($objetivo->data_prova, false)
             : null;
 
-        $totalItensEdital = $objetivo ? $objetivo->itens()->count() : 0;
+        $totalItensEdital = $objetivo
+            ? $objetivo->itens()->whereHas('conhecimento', fn ($q) => $q->folhas())->count()
+            : 0;
 
         $itensDominados = $objetivo
             ? $objetivo->itens()
-                ->whereHas('conhecimento', fn ($q) => $q->whereIn('estado_dominio', [
+                ->whereHas('conhecimento', fn ($q) => $q->folhas()->whereIn('estado_dominio', [
                     EstadoDominio::CONSOLIDADO,
                     EstadoDominio::DOMINADO,
                 ]))
@@ -53,7 +55,7 @@ class DiagnosticoService
     /**
      * @return Collection<int, Conhecimento>
      */
-    public function revisoesPendentes(?Objetivo $objetivo, int $limite = 15): Collection
+    public function revisoesPendentes(?Objetivo $objetivo, int $limite = 8, string $modoCarga = 'dia_livre'): Collection
     {
         $vencidas = Conhecimento::with('pai')
             ->withCount(['flashcards', 'erros as erros_pendentes_count' => fn ($q) => $q->where('superado', false)])
@@ -61,6 +63,28 @@ class DiagnosticoService
             ->get();
 
         $ordenadas = $this->motor->ordenarRevisoesAtrasadas($vencidas, $objetivo);
+
+        if ($modoCarga === 'dia_trabalho') {
+            $pesos = $objetivo
+                ? \App\Models\ObjetivoItem::where('objetivo_id', $objetivo->id)->pluck('peso', 'conhecimento_id')
+                : collect();
+
+            return $ordenadas->sort(function (Conhecimento $a, Conhecimento $b) use ($pesos): int {
+                $errosA = (int) ($a->erros_pendentes_count ?? 0);
+                $errosB = (int) ($b->erros_pendentes_count ?? 0);
+                if ($errosA !== $errosB) {
+                    return $errosB <=> $errosA;
+                }
+
+                $pesoA = (int) ($pesos[$a->id] ?? 0);
+                $pesoB = (int) ($pesos[$b->id] ?? 0);
+                if ($pesoA !== $pesoB) {
+                    return $pesoB <=> $pesoA;
+                }
+
+                return $a->id <=> $b->id;
+            })->take($limite)->values();
+        }
 
         $planoHoje = $this->motor->planoHojeRedistribuido($objetivo);
         if ($planoHoje !== null && $planoHoje !== []) {

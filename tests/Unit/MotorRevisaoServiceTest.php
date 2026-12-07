@@ -359,4 +359,146 @@ class MotorRevisaoServiceTest extends TestCase
         $pendentes = $diagnostico->revisoesPendentes($objetivo, 15);
         $this->assertNotEmpty($pendentes);
     }
+
+    public function test_rn07_arvore_quatro_niveis_calcula_progresso_agregado_e_filtra_apenas_nos_folha(): void
+    {
+        $area = Conhecimento::create([
+            'parent_id'      => null,
+            'titulo'         => 'Área Direito',
+            'estado_dominio' => EstadoDominio::REVISADO,
+            'proxima_revisao'=> today(),
+        ]);
+
+        $disciplina = Conhecimento::create([
+            'parent_id'      => $area->id,
+            'titulo'         => 'Direito Constitucional',
+            'estado_dominio' => EstadoDominio::REVISADO,
+            'proxima_revisao'=> today(),
+        ]);
+
+        $topico = Conhecimento::create([
+            'parent_id'      => $disciplina->id,
+            'titulo'         => 'Direitos Fundamentais',
+            'estado_dominio' => EstadoDominio::REVISADO,
+            'proxima_revisao'=> today(),
+        ]);
+
+        $subtema1 = Conhecimento::create([
+            'parent_id'       => $topico->id,
+            'titulo'          => 'Remédios Constitucionais',
+            'estado_dominio'  => EstadoDominio::DOMINADO,
+            'intervalo_dias'  => 30,
+            'proxima_revisao' => today(),
+            'total_questoes'  => 20,
+            'total_acertos'   => 18,
+        ]);
+
+        $subtema2 = Conhecimento::create([
+            'parent_id'       => $topico->id,
+            'titulo'          => 'Direitos Sociais',
+            'estado_dominio'  => EstadoDominio::NAO_INICIADO,
+            'intervalo_dias'  => 0,
+            'total_questoes'  => 10,
+            'total_acertos'   => 6,
+        ]);
+
+        $this->assertSame(4, $subtema1->nivelHierarquico());
+        $this->assertTrue($subtema1->isFolha());
+        $this->assertFalse($topico->isFolha());
+
+        // Progresso agregado na Área (nível 1) a partir apenas dos 2 nós-folha de nível 4
+        $agg = $area->progressoAgregado();
+        $this->assertSame(2, $agg['total_folhas']);
+        $this->assertSame(1, $agg['estudados']);
+        $this->assertSame(1, $agg['consolidados_ou_dominados']);
+        $this->assertSame(50.0, $agg['pct_estudados']);
+        $this->assertSame(50.0, $agg['pct_dominados']);
+        $this->assertSame(30, $agg['total_questoes']);
+        $this->assertSame(24, $agg['total_acertos']);
+        $this->assertSame(80.0, $agg['taxa_acerto']);
+
+        // Apenas nós-folha entram na fila de revisão vencida
+        $idsVencidos = Conhecimento::revisaoVencida()->pluck('id')->all();
+        $this->assertContains($subtema1->id, $idsVencidos);
+        $this->assertNotContains($area->id, $idsVencidos);
+        $this->assertNotContains($disciplina->id, $idsVencidos);
+        $this->assertNotContains($topico->id, $idsVencidos);
+    }
+
+    public function test_rf14_acerto_com_duvida_limita_intervalo_e_sinaliza_revisao(): void
+    {
+        $topico = $this->criarTopico([
+            'estado_dominio'  => EstadoDominio::DOMINADO,
+            'intervalo_dias'  => 30,
+            'proxima_revisao' => today()->addDays(20),
+        ]);
+
+        $this->motor->registrarAcertoComDuvida($topico);
+        $topico->refresh();
+
+        $this->assertLessThanOrEqual(3, $topico->intervalo_dias);
+        $this->assertSame(today()->addDay()->toDateString(), $topico->proxima_revisao?->toDateString());
+        $this->assertSame(EstadoDominio::CONSOLIDADO, $topico->estado_dominio);
+    }
+
+    public function test_fast_track_validacao_promove_estudado_d1_para_revisado_d7(): void
+    {
+        // Fast-track: ESTUDADO + intervalo <= 1 + >= 5 questões + >= 80% acerto (sem dúvida) -> REVISADO D7
+        $topico = $this->criarTopico([
+            'estado_dominio' => EstadoDominio::ESTUDADO,
+            'intervalo_dias' => 1,
+        ]);
+
+        $sessao = SessaoPratica::create([
+            'conhecimento_id'  => $topico->id,
+            'tipo'             => 'QUESTOES',
+            'total_questoes'   => 5,
+            'acertos'          => 4, // 80%
+            'minutos_liquidos' => 20,
+            'data_pratica'     => today(),
+        ]);
+
+        $this->motor->processarSessao($sessao, false);
+        $topico->refresh();
+
+        $this->assertSame(EstadoDominio::REVISADO, $topico->estado_dominio);
+        $this->assertSame(7, $topico->intervalo_dias);
+        $this->assertSame(today()->addDays(7)->toDateString(), $topico->proxima_revisao?->toDateString());
+
+        // Com menos de 5 questões, NÃO aplica fast-track (vai para D3 normal)
+        $topicoPoucas = $this->criarTopico([
+            'estado_dominio' => EstadoDominio::ESTUDADO,
+            'intervalo_dias' => 1,
+        ]);
+
+        $sessaoPoucas = SessaoPratica::create([
+            'conhecimento_id'  => $topicoPoucas->id,
+            'tipo'             => 'QUESTOES',
+            'total_questoes'   => 4,
+            'acertos'          => 4,
+            'minutos_liquidos' => 15,
+            'data_pratica'     => today(),
+        ]);
+
+        $this->motor->processarSessao($sessaoPoucas, false);
+        $this->assertSame(3, $topicoPoucas->fresh()->intervalo_dias);
+
+        // Marcando dúvida, NÃO aplica fast-track para D7
+        $topicoDuvida = $this->criarTopico([
+            'estado_dominio' => EstadoDominio::ESTUDADO,
+            'intervalo_dias' => 1,
+        ]);
+
+        $sessaoDuvida = SessaoPratica::create([
+            'conhecimento_id'  => $topicoDuvida->id,
+            'tipo'             => 'QUESTOES',
+            'total_questoes'   => 5,
+            'acertos'          => 5,
+            'minutos_liquidos' => 20,
+            'data_pratica'     => today(),
+        ]);
+
+        $this->motor->processarSessao($sessaoDuvida, true);
+        $this->assertSame(3, $topicoDuvida->fresh()->intervalo_dias);
+    }
 }

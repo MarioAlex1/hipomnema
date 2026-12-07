@@ -23,6 +23,20 @@ class CicloService
     }
 
     /**
+     * Retorna todos os blocos pendentes da volta/dia atual em ordem.
+     *
+     * @return Collection<int, CicloBloco>
+     */
+    public function blocosPendentes(Objetivo $objetivo): Collection
+    {
+        return $objetivo->cicloBlocos()
+            ->with('conhecimento.pai')
+            ->where('concluido_na_volta', false)
+            ->orderBy('ordem')
+            ->get();
+    }
+
+    /**
      * Monta o ciclo com os 4 próximos blocos priorizando a data planejada
      * e intercalando disciplinas para favorecer a prática intercalada.
      */
@@ -30,7 +44,7 @@ class CicloService
     {
         $itensPendentes = $objetivo->itens()
             ->with('conhecimento.pai')
-            ->whereHas('conhecimento', fn ($q) => $q->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+            ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
             ->orderByRaw('CASE WHEN data_planejada IS NULL THEN 1 ELSE 0 END')
             ->orderBy('data_planejada')
             ->orderBy('ordem')
@@ -64,9 +78,9 @@ class CicloService
                 return;
             }
 
-            // Fallback de consolidação: todos iniciados -> usa as 4 revisões mais urgentes intercaladas
+            // Fallback de consolidação: todos iniciados -> usa as 4 revisões mais urgentes intercaladas (apenas nós-folha)
             $revisoes = Conhecimento::with('pai')
-                ->whereNotNull('parent_id')
+                ->folhas()
                 ->orderByRaw('CASE WHEN proxima_revisao IS NULL THEN 1 ELSE 0 END')
                 ->orderBy('proxima_revisao')
                 ->orderBy('intervalo_dias')
@@ -137,25 +151,17 @@ class CicloService
         }
 
         DB::transaction(function () use ($bloco, $minutos): void {
-            $bloco->minutos_feitos += $minutos;
+            $blocoAtualizado = CicloBloco::lockForUpdate()->findOrFail($bloco->id);
+            $blocoAtualizado->minutos_feitos += $minutos;
 
-            if ($bloco->minutos_feitos >= $bloco->minutos_meta) {
-                $bloco->concluido_na_volta = true;
+            if ($blocoAtualizado->minutos_feitos >= $blocoAtualizado->minutos_meta) {
+                $blocoAtualizado->concluido_na_volta = true;
             }
 
-            $bloco->save();
+            $blocoAtualizado->save();
 
-            // Se todos os blocos da volta foram concluídos, reinicia a volta automaticamente
-            $restantes = CicloBloco::where('objetivo_id', $bloco->objetivo_id)
-                ->where('concluido_na_volta', false)
-                ->exists();
-
-            if (! $restantes) {
-                CicloBloco::where('objetivo_id', $bloco->objetivo_id)->update([
-                    'minutos_feitos'    => 0,
-                    'concluido_na_volta' => false,
-                ]);
-            }
+            // RN05: Atualiza apenas o bloco concluído; demais blocos pendentes
+            // permanecem disponíveis na fila de Hoje até serem executados ou a volta ser reiniciada.
         });
     }
 }

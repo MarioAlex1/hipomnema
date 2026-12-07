@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\ArenaPraticaController;
 use App\Http\Controllers\CicloController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ErroController;
@@ -13,7 +14,10 @@ use App\Http\Controllers\EstudoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+Route::post('/dashboard/modo-carga', [DashboardController::class, 'alterarModoCarga'])->name('dashboard.modo-carga');
 
+Route::get('/pratica', [ArenaPraticaController::class, 'index'])->name('pratica.index');
+Route::post('/pratica/responder', [ArenaPraticaController::class, 'responder'])->name('pratica.responder');
 Route::post('/praticas', [PraticaController::class, 'store'])->name('praticas.store');
 Route::post('/revisoes/redistribuir', [DashboardController::class, 'redistribuirRevisoes'])->name('revisoes.redistribuir');
 Route::post('/ciclo/{bloco}/registrar', [CicloController::class, 'registrar'])->name('ciclo.registrar');

@@ -71,6 +71,10 @@
                 </div>
 
                 <div class="flex items-center gap-1.5">
+                    <button type="button" id="btn-timer-retomar" onclick="retomarSessaoInterrompida()"
+                        class="hidden px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition shadow-sm">
+                        Retomar
+                    </button>
                     <button type="button" id="btn-timer-toggle" onclick="toggleTimer()"
                         class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
                         Iniciar
@@ -121,12 +125,12 @@
 
                 <!-- ABA 1: Roteiro, Links & Resumo -->
                 <section id="aba-material" class="aba-conteudo space-y-4">
-                    @if ($conhecimento->parent_id === null && $conhecimento->filhos->isNotEmpty())
+                    @if ($conhecimento->filhos->isNotEmpty())
                         <div
                             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
                             <div class="flex items-center justify-between">
-                                <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">Tópicos desta Disciplina</h2>
-                                <span class="text-xs font-mono text-slate-400">{{ $conhecimento->filhos->count() }} tópicos</span>
+                                <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">Subitens de {{ $conhecimento->titulo }}</h2>
+                                <span class="text-xs font-mono text-slate-400">{{ $conhecimento->filhos->count() }} itens</span>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 @foreach ($conhecimento->filhos as $filho)
@@ -142,16 +146,28 @@
                         </div>
                     @endif
 
-                    <!-- Resumo Teórico & Anotações -->
+                    <!-- Resumo Teórico & Guia de Autoexplicação (Efeito Geração) -->
                     <div
                         class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">
-                                Resumo &amp; Anotações
-                            </h2>
-                            <span id="status-resumo-salvo" class="text-xs font-medium text-emerald-600 dark:text-emerald-400 hidden">
-                                ✓ Salvo
-                            </span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">
+                                    Resumo &amp; Guia de Autoexplicação
+                                </h2>
+                                <p class="text-[11px] text-slate-400 dark:text-slate-500">
+                                    Escreva com suas palavras para fixar pelo Efeito Geração.
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span id="status-resumo-salvo" class="text-xs font-medium text-emerald-600 dark:text-emerald-400 hidden">
+                                    ✓ Salvo
+                                </span>
+                                <button type="button" onclick="inserirEstruturaGuiada()"
+                                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 text-[11px] font-semibold transition">
+                                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
+                                    <span>Inserir Estrutura Guiada</span>
+                                </button>
+                            </div>
                         </div>
 
                         <form action="{{ route('estudar.resumo', $conhecimento) }}" method="POST"
@@ -591,11 +607,18 @@
         const MINUTOS_URL = @json($minutosUrl);
 
         // ==============================
-        // 1. CRONÔMETRO PERSISTENTE
+        // 1. CRONÔMETRO RESILIENTE (RN08)
         // ==============================
-        let timerState = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        let rawSavedTimer = null;
+        try {
+            rawSavedTimer = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        } catch (_) {
+            rawSavedTimer = null;
+        }
+
         let autoStartEnabled = localStorage.getItem(AUTOSTART_KEY) === '1';
         let alertaMetaTocado = false;
+        let sessaoInterrompida = false;
         const inputMinutosSessao = document.getElementById('input-minutos-sessao');
         let minutosEditadosManualmente = false;
 
@@ -603,25 +626,56 @@
             minutosEditadosManualmente = true;
         });
 
-        if (MINUTOS_URL && (!timerState || (!timerState.rodando && (timerState.acumuladoSeg || 0) === 0))) {
+        function persistirEstadoTimer() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                conhecimento_id: CONHECIMENTO_ID,
+                accumulated_seconds: timerState.accumulated_seconds,
+                last_tick_timestamp: timerState.last_tick_timestamp,
+                status: timerState.status,
+                modo: timerState.modo,
+                alvoSeg: timerState.alvoSeg
+            }));
+        }
+
+        const temSessaoSalva = rawSavedTimer
+            && Number(rawSavedTimer.conhecimento_id) === CONHECIMENTO_ID
+            && ((Number(rawSavedTimer.accumulated_seconds) || 0) > 0 || rawSavedTimer.status === 'running');
+
+        let timerState;
+        if (temSessaoSalva) {
+            const foiInterrompida = rawSavedTimer.status === 'running';
+            const segundosRestaurados = Math.max(0, Math.floor(Number(rawSavedTimer.accumulated_seconds) || 0));
+
+            // RN08: Não soma o tempo em que a aba esteve fechada; restaura pausado no segundo exato
             timerState = {
-                acumuladoSeg: 0,
-                rodando: autoStartEnabled,
-                inicioTimestamp: autoStartEnabled ? Date.now() : null,
-                modo: 'url',
-                alvoSeg: MINUTOS_URL * 60
+                conhecimento_id: CONHECIMENTO_ID,
+                accumulated_seconds: segundosRestaurados,
+                last_tick_timestamp: Date.now(),
+                status: 'paused',
+                modo: rawSavedTimer.modo || (MINUTOS_URL ? 'url' : 'livre'),
+                alvoSeg: rawSavedTimer.alvoSeg || (MINUTOS_URL ? MINUTOS_URL * 60 : null)
             };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(timerState));
-        } else if (!timerState) {
+
+            if (foiInterrompida) {
+                sessaoInterrompida = true;
+            }
+
+            if (segundosRestaurados > 0) {
+                inputMinutosSessao.value = String(Math.floor(segundosRestaurados / 60));
+            }
+            persistirEstadoTimer();
+        } else {
             timerState = {
-                acumuladoSeg: 0,
-                rodando: false,
-                inicioTimestamp: null,
+                conhecimento_id: CONHECIMENTO_ID,
+                accumulated_seconds: 0,
+                last_tick_timestamp: autoStartEnabled ? Date.now() : null,
+                status: autoStartEnabled ? 'running' : 'paused',
                 modo: MINUTOS_URL ? 'url' : 'livre',
                 alvoSeg: MINUTOS_URL ? MINUTOS_URL * 60 : null
             };
-        } else if (timerState.modo === 'url' && !timerState.alvoSeg && MINUTOS_URL) {
-            timerState.alvoSeg = MINUTOS_URL * 60;
+            if (autoStartEnabled) {
+                persistirEstadoTimer();
+            }
         }
 
         function atualizarBotaoAutoStart() {
@@ -659,10 +713,7 @@
         }
 
         function segundosTotais() {
-            if (!timerState.rodando || !timerState.inicioTimestamp) {
-                return timerState.acumuladoSeg || 0;
-            }
-            return (timerState.acumuladoSeg || 0) + Math.floor((Date.now() - timerState.inicioTimestamp) / 1000);
+            return timerState.accumulated_seconds || 0;
         }
 
         function formatarTempo(seg) {
@@ -694,7 +745,7 @@
             if (alvoSeg !== null && decorrido >= alvoSeg) {
                 displayEl.classList.remove('text-blue-600', 'dark:text-blue-400');
                 displayEl.classList.add('text-emerald-600', 'dark:text-emerald-400');
-                if (timerState.rodando && !alertaMetaTocado) {
+                if (timerState.status === 'running' && !alertaMetaTocado) {
                     alertaMetaTocado = true;
                     tocarSinalMeta();
                 }
@@ -703,38 +754,64 @@
                 displayEl.classList.remove('text-emerald-600', 'dark:text-emerald-400');
             }
 
-            const toggleBtn = document.getElementById('btn-timer-toggle');
-            toggleBtn.textContent = timerState.rodando ? 'Pausar' : (decorrido > 0 ? 'Continuar' : 'Iniciar');
+            const btnRetomar = document.getElementById('btn-timer-retomar');
+            if (btnRetomar) {
+                btnRetomar.classList.toggle('hidden', !sessaoInterrompida || timerState.status === 'running');
+            }
 
-            if (!minutosEditadosManualmente && (timerState.rodando || decorrido > 0)) {
-                inputMinutosSessao.value = Math.max(1, Math.round(decorrido / 60));
+            const toggleBtn = document.getElementById('btn-timer-toggle');
+            toggleBtn.textContent = timerState.status === 'running' ? 'Pausar' : (decorrido > 0 ? 'Continuar' : 'Iniciar');
+
+            if (!minutosEditadosManualmente && timerState.status === 'running' && decorrido > 0) {
+                inputMinutosSessao.value = String(Math.floor(decorrido / 60));
             }
         }
 
-        function toggleTimer() {
-            if (timerState.rodando) {
-                timerState.acumuladoSeg = segundosTotais();
-                timerState.rodando = false;
-                timerState.inicioTimestamp = null;
-            } else {
-                timerState.rodando = true;
-                timerState.inicioTimestamp = Date.now();
+        function tickTimer() {
+            if (timerState.status !== 'running') {
+                return;
             }
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(timerState));
+            const agora = Date.now();
+            timerState.accumulated_seconds = (timerState.accumulated_seconds || 0) + 1;
+            timerState.last_tick_timestamp = agora;
+            persistirEstadoTimer();
+            atualizarTelaTimer();
+        }
+
+        function retomarSessaoInterrompida() {
+            sessaoInterrompida = false;
+            timerState.status = 'running';
+            timerState.last_tick_timestamp = Date.now();
+            persistirEstadoTimer();
+            atualizarTelaTimer();
+        }
+
+        function toggleTimer() {
+            sessaoInterrompida = false;
+            if (timerState.status === 'running') {
+                timerState.status = 'paused';
+                timerState.last_tick_timestamp = Date.now();
+            } else {
+                timerState.status = 'running';
+                timerState.last_tick_timestamp = Date.now();
+            }
+            persistirEstadoTimer();
             atualizarTelaTimer();
         }
 
         function resetarTimer() {
             alertaMetaTocado = false;
+            sessaoInterrompida = false;
             timerState = {
-                acumuladoSeg: 0,
-                rodando: false,
-                inicioTimestamp: null,
+                conhecimento_id: CONHECIMENTO_ID,
+                accumulated_seconds: 0,
+                last_tick_timestamp: null,
+                status: 'paused',
                 modo: timerState.modo,
                 alvoSeg: timerState.modo === 'url' && MINUTOS_URL ? MINUTOS_URL * 60 : null
             };
             minutosEditadosManualmente = false;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(timerState));
+            localStorage.removeItem(STORAGE_KEY);
             atualizarTelaTimer();
         }
 
@@ -744,7 +821,7 @@
             if (timerState.modo === 'url' && MINUTOS_URL) {
                 timerState.alvoSeg = MINUTOS_URL * 60;
             }
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(timerState));
+            persistirEstadoTimer();
             atualizarTelaTimer();
         }
 
@@ -758,7 +835,16 @@
         }
         atualizarBotaoAutoStart();
         atualizarTelaTimer();
-        setInterval(atualizarTelaTimer, 1000);
+        setInterval(tickTimer, 1000);
+
+        function inserirEstruturaGuiada() {
+            const textarea = document.getElementById('textarea-resumo');
+            if (!textarea) return;
+            const estrutura = "Definição em 1 frase:\n\n\nComo a banca cobra:\n\n\nPegadinha / Exceção:\n";
+            const atual = textarea.value.trim();
+            textarea.value = atual === '' ? estrutura : (atual + "\n\n" + estrutura);
+            textarea.focus();
+        }
 
         // ==============================
         // 2. ABAS COM PERSISTÊNCIA

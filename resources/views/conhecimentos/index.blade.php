@@ -3,61 +3,68 @@
 @section('content')
     @php
         $topicosMap = [];
-        $areasPayload = [];
+        $nosMap = [];
         $primeiroTopicoId = null;
 
-        foreach ($areas as $area) {
-            $totalQuestoesArea = $area->filhos->sum('total_questoes');
-            $totalAcertosArea = $area->filhos->sum('total_acertos');
-            $acertoArea = $totalQuestoesArea > 0 ? round(($totalAcertosArea / $totalQuestoesArea) * 100) . '%' : '—';
-            $cardsArea = $area->filhos->sum('flashcards_count');
-            $proxArea = $area->filhos->pluck('proxima_revisao')->filter()->sort()->first()?->format('d/m') ?? '—';
+        $montarNo = function (\App\Models\Conhecimento $no, int $nivel, ?string $caminhoPai = null) use (&$montarNo, &$topicosMap, &$nosMap, &$primeiroTopicoId, $itensPorConhecimento): array {
+            $temFilhos = $no->filhos->isNotEmpty();
+            $caminho = $caminhoPai ? ($caminhoPai . ' › ' . $no->titulo) : $no->titulo;
 
-            // Estado predominante da disciplina (pelo maior nível alcançado ou mais comum entre iniciados)
-            $iniciados = $area->filhos->filter(fn ($f) => $f->estado_dominio !== \App\Enums\EstadoDominio::NAO_INICIADO);
-            if ($iniciados->isEmpty()) {
-                $estadoArea = \App\Enums\EstadoDominio::NAO_INICIADO;
-            } elseif ($iniciados->count() === $area->filhos->count() && $area->filhos->every(fn ($f) => $f->estado_dominio === \App\Enums\EstadoDominio::DOMINADO)) {
-                $estadoArea = \App\Enums\EstadoDominio::DOMINADO;
-            } else {
-                $estadoArea = $iniciados->sortBy(fn ($f) => match ($f->estado_dominio) {
-                    \App\Enums\EstadoDominio::ESTUDADO     => 1,
-                    \App\Enums\EstadoDominio::REVISADO     => 2,
-                    \App\Enums\EstadoDominio::CONSOLIDADO  => 3,
-                    \App\Enums\EstadoDominio::DOMINADO     => 4,
-                    default                                => 0,
-                })->first()->estado_dominio;
+            $filhosPayload = [];
+            foreach ($no->filhos as $filho) {
+                $filhosPayload[] = $montarNo($filho, $nivel + 1, $caminho);
             }
 
-            $filhosIds = [];
-            foreach ($area->filhos as $topico) {
-                $primeiroTopicoId ??= $topico->id;
-                $filhosIds[] = $topico->id;
+            if ($temFilhos) {
+                $agg = $no->progressoAgregado();
+                $folhas = $no->nosFolhaDescendentes();
+                $cardsAgg = (int) $folhas->sum('flashcards_count');
+                $proxAgg = $folhas->pluck('proxima_revisao')->filter()->sort()->first()?->format('d/m') ?? '—';
 
-                $itemEdital = $itensPorConhecimento->get($topico->id);
-                $modoTopico = $topico->intervalo_dias > 0 ? 'revisao' : 'estudo';
-                $minutosTopico = $topico->intervalo_dias > 0 ? 45 : null;
-                $revisaoVencida = $topico->proxima_revisao && $topico->proxima_revisao->lte(today()) && $topico->estado_dominio !== \App\Enums\EstadoDominio::NAO_INICIADO;
+                $nodeData = [
+                    'id'              => $no->id,
+                    'parent_id'       => $no->parent_id,
+                    'nivel'           => $nivel,
+                    'has_children'    => true,
+                    'titulo'          => $no->titulo,
+                    'caminho'         => $caminho,
+                    'pct_estudados'   => $agg['pct_estudados'],
+                    'pct_dominados'   => $agg['pct_dominados'],
+                    'estudados'       => $agg['estudados'],
+                    'dominados'       => $agg['consolidados_ou_dominados'],
+                    'total_folhas'    => $agg['total_folhas'],
+                    'acerto'          => $agg['total_questoes'] > 0 ? $agg['taxa_acerto'] . '%' : '—',
+                    'proxima_revisao' => $proxAgg,
+                    'cards'           => $cardsAgg,
+                    'filhos'          => $filhosPayload,
+                ];
+            } else {
+                $primeiroTopicoId ??= $no->id;
+                $itemEdital = $itensPorConhecimento->get($no->id);
+                $modoTopico = $no->intervalo_dias > 0 ? 'revisao' : 'estudo';
+                $minutosTopico = $no->intervalo_dias > 0 ? 45 : null;
+                $revisaoVencida = $no->proxima_revisao && $no->proxima_revisao->lte(today()) && $no->estado_dominio !== \App\Enums\EstadoDominio::NAO_INICIADO;
 
-                $topicosMap[$topico->id] = [
-                    'id'              => $topico->id,
-                    'area_id'         => $area->id,
-                    'area_titulo'     => $area->titulo,
-                    'titulo'          => $topico->titulo,
-                    'estado_value'    => $topico->estado_dominio->value,
-                    'estado_label'    => $topico->estado_dominio->label(),
-                    'estado_classes'  => $topico->estado_dominio->badgeClasses(),
-                    'intervalo_dias'  => $topico->intervalo_dias,
+                $topicoData = [
+                    'id'              => $no->id,
+                    'parent_id'       => $no->parent_id,
+                    'area_id'         => $no->parent_id,
+                    'area_titulo'     => $caminhoPai ?? 'Raiz',
+                    'titulo'          => $no->titulo,
+                    'estado_value'    => $no->estado_dominio->value,
+                    'estado_label'    => $no->estado_dominio->label(),
+                    'estado_classes'  => $no->estado_dominio->badgeClasses(),
+                    'intervalo_dias'  => $no->intervalo_dias,
                     'revisao_vencida' => $revisaoVencida,
-                    'acerto'          => $topico->total_questoes > 0 ? $topico->taxaAcerto() . '%' : '—',
-                    'proxima_revisao' => $topico->proxima_revisao?->format('d/m') ?? '—',
-                    'cards'           => $topico->flashcards_count,
-                    'questoes'        => $topico->questoes_count,
-                    'resumo'          => $topico->resumo,
+                    'acerto'          => $no->total_questoes > 0 ? $no->taxaAcerto() . '%' : '—',
+                    'proxima_revisao' => $no->proxima_revisao?->format('d/m') ?? '—',
+                    'cards'           => $no->flashcards_count,
+                    'questoes'        => $no->questoes_count,
+                    'resumo'          => $no->resumo,
                     'texto_edital'    => $itemEdital?->texto_edital,
                     'peso'            => $itemEdital?->peso,
                     'data_planejada'  => $itemEdital?->data_planejada?->format('d/m'),
-                    'sessoes'         => $topico->sessoes->map(fn ($s) => [
+                    'sessoes'         => $no->sessoes->map(fn ($s) => [
                         'data'      => $s->data_pratica?->format('d/m'),
                         'tipo'      => match ($s->tipo) {
                             'TEORIA'        => 'Teoria',
@@ -70,25 +77,30 @@
                             : ($s->minutos_liquidos > 0 ? $s->minutos_liquidos . ' min' : '—'),
                     ])->values()->all(),
                     'url_sala'        => route('estudar.show', array_filter([
-                        'conhecimento' => $topico->id,
+                        'conhecimento' => $no->id,
                         'minutos'      => $minutosTopico,
                         'modo'         => $modoTopico,
                     ])),
-                    'url_flashcards'  => route('flashcards.revisar', ['conhecimento_id' => $topico->id]),
-                    'url_detalhe'     => route('conhecimentos.show', $topico),
+                    'url_flashcards'  => route('flashcards.revisar', ['conhecimento_id' => $no->id]),
+                    'url_detalhe'     => route('conhecimentos.show', $no),
                 ];
+
+                $topicosMap[$no->id] = $topicoData;
+                $nodeData = array_merge($topicoData, [
+                    'nivel'        => $nivel,
+                    'has_children' => false,
+                    'caminho'      => $caminho,
+                    'filhos'       => [],
+                ]);
             }
 
-            $areasPayload[] = [
-                'id'              => $area->id,
-                'titulo'          => $area->titulo,
-                'estado_label'    => $estadoArea->label(),
-                'estado_classes'  => $estadoArea->badgeClasses(),
-                'acerto'          => $acertoArea,
-                'proxima_revisao' => $proxArea,
-                'cards'           => $cardsArea,
-                'filhos_ids'      => $filhosIds,
-            ];
+            $nosMap[$no->id] = $nodeData;
+            return $nodeData;
+        };
+
+        $areasPayload = [];
+        foreach ($areas as $area) {
+            $areasPayload[] = $montarNo($area, 1, null);
         }
     @endphp
 
@@ -258,13 +270,15 @@
                 @csrf
                 <div>
                     <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                        Disciplina pai (deixe em branco para criar uma nova disciplina)
+                        Nó pai (opcional — até 4 níveis: Área › Disciplina › Tópico › Subtema)
                     </label>
                     <select name="parent_id"
                         class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 outline-none">
-                        <option value="">Nova Disciplina (Nó raiz)</option>
-                        @foreach ($areas as $area)
-                            <option value="{{ $area->id }}">{{ $area->titulo }}</option>
+                        <option value="">Nova Área (Nó raiz - Nível 1)</option>
+                        @foreach ($paisDisponiveis ?? [] as $paiOpt)
+                            <option value="{{ $paiOpt['id'] }}">
+                                {{ str_repeat('— ', $paiOpt['nivel'] - 1) }}{{ $paiOpt['titulo'] }} (Nível {{ $paiOpt['nivel'] }})
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -300,23 +314,25 @@
     <script>
         const AREAS_DATA = @json($areasPayload);
         const TOPICOS_MAP = @json($topicosMap);
+        const NOS_MAP = @json($nosMap);
         let topicoSelecionadoId = @json($primeiroTopicoId);
-        let areasAbertas = new Set(AREAS_DATA.length > 0 ? [AREAS_DATA[0].id] : []);
+        let nosAbertos = new Set(AREAS_DATA.length > 0 ? [AREAS_DATA[0].id] : []);
 
-        function toggleArea(areaId) {
-            if (areasAbertas.has(areaId)) {
-                areasAbertas.delete(areaId);
+        function toggleNo(noId) {
+            if (nosAbertos.has(noId)) {
+                nosAbertos.delete(noId);
             } else {
-                areasAbertas.add(areaId);
+                nosAbertos.add(noId);
             }
             renderizarArvore();
         }
 
         function selecionarTopico(topicoId) {
             topicoSelecionadoId = topicoId;
-            const topico = TOPICOS_MAP[topicoId];
-            if (topico) {
-                areasAbertas.add(topico.area_id);
+            let cursor = NOS_MAP[topicoId];
+            while (cursor && cursor.parent_id) {
+                nosAbertos.add(Number(cursor.parent_id));
+                cursor = NOS_MAP[cursor.parent_id];
             }
             renderizarArvore();
             renderizarDetalhe(topicoId);
@@ -360,6 +376,92 @@
             }
         }
 
+        function filtrarNoRecursivo(no, termo, estadoFiltro) {
+            if (!no.has_children) {
+                const matchTexto = !termo ||
+                    no.titulo.toLowerCase().includes(termo) ||
+                    no.caminho.toLowerCase().includes(termo) ||
+                    (no.texto_edital && no.texto_edital.toLowerCase().includes(termo));
+                const matchEstado = !estadoFiltro ||
+                    (estadoFiltro === 'REVISAR' ? no.revisao_vencida : no.estado_value === estadoFiltro);
+                return (matchTexto && matchEstado) ? { ...no, filhosFiltrados: [] } : null;
+            }
+
+            const filhosFiltrados = [];
+            for (const filho of (no.filhos || [])) {
+                const res = filtrarNoRecursivo(filho, termo, estadoFiltro);
+                if (res) filhosFiltrados.push(res);
+            }
+
+            const selfMatch = !estadoFiltro && (!termo || no.titulo.toLowerCase().includes(termo));
+            if (filhosFiltrados.length > 0 || (no.filhos.length === 0 && selfMatch)) {
+                return { ...no, filhosFiltrados };
+            }
+            return null;
+        }
+
+        function renderizarNoHtml(no, filtrando, visiveisIds) {
+            const padPl = 16 + (no.nivel - 1) * 20;
+
+            if (no.has_children) {
+                const aberta = filtrando || nosAbertos.has(no.id);
+                let out = `
+                    <tr onclick="toggleNo(${no.id})"
+                        class="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition ${no.nivel === 1 ? 'bg-slate-50/40 dark:bg-slate-900/60' : ''}">
+                        <td style="padding-left: ${padPl}px" class="py-3 pr-3 font-semibold text-slate-900 dark:text-slate-100">
+                            <span class="inline-flex items-center gap-2">
+                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                <span>${esc(no.titulo)}</span>
+                                <span class="text-[10px] font-mono font-normal text-slate-400">(${no.total_folhas} subtemas)</span>
+                            </span>
+                        </td>
+                        <td class="py-3 px-3 whitespace-nowrap">
+                            <div class="flex items-center gap-2 min-w-[140px]">
+                                <div class="flex-1 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+                                    <div style="width: ${no.pct_dominados}%" class="bg-emerald-500 h-full" title="Consolidado/Dominado: ${no.pct_dominados}%"></div>
+                                    <div style="width: ${Math.max(0, no.pct_estudados - no.pct_dominados)}%" class="bg-sky-400 h-full" title="Estudado: ${no.pct_estudados}%"></div>
+                                </div>
+                                <span class="text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">${no.pct_estudados}% · ${no.pct_dominados}% dom.</span>
+                            </div>
+                        </td>
+                        <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(no.acerto)}</td>
+                        <td class="py-3 px-3 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(no.proxima_revisao)}</td>
+                        <td class="py-3 pl-3 pr-5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${no.cards}</td>
+                    </tr>
+                `;
+
+                if (aberta) {
+                    for (const filho of no.filhosFiltrados) {
+                        out += renderizarNoHtml(filho, filtrando, visiveisIds);
+                    }
+                }
+                return out;
+            }
+
+            visiveisIds.push(Number(no.id));
+            const selecionado = Number(no.id) === Number(topicoSelecionadoId);
+            return `
+                <tr onclick="selecionarTopico(${no.id})"
+                    class="cursor-pointer transition ${
+                        selecionado
+                            ? 'bg-blue-50/70 dark:bg-blue-950/30 border-l-2 border-l-blue-600'
+                            : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
+                    }">
+                    <td style="padding-left: ${padPl + 16}px" class="py-2.5 pr-3 text-slate-700 dark:text-slate-200 ${selecionado ? 'font-semibold text-slate-900 dark:text-white' : ''}">
+                        ${esc(no.titulo)}
+                    </td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">
+                        <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${no.estado_classes}">
+                            ${esc(no.estado_label)}
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(no.acerto)}</td>
+                    <td class="py-2.5 px-3 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(no.proxima_revisao)}</td>
+                    <td class="py-2.5 pl-3 pr-5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${no.cards}</td>
+                </tr>
+            `;
+        }
+
         function renderizarArvore(opcoes = {}) {
             const termo = (document.getElementById('arvore-busca')?.value || '').trim().toLowerCase();
             const estadoFiltro = document.getElementById('arvore-filtro-estado')?.value || '';
@@ -371,74 +473,10 @@
             const visiveisIds = [];
 
             for (const area of AREAS_DATA) {
-                const filhosFiltrados = area.filhos_ids
-                    .map(id => TOPICOS_MAP[id])
-                    .filter(t => {
-                        if (!t) return false;
-                        const matchTexto = !termo ||
-                            t.titulo.toLowerCase().includes(termo) ||
-                            t.area_titulo.toLowerCase().includes(termo) ||
-                            (t.texto_edital && t.texto_edital.toLowerCase().includes(termo));
-                        const matchEstado = !estadoFiltro ||
-                            (estadoFiltro === 'REVISAR' ? t.revisao_vencida : t.estado_value === estadoFiltro);
-                        return matchTexto && matchEstado;
-                    });
-
-                const areaVaziaMatch = area.filhos_ids.length === 0 && (!filtrando || (termo && !estadoFiltro && area.titulo.toLowerCase().includes(termo)));
-                if (filhosFiltrados.length === 0 && !areaVaziaMatch) continue;
+                const arvoreFiltrada = filtrarNoRecursivo(area, termo, estadoFiltro);
+                if (!arvoreFiltrada) continue;
                 exibidos++;
-
-                for (const t of filhosFiltrados) {
-                    visiveisIds.push(Number(t.id));
-                }
-
-                const aberta = filtrando || areasAbertas.has(area.id);
-
-                html += `
-                    <tr onclick="toggleArea(${area.id})"
-                        class="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
-                        <td class="py-3 pl-4 pr-3 font-semibold text-slate-900 dark:text-slate-100">
-                            <span class="inline-flex items-center gap-2">
-                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
-                                <span>${esc(area.titulo)}</span>
-                            </span>
-                        </td>
-                        <td class="py-3 px-3 whitespace-nowrap">
-                            <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${area.estado_classes}">
-                                ${esc(area.estado_label)}
-                            </span>
-                        </td>
-                        <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(area.acerto)}</td>
-                        <td class="py-3 px-3 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(area.proxima_revisao)}</td>
-                        <td class="py-3 pl-3 pr-5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${area.cards}</td>
-                    </tr>
-                `;
-
-                if (aberta) {
-                    for (const t of filhosFiltrados) {
-                        const selecionado = Number(t.id) === Number(topicoSelecionadoId);
-                        html += `
-                            <tr onclick="selecionarTopico(${t.id})"
-                                class="cursor-pointer transition ${
-                                    selecionado
-                                        ? 'bg-blue-50/70 dark:bg-blue-950/30 border-l-2 border-l-blue-600'
-                                        : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
-                                }">
-                                <td class="py-2.5 pl-10 pr-3 text-slate-700 dark:text-slate-200 ${selecionado ? 'font-semibold text-slate-900 dark:text-white' : ''}">
-                                    ${esc(t.titulo)}
-                                </td>
-                                <td class="py-2.5 px-3 whitespace-nowrap">
-                                    <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${t.estado_classes}">
-                                        ${esc(t.estado_label)}
-                                    </span>
-                                </td>
-                                <td class="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">${esc(t.acerto)}</td>
-                                <td class="py-2.5 px-3 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${esc(t.proxima_revisao)}</td>
-                                <td class="py-2.5 pl-3 pr-5 text-right font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">${t.cards}</td>
-                            </tr>
-                        `;
-                    }
-                }
+                html += renderizarNoHtml(arvoreFiltrada, filtrando, visiveisIds);
             }
 
             if (exibidos === 0) {

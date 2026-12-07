@@ -57,7 +57,7 @@
 
             <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3.5 py-2.5">
                 <div class="text-[11px] text-slate-500 dark:text-slate-400">
-                    Gere o JSON com IA usando o modelo esperado (<code class="font-mono text-slate-700 dark:text-slate-300">resumo, links, flashcards, questoes</code>).
+                    Gere o JSON com IA (<code class="font-mono text-slate-700 dark:text-slate-300">resumo [opcional], links, flashcards, questoes</code>). Sem resumo no JSON, suas anotações atuais são preservadas.
                 </div>
                 <button type="button" onclick="copiarPromptPacoteIA(this)"
                     class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 text-[11px] font-semibold transition shrink-0">
@@ -171,7 +171,7 @@
         const area = option && option.dataset.area ? option.dataset.area : 'Concurso Público';
         const banca = @json($objetivo?->banca?->nome ?? 'CETREDE');
 
-        const prompt = `Gere APENAS um objeto JSON puro e válido (sem blocos de código markdown, sem crases e sem texto antes ou depois) para o tópico de concurso:\nDisciplina: ${area}\nTópico: ${titulo}\nBanca de referência: ${banca}\n\nEstrutura obrigatória:\n{\n  "resumo": "Resumo estruturado, direto ao ponto, com definições exatas, regras e pegadinhas de prova.",\n  "links": [\n    { "titulo": "Documentação ou aula recomendada", "url": "https://..." }\n  ],\n  "flashcards": [\n    { "pergunta": "Pergunta objetiva", "resposta": "Resposta concisa e precisa" }\n  ],\n  "questoes": [\n    {\n      "enunciado": "Enunciado estilo ${banca}",\n      "alternativas": { "A": "...", "B": "...", "C": "...", "D": "...", "E": "..." },\n      "gabarito": "A",\n      "comentario": "Explicação objetiva do gabarito e erro das demais"\n    }\n  ]\n}\nInclua 5 flashcards e 5 questões de múltipla escolha (A a E).`;
+        const prompt = `Gere APENAS um objeto JSON puro e válido (sem blocos de código markdown, sem crases e sem texto antes ou depois) para o tópico de concurso:\nDisciplina: ${area}\nTópico: ${titulo}\nBanca de referência: ${banca}\n\nEstrutura esperada (o campo "resumo" é opcional; se omitido, o estudante escreverá seu próprio resumo):\n{\n  "links": [\n    { "titulo": "Documentação ou aula recomendada", "url": "https://..." }\n  ],\n  "flashcards": [\n    { "pergunta": "Pergunta objetiva", "resposta": "Resposta concisa e precisa" }\n  ],\n  "questoes": [\n    {\n      "enunciado": "Enunciado estilo ${banca}",\n      "alternativas": { "A": "...", "B": "...", "C": "...", "D": "...", "E": "..." },\n      "gabarito": "A",\n      "comentario": "Explicação objetiva do gabarito e erro das demais"\n    }\n  ]\n}\nInclua 5 flashcards e 5 questões de múltipla escolha (A a E).`;
 
         navigator.clipboard.writeText(prompt).then(() => {
             const original = btn.innerHTML;

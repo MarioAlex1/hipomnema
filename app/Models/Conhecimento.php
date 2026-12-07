@@ -1,12 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\EstadoDominio;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class Conhecimento extends Model
 {
@@ -43,9 +46,19 @@ class Conhecimento extends Model
         return $this->belongsTo(Conhecimento::class, 'parent_id');
     }
 
+    public function parent(): BelongsTo
+    {
+        return $this->pai();
+    }
+
     public function filhos(): HasMany
     {
         return $this->hasMany(Conhecimento::class, 'parent_id');
+    }
+
+    public function children(): HasMany
+    {
+        return $this->filhos();
     }
 
     public function flashcards(): HasMany
@@ -68,11 +81,163 @@ class Conhecimento extends Model
         return $this->hasMany(RegistroErro::class, 'conhecimento_id');
     }
 
-    public function scopeRevisaoVencida(Builder $query):Builder
+    /**
+     * RN07: Apenas nós-folha (sem filhos) entram na fila de estudo/revisão diária.
+     */
+    public function scopeFolhas(Builder $query): Builder
     {
-        return $query->whereNotNull('proxima_revisao')
+        return $query->whereDoesntHave('children');
+    }
+
+    public function scopeComFilhos(Builder $query): Builder
+    {
+        return $query->whereHas('children');
+    }
+
+    public function scopeRevisaoVencida(Builder $query): Builder
+    {
+        return $query->folhas()
+            ->whereNotNull('proxima_revisao')
             ->whereDate('proxima_revisao', '<=', today())
             ->where('estado_dominio', '!=', EstadoDominio::NAO_INICIADO);
+    }
+
+    public function isFolha(): bool
+    {
+        if ($this->relationLoaded('children')) {
+            return $this->children->isEmpty();
+        }
+        if ($this->relationLoaded('filhos')) {
+            return $this->filhos->isEmpty();
+        }
+
+        return ! $this->children()->exists();
+    }
+
+    /**
+     * Retorna o nível na árvore (1 = Área, 2 = Disciplina, 3 = Tópico do Edital, 4 = Subtema Atômico).
+     */
+    public function nivelHierarquico(): int
+    {
+        $nivel = 1;
+        $atual = $this;
+        $visitados = [$this->id => true];
+
+        while ($atual->parent_id !== null && $nivel < 10) {
+            $pai = $atual->pai;
+            if (! $pai || isset($visitados[$pai->id])) {
+                break;
+            }
+            $visitados[$pai->id] = true;
+            $nivel++;
+            $atual = $pai;
+        }
+
+        return $nivel;
+    }
+
+    public function caminhoCompleto(string $separador = ' › '): string
+    {
+        $partes = [$this->titulo];
+        $atual = $this;
+        $visitados = [$this->id => true];
+
+        while ($atual->parent_id !== null && count($partes) < 10) {
+            $pai = $atual->pai;
+            if (! $pai || isset($visitados[$pai->id])) {
+                break;
+            }
+            $visitados[$pai->id] = true;
+            array_unshift($partes, $pai->titulo);
+            $atual = $pai;
+        }
+
+        return implode($separador, $partes);
+    }
+
+    /**
+     * Coleta todos os nós-folha descendentes deste nó (ou o próprio nó se já for folha).
+     *
+     * @return Collection<int, Conhecimento>
+     */
+    public function nosFolhaDescendentes(): Collection
+    {
+        $filhos = $this->relationLoaded('filhos')
+            ? $this->filhos
+            : $this->filhos()->with('filhos')->get();
+
+        if ($filhos->isEmpty()) {
+            return collect([$this]);
+        }
+
+        $folhas = collect();
+        foreach ($filhos as $filho) {
+            $folhas = $folhas->merge($filho->nosFolhaDescendentes());
+        }
+
+        return $folhas->values();
+    }
+
+    /**
+     * RN07: Calcula progresso agregado exclusivamente a partir dos nós-folha descendentes.
+     *
+     * @return array{
+     *     total_folhas: int,
+     *     estudados: int,
+     *     dominados: int,
+     *     consolidados_ou_dominados: int,
+     *     pct_estudados: float,
+     *     pct_dominados: float,
+     *     total_questoes: int,
+     *     total_acertos: int,
+     *     taxa_acerto: float
+     * }
+     */
+    public function progressoAgregado(): array
+    {
+        $folhas = $this->nosFolhaDescendentes();
+        $totalFolhas = $folhas->count();
+
+        if ($totalFolhas === 0) {
+            return [
+                'total_folhas'              => 0,
+                'estudados'                 => 0,
+                'dominados'                 => 0,
+                'consolidados_ou_dominados' => 0,
+                'pct_estudados'             => 0.0,
+                'pct_dominados'             => 0.0,
+                'total_questoes'            => 0,
+                'total_acertos'             => 0,
+                'taxa_acerto'               => 0.0,
+            ];
+        }
+
+        $estudados = $folhas->filter(
+            fn (Conhecimento $f) => $f->estado_dominio !== EstadoDominio::NAO_INICIADO
+        )->count();
+
+        $dominados = $folhas->filter(
+            fn (Conhecimento $f) => $f->estado_dominio === EstadoDominio::DOMINADO
+        )->count();
+
+        $consolidadosOuDominados = $folhas->filter(
+            fn (Conhecimento $f) => in_array($f->estado_dominio, [EstadoDominio::CONSOLIDADO, EstadoDominio::DOMINADO], true)
+        )->count();
+
+        $totalQuestoes = (int) $folhas->sum('total_questoes');
+        $totalAcertos = (int) $folhas->sum('total_acertos');
+
+        return [
+            'total_folhas'              => $totalFolhas,
+            'estudados'                 => $estudados,
+            'dominados'                 => $dominados,
+            'consolidados_ou_dominados' => $consolidadosOuDominados,
+            'pct_estudados'             => round(($estudados / $totalFolhas) * 100, 1),
+            'pct_dominados'             => round(($consolidadosOuDominados / $totalFolhas) * 100, 1),
+            'total_questoes'            => $totalQuestoes,
+            'total_acertos'             => $totalAcertos,
+            'taxa_acerto'               => $totalQuestoes > 0 ? round(($totalAcertos / $totalQuestoes) * 100, 1) : 0.0,
+        ];
     }
 
     public function taxaAcerto(): float

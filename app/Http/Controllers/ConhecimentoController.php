@@ -22,17 +22,42 @@ class ConhecimentoController extends Controller
         $objetivo = Objetivo::with('banca')->where('ativo', true)->first();
         $filtro = $request->string('filtro')->toString();
 
-        $areas = Conhecimento::with([
-            'filhos' => function ($query) {
-                $query->withCount([
-                    'erros as erros_pendentes_count' => fn ($q) => $q->where('superado', false),
-                    'flashcards',
-                    'questoes',
-                ])->with([
-                    'sessoes' => fn ($q) => $q->latest('data_pratica')->limit(3),
-                ])->orderBy('id');
-            },
-        ])->whereNull('parent_id')->orderBy('id')->get();
+        $todosNos = Conhecimento::withCount([
+            'erros as erros_pendentes_count' => fn ($q) => $q->where('superado', false),
+            'flashcards',
+            'questoes',
+        ])->with([
+            'sessoes' => fn ($q) => $q->latest('data_pratica')->limit(3),
+        ])->orderBy('id')->get();
+
+        $porPai = $todosNos->groupBy(fn (Conhecimento $n) => $n->parent_id ?? 0);
+        $nosPorId = $todosNos->keyBy('id');
+
+        foreach ($todosNos as $no) {
+            $no->setRelation('filhos', $porPai->get($no->id, collect())->values());
+            $no->setRelation('pai', $no->parent_id ? $nosPorId->get($no->parent_id) : null);
+        }
+
+        $areas = $porPai->get(0, collect())->values();
+
+        // Lista achatada com nível (1 a 3) para o seletor de nó pai (suportando 4 níveis: Área -> Disciplina -> Tópico -> Subtema)
+        $paisDisponiveis = collect();
+        $percorrerPais = function ($lista, int $nivel) use (&$percorrerPais, &$paisDisponiveis): void {
+            if ($nivel > 3) {
+                return;
+            }
+            foreach ($lista as $no) {
+                $paisDisponiveis->push([
+                    'id'     => $no->id,
+                    'titulo' => $no->titulo,
+                    'nivel'  => $nivel,
+                ]);
+                $percorrerPais($no->filhos, $nivel + 1);
+            }
+        };
+        $percorrerPais($areas, 1);
+
+        $topicos = $todosNos->filter(fn (Conhecimento $n) => $n->filhos->isEmpty())->values();
 
         $itensEdital = $objetivo
             ? ObjetivoItem::with('conhecimento.pai')
@@ -47,6 +72,8 @@ class ConhecimentoController extends Controller
         return view('conhecimentos.index', compact(
             'objetivo',
             'areas',
+            'paisDisponiveis',
+            'topicos',
             'filtro',
             'itensEdital',
             'itensPorConhecimento',

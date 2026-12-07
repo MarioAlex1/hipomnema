@@ -287,4 +287,174 @@ class EstudoFluxoTest extends TestCase
         $this->assertGreaterThanOrEqual(1, count($planoHoje));
         $this->assertLessThan($totalAntes, count($planoHoje));
     }
+
+    public function test_rn05_concluir_bloco_hoje_nao_empurra_demais_blocos_para_amanha(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
+
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $t1 = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Bloco Hoje 1', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $t2 = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Bloco Hoje 2', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $t3 = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Bloco Hoje 3', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+
+        $hoje = today();
+        $item1 = ObjetivoItem::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $t1->id, 'texto_edital' => 'T1', 'peso' => 3, 'ordem' => 901, 'data_planejada' => $hoje]);
+        $item2 = ObjetivoItem::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $t2->id, 'texto_edital' => 'T2', 'peso' => 3, 'ordem' => 902, 'data_planejada' => $hoje]);
+        $item3 = ObjetivoItem::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $t3->id, 'texto_edital' => 'T3', 'peso' => 3, 'ordem' => 903, 'data_planejada' => $hoje]);
+
+        $b1 = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $t1->id, 'ordem' => 1, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+        $b2 = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $t2->id, 'ordem' => 2, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+        $b3 = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $t3->id, 'ordem' => 3, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+
+        $this->post(route('praticas.store'), [
+            'conhecimento_id'  => $t1->id,
+            'ciclo_bloco_id'   => $b1->id,
+            'tipo'             => 'TEORIA',
+            'total_questoes'   => 0,
+            'acertos'          => 0,
+            'minutos_liquidos' => 60,
+        ])->assertRedirect();
+
+        // Apenas t1 foi atualizado para D+1
+        $this->assertSame(EstadoDominio::ESTUDADO, $t1->fresh()->estado_dominio);
+        $this->assertSame($hoje->copy()->addDay()->toDateString(), $t1->fresh()->proxima_revisao?->toDateString());
+        $this->assertSame(EstadoDominio::NAO_INICIADO, $t2->fresh()->estado_dominio);
+        $this->assertSame(EstadoDominio::NAO_INICIADO, $t3->fresh()->estado_dominio);
+
+        // b1 foi concluído, mas b2 e b3 permanecem pendentes hoje e com data_planejada = hoje
+        $this->assertTrue($b1->fresh()->concluido_na_volta);
+        $this->assertSame(60, $b1->fresh()->minutos_feitos);
+        $this->assertFalse($b2->fresh()->concluido_na_volta);
+        $this->assertFalse($b3->fresh()->concluido_na_volta);
+        $this->assertSame($hoje->toDateString(), $item2->fresh()->data_planejada?->toDateString());
+        $this->assertSame($hoje->toDateString(), $item3->fresh()->data_planejada?->toDateString());
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Bloco Hoje 2')
+            ->assertSee('Bloco Hoje 3');
+    }
+
+    public function test_arena_pratica_filtros_intercalado_e_calibracao_metacognitiva(): void
+    {
+        $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
+        $sub1 = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Subtema Arena 1', 'estado_dominio' => EstadoDominio::CONSOLIDADO, 'intervalo_dias' => 15]);
+        $sub2 = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Subtema Arena 2', 'estado_dominio' => EstadoDominio::REVISADO, 'intervalo_dias' => 7]);
+
+        $q1 = Questao::create([
+            'conhecimento_id' => $sub1->id,
+            'ano'             => 2025,
+            'enunciado'       => 'Questão Arena 1',
+            'alternativas'    => ['A' => 'Certo', 'B' => 'Errado'],
+            'gabarito'        => 'A',
+        ]);
+        $q2 = Questao::create([
+            'conhecimento_id' => $sub2->id,
+            'ano'             => 2025,
+            'enunciado'       => 'Questão Arena 2',
+            'alternativas'    => ['A' => 'Errado', 'B' => 'Certo'],
+            'gabarito'        => 'B',
+        ]);
+
+        $this->get(route('pratica.index', ['disciplina_id' => $pai->id, 'ano' => 2025, 'intercalado' => 1]))
+            ->assertOk()
+            ->assertSee('Arena de Prática')
+            ->assertSee('Questão Arena 1')
+            ->assertSee('Questão Arena 2');
+
+        // Acerto marcando "Na dúvida / Chute" limita intervalo e sinaliza revisão
+        $this->postJson(route('pratica.responder'), [
+            'questao_id' => $q1->id,
+            'marcada'    => 'A',
+            'confianca'  => 'duvida',
+        ])
+            ->assertOk()
+            ->assertJsonPath('acertou', true)
+            ->assertJsonPath('revisao_sinalizada', true);
+
+        $this->assertLessThanOrEqual(3, $sub1->fresh()->intervalo_dias);
+        $this->assertSame(1, $q1->fresh()->vezes_acertadas);
+
+        // Erro na Arena registra no Caderno de Erros e rebaixa para D1
+        $this->postJson(route('pratica.responder'), [
+            'questao_id' => $q2->id,
+            'marcada'    => 'A',
+            'confianca'  => 'certeza',
+            'causa_raiz' => 'LACUNA_TEORICA',
+        ])
+            ->assertOk()
+            ->assertJsonPath('acertou', false)
+            ->assertJsonPath('intervalo_dias', 1);
+
+        $this->assertTrue(RegistroErro::where('questao_id', $q2->id)->where('superado', false)->exists());
+    }
+
+    public function test_importacao_json_sem_resumo_nao_sobrescreve_resumo_autoral_e_sala_exibe_guia_e_timer(): void
+    {
+        $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
+        $topico = Conhecimento::create([
+            'parent_id'      => $pai->id,
+            'titulo'         => 'Tópico Autoral',
+            'resumo'         => 'Meu resumo escrito por mim.',
+            'estado_dominio' => EstadoDominio::ESTUDADO,
+        ]);
+
+        $payloadSemResumo = json_encode([
+            'flashcards' => [
+                ['pergunta' => 'P1', 'resposta' => 'R1'],
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $this->post(route('conhecimentos.importar-pacote'), [
+            'conhecimento_id'   => $topico->id,
+            'substituir_resumo' => 1,
+            'payload_json'      => $payloadSemResumo,
+        ])->assertRedirect()->assertSessionHas('sucesso');
+
+        $this->assertSame('Meu resumo escrito por mim.', $topico->fresh()->resumo);
+
+        $this->get(route('estudar.show', $topico))
+            ->assertOk()
+            ->assertSee('Inserir Estrutura Guiada')
+            ->assertSee('accumulated_seconds')
+            ->assertSee('Retomar');
+    }
+
+    public function test_modo_carga_diaria_dia_livre_vs_dia_trabalho_limita_fila_e_exibe_drenagem(): void
+    {
+        $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
+
+        for ($i = 1; $i <= 10; $i++) {
+            Conhecimento::create([
+                'parent_id'       => $pai->id,
+                'titulo'          => "Subtema Backlog {$i}",
+                'estado_dominio'  => EstadoDominio::ESTUDADO,
+                'intervalo_dias'  => 1,
+                'proxima_revisao' => today(),
+            ]);
+        }
+
+        // Modo dia_livre: teto de 8 revisões e indicador de drenagem
+        $this->post(route('dashboard.modo-carga'), ['modo_carga' => 'dia_livre'])
+            ->assertRedirect();
+
+        $respLivre = $this->get(route('dashboard'));
+        $respLivre->assertOk()
+            ->assertSee('8/8')
+            ->assertSee('no modo Manhã + Tarde');
+        $this->assertCount(8, $respLivre->viewData('revisoesPendentes'));
+
+        // Modo dia_trabalho: teto de 3 revisões críticas e oculta tópicos novos D0
+        $this->post(route('dashboard.modo-carga'), ['modo_carga' => 'dia_trabalho'])
+            ->assertRedirect();
+
+        $respTrabalho = $this->get(route('dashboard'));
+        $respTrabalho->assertOk()
+            ->assertSee('3/3')
+            ->assertSee('no modo Dia de Trabalho')
+            ->assertSee('Modo Dia de Trabalho ativo');
+        $this->assertCount(3, $respTrabalho->viewData('revisoesPendentes'));
+    }
 }

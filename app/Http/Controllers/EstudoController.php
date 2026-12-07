@@ -19,8 +19,8 @@ class EstudoController extends Controller
     public function show(Request $request, Conhecimento $conhecimento): View
     {
         $conhecimento->load([
-            'pai',
-            'filhos' => fn ($q) => $q->orderBy('id'),
+            'pai.pai.pai',
+            'filhos' => fn ($q) => $q->with('filhos')->orderBy('id'),
             'flashcards' => fn ($q) => $q->orderBy('proxima_revisao')->orderBy('id'),
             'questoes.banca',
             'erros' => fn ($q) => $q->where('superado', false)->latest(),

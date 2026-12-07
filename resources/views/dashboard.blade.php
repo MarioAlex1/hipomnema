@@ -30,6 +30,20 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                <!-- Seletor de Modo de Carga Diária -->
+                <form action="{{ route('dashboard.modo-carga') }}" method="POST"
+                    class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+                    @csrf
+                    <button type="submit" name="modo_carga" value="dia_livre"
+                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition {{ ($modoCarga ?? 'dia_livre') === 'dia_livre' ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}">
+                        Manhã + Tarde · Ritmo Intenso
+                    </button>
+                    <button type="submit" name="modo_carga" value="dia_trabalho"
+                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}">
+                        Dia de Trabalho · Carga Reduzida
+                    </button>
+                </form>
+
                 <span>
                     Prova em <strong class="font-mono text-slate-900 dark:text-amber-400">{{ $resumo['dias_para_prova'] ?? '-' }}d</strong>@if ($objetivo?->data_prova) <span class="font-mono text-slate-400">({{ $objetivo->data_prova->format('d/m') }})</span>@endif
                 </span>
@@ -306,12 +320,24 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <!-- Revisões de hoje -->
             <section class="lg:col-span-7 xl:col-span-8 space-y-3">
-                <div class="flex items-center justify-between gap-2 px-0.5">
-                    <div class="flex items-center gap-2">
-                        <h2 class="font-semibold text-base text-slate-900 dark:text-slate-100">Revisões de hoje</h2>
-                        <span class="text-xs font-mono text-slate-500 dark:text-slate-400">
-                            {{ $resumo['revisoes_hoje'] }}
-                        </span>
+                <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                    <div class="space-y-0.5">
+                        <div class="flex items-center gap-2">
+                            <h2 class="font-semibold text-base text-slate-900 dark:text-slate-100">Revisões de hoje</h2>
+                            <span class="text-xs font-mono text-slate-500 dark:text-slate-400">
+                                {{ $revisoesPendentes->count() }}/{{ $limiteRevisoes ?? 8 }}
+                            </span>
+                        </div>
+                        @php
+                            $nomeModo = ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'Dia de Trabalho' : 'Manhã + Tarde';
+                        @endphp
+                        <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            @if (($resumo['revisoes_hoje'] ?? 0) > 0)
+                                {{ $resumo['revisoes_hoje'] }} {{ $resumo['revisoes_hoje'] === 1 ? 'subtema' : 'subtemas' }} na fila · zera em {{ $diasParaZerar ?? 1 }} {{ ($diasParaZerar ?? 1) === 1 ? 'dia' : 'dias' }} no modo {{ $nomeModo }}
+                            @else
+                                0 subtemas na fila · backlog zerado
+                            @endif
+                        </p>
                     </div>
 
                     @if ($resumo['revisoes_hoje'] > 3)
@@ -391,37 +417,47 @@
                 </div>
 
                 <div class="space-y-2.5">
-                    @forelse ($metasHoje as $item)
-                        @php $prazoItem = $item->prazoBadge(); @endphp
-                        <article
-                            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
-                            <div class="min-w-0 space-y-1">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                        {{ $item->conhecimento?->pai?->titulo }}
-                                    </p>
-                                    @if ($prazoItem)
-                                        <span class="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full {{ $prazoItem['classes'] }}">
-                                            {{ $prazoItem['texto'] }}
-                                        </span>
-                                    @endif
-                                </div>
-                                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
-                                    {{ $item->conhecimento?->titulo }}
-                                </h3>
-                            </div>
-
-                            <a href="{{ route('estudar.show', ['conhecimento' => $item->conhecimento_id, 'modo' => 'estudo']) }}"
-                                class="block text-center w-full py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">
-                                Entrar na Sala
-                            </a>
-                        </article>
-                    @empty
+                    @if (($modoCarga ?? 'dia_livre') === 'dia_trabalho')
                         <div
-                            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-6 text-center shadow-sm">
-                            <p class="text-sm text-slate-500 dark:text-slate-400">Todos os tópicos já foram iniciados.</p>
+                            class="bg-amber-50/70 border border-amber-200/80 dark:bg-amber-950/20 dark:border-amber-800/60 rounded-xl p-5 text-center shadow-sm space-y-1">
+                            <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">Modo Dia de Trabalho ativo</p>
+                            <p class="text-xs text-amber-700/80 dark:text-amber-400/80">
+                                Tópicos novos ocultados temporariamente para manter o foco nas 3 revisões críticas de hoje.
+                            </p>
                         </div>
-                    @endforelse
+                    @else
+                        @forelse ($metasHoje as $item)
+                            @php $prazoItem = $item->prazoBadge(); @endphp
+                            <article
+                                class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                                            {{ $item->conhecimento?->pai?->titulo }}
+                                        </p>
+                                        @if ($prazoItem)
+                                            <span class="text-[10px] font-mono font-medium px-2 py-0.5 rounded-full {{ $prazoItem['classes'] }}">
+                                                {{ $prazoItem['texto'] }}
+                                            </span>
+                                        @endif
+                                    </div>
+                                    <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                                        {{ $item->conhecimento?->titulo }}
+                                    </h3>
+                                </div>
+
+                                <a href="{{ route('estudar.show', ['conhecimento' => $item->conhecimento_id, 'modo' => 'estudo']) }}"
+                                    class="block text-center w-full py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">
+                                    Entrar na Sala
+                                </a>
+                            </article>
+                        @empty
+                            <div
+                                class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-6 text-center shadow-sm">
+                                <p class="text-sm text-slate-500 dark:text-slate-400">Todos os tópicos já foram iniciados.</p>
+                            </div>
+                        @endforelse
+                    @endif
                 </div>
             </section>
         </div>

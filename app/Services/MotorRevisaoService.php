@@ -18,9 +18,13 @@ class MotorRevisaoService
 {
     private const ESCADA = [0, 1, 3, 7, 15, 30, 60];
 
-    public function processarSessao(SessaoPratica $sessao): void
+    public function processarSessao(SessaoPratica $sessao, bool $comDuvida = false): void
     {
         $conhecimento = $sessao->conhecimento;
+        if (! $conhecimento || ! $conhecimento->isFolha()) {
+            return;
+        }
+
         $hoje = today();
         $conhecimento->ultimo_estudo = $sessao->data_pratica ?? $hoje;
 
@@ -68,6 +72,22 @@ class MotorRevisaoService
                 return;
             }
 
+            // Fast-Track de validação para backlog acumulado:
+            // ESTUDADO com intervalo <= 1 + bateria >= 5 questões + >= 80% acerto (sem dúvida) -> D7 direto
+            if (
+                ! $comDuvida
+                && $conhecimento->estado_dominio === EstadoDominio::ESTUDADO
+                && $conhecimento->intervalo_dias <= 1
+                && $sessao->total_questoes >= 5
+                && $taxaSessao >= 80.0
+            ) {
+                $conhecimento->intervalo_dias = 7;
+                $conhecimento->proxima_revisao = $hoje->copy()->addDays(7);
+                $conhecimento->estado_dominio = EstadoDominio::REVISADO;
+                $conhecimento->save();
+                return;
+            }
+
             // Acertou >= 70% -> sobe 1 degrau na escada D1 -> D60
             $novoIntervalo = $this->avancarIntervalo($conhecimento->intervalo_dias);
             $conhecimento->intervalo_dias = $novoIntervalo;
@@ -75,6 +95,26 @@ class MotorRevisaoService
 
             // RN01: Promove o estado de domínio conforme degrau e histórico acumulado
             $conhecimento->estado_dominio = $this->calcularEstadoDominio($conhecimento, $taxaSessao);
+        }
+
+        $conhecimento->save();
+    }
+
+    /**
+     * RF14 (Calibração Metacognitiva): Quando o estudante acerta marcando "Na dúvida / Chute",
+     * não avança o intervalo além de D1/D3 e sinaliza o tópico para revisão próxima.
+     */
+    public function registrarAcertoComDuvida(Conhecimento $conhecimento): void
+    {
+        $intervaloLimitado = $conhecimento->intervalo_dias <= 1 ? 1 : 3;
+
+        $conhecimento->intervalo_dias = min($intervaloLimitado, 3);
+        $conhecimento->proxima_revisao = today()->addDay();
+
+        if ($conhecimento->estado_dominio === EstadoDominio::NAO_INICIADO) {
+            $conhecimento->estado_dominio = EstadoDominio::ESTUDADO;
+        } elseif ($conhecimento->estado_dominio === EstadoDominio::DOMINADO) {
+            $conhecimento->estado_dominio = EstadoDominio::CONSOLIDADO;
         }
 
         $conhecimento->save();
@@ -358,13 +398,14 @@ class MotorRevisaoService
         $novosPorDia = $objetivo
             ? ObjetivoItem::where('objetivo_id', $objetivo->id)
                 ->whereBetween('data_planejada', [$hoje->toDateString(), $fim->toDateString()])
-                ->whereHas('conhecimento', fn ($q) => $q->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+                ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
                 ->get()
                 ->groupBy(fn ($item) => $item->data_planejada?->toDateString())
                 ->map->count()
             : collect();
 
-        $jaAgendadasFuturo = Conhecimento::whereNotNull('proxima_revisao')
+        $jaAgendadasFuturo = Conhecimento::folhas()
+            ->whereNotNull('proxima_revisao')
             ->where('estado_dominio', '!=', EstadoDominio::NAO_INICIADO)
             ->whereBetween('proxima_revisao', [$hoje->copy()->addDay()->toDateString(), $fim->toDateString()])
             ->toBase()

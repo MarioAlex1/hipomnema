@@ -15,22 +15,37 @@ use App\Services\CicloService;
 use App\Services\DiagnosticoService;
 use App\Services\MotorRevisaoService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(DiagnosticoService $diagnostico, CicloService $ciclo): View
+    public function index(Request $request, DiagnosticoService $diagnostico, CicloService $ciclo): View
     {
+        $modoQuery = $request->string('modo_carga')->toString();
+        if (in_array($modoQuery, ['dia_livre', 'dia_trabalho'], true)) {
+            session(['modo_carga_diaria' => $modoQuery]);
+        }
+
+        $modoCarga = session('modo_carga_diaria', 'dia_livre');
+        if (! in_array($modoCarga, ['dia_livre', 'dia_trabalho'], true)) {
+            $modoCarga = 'dia_livre';
+        }
+
+        $limiteRevisoes = $modoCarga === 'dia_trabalho' ? 3 : 8;
+
         $objetivo = Objetivo::with(['banca', 'cicloBlocos.conhecimento.pai'])
             ->where('ativo', true)
             ->first();
 
         $resumo     = $diagnostico->resumoDashboard($objetivo);
         $blocoAtual = $objetivo ? $ciclo->blocoAtual($objetivo) : null;
+        $backlogTotal = (int) $resumo['revisoes_hoje'];
+        $diasParaZerar = $backlogTotal > 0 ? (int) ceil($backlogTotal / $limiteRevisoes) : 0;
 
-        // Percentuais para a barra de cobertura do edital
-        $contagensPorEstado = Conhecimento::whereNotNull('parent_id')
+        // Percentuais para a barra de cobertura do edital (RN07: apenas nós-folha)
+        $contagensPorEstado = Conhecimento::folhas()
             ->toBase()
             ->selectRaw('estado_dominio, COUNT(*) as total')
             ->groupBy('estado_dominio')
@@ -48,12 +63,12 @@ class DashboardController extends Controller
             ];
         }
 
-        $revisoesPendentes = $diagnostico->revisoesPendentes($objetivo, 15);
+        $revisoesPendentes = $diagnostico->revisoesPendentes($objetivo, $limiteRevisoes, $modoCarga);
 
-        $metasHoje = $objetivo
+        $metasHoje = ($objetivo && $modoCarga !== 'dia_trabalho')
             ? $objetivo->itens()
                 ->with('conhecimento.pai')
-                ->whereHas('conhecimento', fn ($q) => $q->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+                ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
                 ->orderBy('data_planejada')
                 ->limit(4)
                 ->get()
@@ -86,7 +101,8 @@ class DashboardController extends Controller
                 ->groupBy(fn ($item) => $item->data_planejada?->toDateString())
             : collect();
 
-        $revisoesPorDia = Conhecimento::whereNotNull('proxima_revisao')
+        $revisoesPorDia = Conhecimento::folhas()
+            ->whereNotNull('proxima_revisao')
             ->where('estado_dominio', '!=', EstadoDominio::NAO_INICIADO)
             ->whereBetween('proxima_revisao', [$hoje->toDateString(), $fimSemana->toDateString()])
             ->toBase()
@@ -132,7 +148,7 @@ class DashboardController extends Controller
         $atrasadosTotal = $objetivo
             ? $objetivo->itens()
                 ->whereDate('data_planejada', '<', $hoje->toDateString())
-                ->whereHas('conhecimento', fn ($q) => $q->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+                ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
                 ->count()
             : 0;
 
@@ -166,11 +182,25 @@ class DashboardController extends Controller
             'totalTopicos'      => $totalTopicos,
             'revisoesPendentes' => $revisoesPendentes,
             'metasHoje'         => $metasHoje,
+            'modoCarga'         => $modoCarga,
+            'limiteRevisoes'    => $limiteRevisoes,
+            'diasParaZerar'     => $diasParaZerar,
             'errosPendentes'    => RegistroErro::where('superado', false)->count(),
-            'topicos'           => Conhecimento::with('pai')->whereNotNull('parent_id')->orderBy('titulo')->get(),
+            'topicos'           => Conhecimento::with('pai.pai')->folhas()->orderBy('titulo')->get(),
             'bancas'            => Banca::orderBy('nome')->get(),
             'causasErro'        => CausaErro::cases(),
         ]);
+    }
+
+    public function alterarModoCarga(Request $request): RedirectResponse
+    {
+        $dados = $request->validate([
+            'modo_carga' => ['required', 'in:dia_livre,dia_trabalho'],
+        ]);
+
+        session(['modo_carga_diaria' => $dados['modo_carga']]);
+
+        return back();
     }
 
     public function redistribuirRevisoes(MotorRevisaoService $motor): RedirectResponse
