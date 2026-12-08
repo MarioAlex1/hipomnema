@@ -1,5 +1,7 @@
 # Hipomnema
 
+Hipomnema (do grego hypomnēma) — Eram os cadernos pessoais usados na Antiguidade para registrar conceitos-chave, revisar falhas do dia e transformar teoria em hábito mental.
+
 Sistema local de estudos para organizar edital, ciclo, revisões, flashcards, questões e caderno de erros.
 
 ## Rodar com Docker
