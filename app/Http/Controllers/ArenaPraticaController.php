@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\CausaErro;
+use App\Enums\DificuldadeQuestao;
 use App\Enums\EstadoDominio;
 use App\Models\Banca;
 use App\Models\Conhecimento;
@@ -27,6 +28,8 @@ class ArenaPraticaController extends Controller
         $ano = $request->filled('ano') ? $request->integer('ano') : null;
         $disciplinaId = $request->filled('disciplina_id') ? $request->integer('disciplina_id') : null;
         $status = $request->string('status', 'todas')->toString();
+        $semelhantes = $request->boolean('semelhantes');
+        $dificuldadeMinima = DificuldadeQuestao::tryFrom($request->string('dificuldade_minima')->toString());
         $intercalado = $request->boolean('intercalado');
 
         $query = Questao::with(['conhecimento.pai.pai.pai', 'banca']);
@@ -52,8 +55,19 @@ class ArenaPraticaController extends Controller
         } elseif ($status === 'erradas') {
             $query->whereColumn('vezes_acertadas', '<', 'vezes_resolvidas');
         }
+        if ($dificuldadeMinima) {
+            $rank = array_search($dificuldadeMinima->value, ['FACIL', 'MEDIO', 'DIFICIL'], true);
+            $query->whereRaw("CASE dificuldade WHEN 'FACIL' THEN 0 WHEN 'MEDIO' THEN 1 WHEN 'DIFICIL' THEN 2 ELSE 1 END >= ?", [$rank]);
+        }
 
+        if ($semelhantes) {
+            $query->withCount(['erros as erros_abertos_count' => fn ($q) => $q->where('superado', false)])
+                ->orderBy('vezes_resolvidas')
+                ->orderBy('erros_abertos_count')
+                ->orderByRaw("CASE dificuldade WHEN 'DIFICIL' THEN 2 WHEN 'MEDIO' THEN 1 ELSE 0 END DESC");
+        }
         $questoes = $query->latest()->limit(60)->get();
+        $questoes->each(fn (Questao $questao) => $questao->setAttribute('alternativas_exibicao', $questao->alternativasEmbaralhadas()));
 
         if ($intercalado && $questoes->count() > 1) {
             $questoes = $this->intercalarQuestoes($questoes);
@@ -96,6 +110,8 @@ class ArenaPraticaController extends Controller
                 'ano'           => $ano,
                 'disciplina_id' => $disciplinaId,
                 'status'        => $status,
+                'semelhantes'   => $semelhantes,
+                'dificuldade_minima' => $dificuldadeMinima?->value,
                 'intercalado'   => $intercalado,
             ],
         ]);

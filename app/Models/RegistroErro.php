@@ -14,6 +14,7 @@ class RegistroErro extends Model
         'conhecimento_id',
         'banca_id',
         'questao_id',
+        'flashcard_id',
         'enunciado_resumido',
         'alternativa_marcada',
         'gabarito',
@@ -43,5 +44,10 @@ class RegistroErro extends Model
     public function questao(): BelongsTo
     {
         return $this->belongsTo(Questao::class, 'questao_id');
+    }
+
+    public function flashcard(): BelongsTo
+    {
+        return $this->belongsTo(Flashcard::class);
     }
 }

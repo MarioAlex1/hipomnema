@@ -65,11 +65,17 @@ class DashboardController extends Controller
         }
 
         $revisoesPendentes = $diagnostico->revisoesPendentes($objetivo, $limiteRevisoes, $modoCarga);
+        $adiados = session('adiados_' . today()->toDateString(), []);
+        if ($adiados !== []) {
+            $partes = $revisoesPendentes->partition(fn ($topico) => ! in_array($topico->id, $adiados, true));
+            $revisoesPendentes = $partes[0]->concat($partes[1])->values();
+        }
 
         $metasHoje = ($objetivo && $modoCarga !== 'dia_trabalho')
             ? $objetivo->itens()
                 ->with('conhecimento.pai')
                 ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+                ->when($adiados !== [], fn ($q) => $q->whereNotIn('conhecimento_id', $adiados))
                 ->orderBy('data_planejada')
                 ->limit(4)
                 ->get()
@@ -203,6 +209,16 @@ class DashboardController extends Controller
         session(['modo_carga_diaria' => $dados['modo_carga']]);
 
         return back();
+    }
+
+    public function adiar(Request $request): RedirectResponse
+    {
+        $dados = $request->validate(['conhecimento_id' => ['required', 'exists:conhecimentos,id']]);
+        $chave = 'adiados_' . today()->toDateString();
+        $adiados = session($chave, []);
+        if (! in_array((int) $dados['conhecimento_id'], $adiados, true)) $adiados[] = (int) $dados['conhecimento_id'];
+        session([$chave => $adiados]);
+        return back()->with('sucesso', 'Assunto movido para o fim da fila de hoje.');
     }
 
     public function redistribuirRevisoes(MotorRevisaoService $motor): RedirectResponse

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\CausaErro;
+use App\Enums\DificuldadeQuestao;
 use App\Models\Questao;
 use App\Models\RegistroErro;
 use App\Services\MotorRevisaoService;
@@ -14,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class QuestaoController extends Controller
@@ -36,9 +38,9 @@ class QuestaoController extends Controller
             $query->whereColumn('vezes_acertadas', '<', 'vezes_resolvidas');
         }
 
-        return view('questoes.index', [
-            'questoes' => $query->paginate(15),
-        ]);
+        $questoes = $query->paginate(15);
+        $questoes->getCollection()->each(fn (Questao $questao) => $questao->setAttribute('alternativas_exibicao', $questao->alternativasEmbaralhadas()));
+        return view('questoes.index', compact('questoes'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -52,6 +54,7 @@ class QuestaoController extends Controller
             'alternativas'    => ['required', 'array', 'min:2'],
             'gabarito'        => ['required', 'string', 'max:5'],
             'comentario'      => ['nullable', 'string'],
+            'dificuldade'     => ['nullable', Rule::enum(DificuldadeQuestao::class)],
             'imagem_arquivo'  => ['nullable', 'image', 'max:4096'],
             'imagem_base64'   => ['nullable', 'string'],
         ]);
@@ -107,6 +110,7 @@ class QuestaoController extends Controller
                     'alternativas'    => $item['alternativas'],
                     'gabarito'        => strtoupper(trim((string) $item['gabarito'])),
                     'comentario'      => $item['comentario'] ?? null,
+                    'dificuldade'     => $item['dificuldade'] ?? 'MEDIO',
                 ]);
 
                 $importadas++;

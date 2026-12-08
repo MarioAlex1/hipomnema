@@ -254,6 +254,7 @@
                                 class="py-1 px-2 text-[11px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition text-center">
                                 Registro rápido
                             </button>
+                            <form action="{{ route('dashboard.adiar') }}" method="POST">@csrf<input type="hidden" name="conhecimento_id" value="{{ $blocoAtual->conhecimento_id }}"><button class="py-1 px-2 text-[11px] text-slate-400 hover:text-amber-600">Deixar para depois</button></form>
                         </div>
                     </div>
                 @endif
@@ -394,6 +395,7 @@
                                     <i data-lucide="play" class="w-3.5 h-3.5"></i>
                                     <span>Revisar</span>
                                 </a>
+                                <form action="{{ route('dashboard.adiar') }}" method="POST">@csrf<input type="hidden" name="conhecimento_id" value="{{ $topico->id }}"><button class="px-2 py-2 text-xs text-slate-400 hover:text-amber-600" title="Deixar para depois"><i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i></button></form>
                                 @if (($topico->flashcards_count ?? 0) > 0)
                                     <a href="{{ route('flashcards.revisar', ['conhecimento_id' => $topico->id]) }}"
                                         class="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-medium transition">
@@ -452,10 +454,9 @@
                                     </h3>
                                 </div>
 
-                                <a href="{{ route('estudar.show', ['conhecimento' => $item->conhecimento_id, 'modo' => 'estudo']) }}"
-                                    class="block text-center w-full py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">
-                                    Entrar na Sala
-                                </a>
+                                <div class="flex gap-2"><a href="{{ route('estudar.show', ['conhecimento' => $item->conhecimento_id, 'modo' => 'estudo']) }}"
+                                    class="block text-center flex-1 py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">Entrar na Sala</a>
+                                    <form action="{{ route('dashboard.adiar') }}" method="POST">@csrf<input type="hidden" name="conhecimento_id" value="{{ $item->conhecimento_id }}"><button title="Deixar para depois" class="px-2 rounded-lg border text-slate-400 hover:text-amber-600"><i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i></button></form></div>
                             </article>
                         @empty
                             <div

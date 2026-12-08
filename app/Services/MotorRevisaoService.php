@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\EstadoDominio;
+use App\Enums\TipoSessao;
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
+use App\Models\RegistroErro;
+use App\Enums\CausaErro;
 use App\Models\SessaoPratica;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -29,7 +32,7 @@ class MotorRevisaoService
         $conhecimento->ultimo_estudo = $sessao->data_pratica ?? $hoje;
 
         // RN02 (Parte 1): Estudo teórico sem bateria de questões
-        if ($sessao->tipo === 'TEORIA' && $sessao->total_questoes === 0) {
+        if ($sessao->tipo === TipoSessao::TEORIA && $sessao->total_questoes === 0) {
             $conhecimento->intervalo_dias = 1;
             $conhecimento->proxima_revisao = $hoje->copy()->addDay();
 
@@ -42,7 +45,7 @@ class MotorRevisaoService
         }
 
         // RN02 (Parte 2): Revisão ativa sem bateria de questões
-        if ($sessao->tipo === 'REVISAO_ATIVA' && $sessao->total_questoes === 0) {
+        if ($sessao->tipo === TipoSessao::REVISAO_ATIVA && $sessao->total_questoes === 0) {
             $novoIntervalo = $this->avancarIntervalo($conhecimento->intervalo_dias);
             if ($conhecimento->total_questoes < 20) {
                 $novoIntervalo = min($novoIntervalo, 15);
@@ -128,6 +131,16 @@ class MotorRevisaoService
         $flashcard->revisoes_erradas++;
         $flashcard->proxima_revisao = $amanha;
         $flashcard->save();
+
+        RegistroErro::updateOrCreate(
+            ['flashcard_id' => $flashcard->id, 'superado' => false],
+            [
+                'conhecimento_id' => $flashcard->conhecimento_id,
+                'enunciado_resumido' => $flashcard->pergunta,
+                'conceito_chave' => $flashcard->resposta,
+                'causa_raiz' => CausaErro::LACUNA_TEORICA,
+            ]
+        );
 
         $conhecimento = $flashcard->conhecimento;
         if (! $conhecimento) {

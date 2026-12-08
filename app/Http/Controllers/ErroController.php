@@ -30,6 +30,7 @@ class ErroController extends Controller
 
         return view('erros.index', [
             'erros'      => $query->paginate(20),
+            'contadores' => (clone $query)->reorder()->selectRaw('causa_raiz, COUNT(*) as total')->groupBy('causa_raiz')->pluck('total', 'causa_raiz'),
             'causasErro' => CausaErro::cases(),
             'topicos'    => Conhecimento::whereNotNull('parent_id')->orderBy('titulo')->get(),
         ]);

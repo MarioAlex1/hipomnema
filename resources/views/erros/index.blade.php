@@ -6,7 +6,6 @@
     $causaAtual = request('causa', '');
     $causaBadgeClasses = [
         'LACUNA_TEORICA'  => 'bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
-        'INTERPRETACAO'   => 'bg-orange-50 text-orange-700 border border-orange-200/80 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30',
         'PEGADINHA_BANCA' => 'bg-violet-50 text-violet-700 border border-violet-200/80 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30',
         'ATENCAO'         => 'bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
     ];
@@ -48,6 +47,13 @@
 
     <!-- Lista de Erros -->
     <div class="space-y-3">
+        <div class="flex flex-wrap gap-2">
+            @foreach ($causasErro as $causa)
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold {{ $causa->badgeClasses() }}">
+                    {{ $causa->label() }}: {{ $contadores[$causa->value] ?? 0 }}
+                </span>
+            @endforeach
+        </div>
         @forelse ($erros as $erro)
             <article class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -82,6 +88,10 @@
                         class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
                         <i data-lucide="play" class="w-3 h-3"></i>
                         <span>Revisar na Sala</span>
+                    </a>
+                    <a href="{{ route('pratica.index', ['disciplina_id' => $erro->conhecimento_id, 'semelhantes' => 1, 'dificuldade_minima' => $erro->questao?->dificuldade?->value]) }}"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-600 dark:text-violet-400 hover:underline">
+                        <i data-lucide="shuffle" class="w-3 h-3"></i> Praticar semelhantes
                     </a>
 
                     @if (! $erro->superado)

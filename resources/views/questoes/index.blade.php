@@ -92,15 +92,15 @@
                     onsubmit="return responderQuestaoBancoAjax(event, {{ $questao->id }})" class="space-y-3">
                     @csrf
                     <div class="space-y-2">
-                        @foreach ($questao->alternativas ?? [] as $letra => $texto)
-                            @php $letraUpper = strtoupper(trim((string) $letra)); @endphp
+                        @foreach ($questao->alternativas_exibicao ?? [] as $alternativa)
+                            @php $letraUpper = $alternativa['chave']; @endphp
                             <label data-banco-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}"
                                 class="banco-alternativa-label flex items-start gap-3 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition">
                                 <input type="radio" name="marcada" value="{{ $letraUpper }}" required class="mt-0.5 text-blue-600 focus:ring-blue-500">
                                 <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                                    {{ $letraUpper }}
+                                    {{ $alternativa['visual'] }}
                                 </span>
-                                <span class="text-sm text-slate-800 dark:text-slate-200">{{ $texto }}</span>
+                                <span class="text-sm text-slate-800 dark:text-slate-200">{{ $alternativa['texto'] }}</span>
                             </label>
                         @endforeach
                     </div>

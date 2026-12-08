@@ -92,6 +92,16 @@
             </div>
         </div>
 
+        <details class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+            <summary class="cursor-pointer text-sm font-semibold text-slate-800 dark:text-slate-200">Protocolos de Estudo</summary>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
+                <button type="button" onclick="aplicarProtocolo('TEORIA','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">1º Contato (D0)</strong><span class="block text-[11px] text-slate-500 mt-1">Leia, resuma e explique.</span></button>
+                <button type="button" onclick="aplicarProtocolo('REVISAO_ATIVA','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Revisão Ativa (D1/D7)</strong><span class="block text-[11px] text-slate-500 mt-1">Recupere antes de consultar.</span></button>
+                <button type="button" onclick="aplicarProtocolo('QUESTOES','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Engenharia Reversa</strong><span class="block text-[11px] text-slate-500 mt-1">Analise erros e alternativas.</span></button>
+                <button type="button" onclick="aplicarProtocolo('QUESTOES','pomodoro25')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Pomodoro Foco</strong><span class="block text-[11px] text-slate-500 mt-1">Inicia um timer regressivo de 25m.</span></button>
+            </div>
+        </details>
+
         @if (session('erro_questao'))
             <div
                 class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300 text-sm">
@@ -216,18 +226,22 @@
 
                         <!-- Lista de Links Salvos -->
                         <div id="lista-links-salvos" class="space-y-2">
-                            @forelse ($linksSalvos as $idx => $link)
+                            @forelse ($linksSalvos->sortBy('ordem')->values() as $idx => $link)
                                 <div
                                     class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
                                     <a href="{{ $link['url'] ?? '#' }}" target="_blank" rel="noopener noreferrer"
                                         class="flex items-center gap-2 min-w-0 flex-1 group">
                                         <i data-lucide="external-link"
                                             class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0"></i>
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300 shrink-0">
+                                            {{ ($link['ordem'] ?? $idx + 1) }} · {{ match($link['etapa'] ?? 'CONCEITO') { 'APROFUNDAMENTO' => 'Aprofundamento', 'EXERCICIOS' => 'Questões', default => 'Conceito' } }}
+                                        </span>
                                         <span
                                             class="text-xs font-medium text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition truncate">
                                             {{ $link['titulo'] ?? $link['url'] }}
                                         </span>
                                     </a>
+                                    <label class="inline-flex items-center gap-1 text-[10px] text-slate-500"><input type="checkbox" class="link-concluido" data-link-chave="{{ $link['url'] ?? $idx }}"> Feito</label>
                                     <form action="{{ route('estudar.links.destroy', [$conhecimento, $idx]) }}" method="POST"
                                         onsubmit="return removerLinkAjax(event, {{ $idx }})">
                                         @csrf
@@ -256,6 +270,7 @@
                             <input type="url" name="url" id="novo-link-url" required maxlength="500"
                                 placeholder="https://..."
                                 class="flex-1 min-w-[180px] rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-1.5 text-xs font-mono focus:border-blue-500 outline-none">
+                            <select name="etapa" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-xs"><option value="CONCEITO">1 · Conceito</option><option value="APROFUNDAMENTO">2 · Aprofundamento</option><option value="EXERCICIOS">3 · Questões</option></select>
                             <button type="submit"
                                 class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shrink-0">
                                 + Salvar
@@ -419,16 +434,16 @@
                                 class="space-y-3">
                                 @csrf
                                 <div class="space-y-2">
-                                    @foreach ($questao->alternativas ?? [] as $letra => $texto)
-                                        @php $letraUpper = strtoupper(trim((string) $letra)); @endphp
+                                    @foreach ($questao->alternativas_exibicao ?? [] as $alternativa)
+                                        @php $letraUpper = $alternativa['chave']; @endphp
                                         <label data-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}"
                                             class="alternativa-label flex items-start gap-3 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition text-sm">
                                             <input type="radio" name="marcada" value="{{ $letraUpper }}" required
                                                 class="mt-0.5 text-blue-600 focus:ring-blue-500">
                                             <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                                                {{ $letraUpper }}
+                                                {{ $alternativa['visual'] }}
                                             </span>
-                                            <span class="text-slate-800 dark:text-slate-200 leading-snug">{{ $texto }}</span>
+                                            <span class="text-slate-800 dark:text-slate-200 leading-snug">{{ $alternativa['texto'] }}</span>
                                         </label>
                                     @endforeach
                                 </div>
@@ -580,8 +595,8 @@
                                         <span class="font-mono text-slate-500 dark:text-slate-400">
                                             {{ $sessao->data_pratica?->format('d/m') }}
                                         </span>
-                                        <span class="ml-1.5 font-medium text-slate-800 dark:text-slate-200">
-                                            {{ $sessao->tipo }}
+                                        <span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold {{ $sessao->tipo->badgeClasses() }}">
+                                            {{ $sessao->tipo->label() }}
                                         </span>
                                     </div>
                                     <span class="font-mono text-slate-600 dark:text-slate-300 shrink-0">
@@ -597,6 +612,15 @@
     </div>
 
     @include('partials.modal-importar-pacote')
+
+    <div id="modal-inatividade" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="max-w-md w-full rounded-2xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 p-6 shadow-xl text-center space-y-4">
+            <i data-lucide="coffee" class="w-8 h-8 mx-auto text-amber-500"></i>
+            <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">Você ainda está estudando?</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">O cronômetro será pausado em <strong id="inatividade-contagem">60</strong>s.</p>
+            <button type="button" onclick="continuarAposInatividade()" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-3 text-sm font-semibold">Sim, continuar estudando</button>
+        </div>
+    </div>
 
     <script>
         const CSRF_TOKEN = @json(csrf_token());
@@ -621,6 +645,10 @@
         let sessaoInterrompida = false;
         const inputMinutosSessao = document.getElementById('input-minutos-sessao');
         let minutosEditadosManualmente = false;
+        let ultimaAtividade = Date.now();
+        let alertaInatividadeAberto = false;
+        let intervaloInatividade = null;
+        const INATIVIDADE_SEGUNDOS = 20 * 60;
 
         inputMinutosSessao.addEventListener('input', () => {
             minutosEditadosManualmente = true;
@@ -712,6 +740,51 @@
             } catch (_) {}
         }
 
+        function registrarAtividadeReal() {
+            ultimaAtividade = Date.now();
+            if (alertaInatividadeAberto) return;
+        }
+
+        function abrirAlertaInatividade() {
+            if (alertaInatividadeAberto || timerState.status !== 'running') return;
+            alertaInatividadeAberto = true;
+            tocarSinalMeta();
+            const modal = document.getElementById('modal-inatividade');
+            modal.classList.remove('hidden'); modal.classList.add('flex');
+            let restante = 60;
+            document.getElementById('inatividade-contagem').textContent = restante;
+            intervaloInatividade = setInterval(() => {
+                restante--;
+                document.getElementById('inatividade-contagem').textContent = restante;
+                if (restante <= 0) {
+                    clearInterval(intervaloInatividade);
+                    const ocioso = Math.max(0, Math.floor((Date.now() - ultimaAtividade) / 1000));
+                    timerState.accumulated_seconds = Math.max(0, timerState.accumulated_seconds - ocioso);
+                    timerState.status = 'paused';
+                    alertaInatividadeAberto = false;
+                    modal.classList.add('hidden'); modal.classList.remove('flex');
+                    if (!minutosEditadosManualmente && timerState.accumulated_seconds >= 30) inputMinutosSessao.value = String(Math.max(1, Math.round(timerState.accumulated_seconds / 60)));
+                    persistirEstadoTimer(); atualizarTelaTimer();
+                }
+            }, 1000);
+        }
+
+        function fecharAlertaInatividade() {
+            if (intervaloInatividade) clearInterval(intervaloInatividade);
+            alertaInatividadeAberto = false;
+            const modal = document.getElementById('modal-inatividade');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+        }
+
+        function continuarAposInatividade() {
+            registrarAtividadeReal();
+            timerState.status = 'running';
+            timerState.last_tick_timestamp = Date.now();
+            persistirEstadoTimer(); atualizarTelaTimer();
+        }
+
+        ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evento => window.addEventListener(evento, registrarAtividadeReal, {passive: true}));
+
         function segundosTotais() {
             return timerState.accumulated_seconds || 0;
         }
@@ -771,6 +844,10 @@
             if (timerState.status !== 'running') {
                 return;
             }
+            if (Math.floor((Date.now() - ultimaAtividade) / 1000) >= INATIVIDADE_SEGUNDOS) {
+                abrirAlertaInatividade();
+                return;
+            }
             const agora = Date.now();
             timerState.accumulated_seconds = (timerState.accumulated_seconds || 0) + 1;
             timerState.last_tick_timestamp = agora;
@@ -823,6 +900,14 @@
             }
             persistirEstadoTimer();
             atualizarTelaTimer();
+        }
+
+        function aplicarProtocolo(tipo, modo) {
+            const tipoEl = document.querySelector('select[name="tipo"]');
+            if (tipoEl) tipoEl.value = tipo;
+            const modoEl = document.getElementById('timer-modo');
+            if (modoEl && [...modoEl.options].some(o => o.value === modo)) { modoEl.value = modo; mudarModoTimer(); }
+            if (timerState.status !== 'running') toggleTimer();
         }
 
         function limparTimerAoSalvar() {
@@ -884,8 +969,9 @@
                 return;
             }
             const baseUrl = @json(url('/estudar/' . $conhecimento->id . '/links'));
-            container.innerHTML = links.map((link, idx) => `
+            container.innerHTML = links.sort((a,b) => (a.ordem ?? 999) - (b.ordem ?? 999)).map((link, idx) => `
                 <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+                    <input type="checkbox" class="link-concluido" data-link-chave="${escapeHtml(link.url)}"> 
                     <a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 min-w-0 flex-1 group">
                         <i data-lucide="external-link" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0"></i>
                         <span class="text-xs font-medium text-slate-800 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition truncate">${escapeHtml(link.titulo || link.url)}</span>
@@ -898,7 +984,16 @@
                 </div>
             `).join('');
             if (window.lucide) lucide.createIcons();
+            restaurarLinksConcluidos();
         }
+
+        function restaurarLinksConcluidos() {
+            document.querySelectorAll('.link-concluido').forEach(el => {
+                el.checked = localStorage.getItem('hipomnema_link_' + CONHECIMENTO_ID + '_' + el.dataset.linkChave) === '1';
+                el.addEventListener('change', () => localStorage.setItem('hipomnema_link_' + CONHECIMENTO_ID + '_' + el.dataset.linkChave, el.checked ? '1' : '0'));
+            });
+        }
+        restaurarLinksConcluidos();
 
         async function adicionarLinkAjax(e) {
             e.preventDefault();
@@ -913,6 +1008,7 @@
                 body: JSON.stringify({
                     titulo: document.getElementById('novo-link-titulo').value,
                     url: document.getElementById('novo-link-url').value
+                    ,etapa: form.querySelector('[name="etapa"]').value
                 })
             });
             if (!resp.ok) {
