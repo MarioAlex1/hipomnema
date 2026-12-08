@@ -8,6 +8,7 @@ use App\Enums\EstadoDominio;
 use App\Enums\CausaErro;
 use App\Models\Banca;
 use App\Models\Conhecimento;
+use App\Models\Configuracao;
 use App\Models\Objetivo;
 use App\Models\RegistroErro;
 use App\Models\SessaoPratica;
@@ -189,6 +190,7 @@ class DashboardController extends Controller
             'topicos'           => Conhecimento::with('pai.pai')->folhas()->orderBy('titulo')->get(),
             'bancas'            => Banca::orderBy('nome')->get(),
             'causasErro'        => CausaErro::cases(),
+            'nomeEstudante'     => Configuracao::valor('nome_estudante'),
         ]);
     }
 

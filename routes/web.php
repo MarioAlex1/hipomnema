@@ -8,6 +8,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ErroController;
 use App\Http\Controllers\PraticaController;
 use App\Http\Controllers\ConhecimentoController;
+use App\Http\Controllers\ConfiguracaoController;
 use App\Http\Controllers\FlashcardController;
 use App\Http\Controllers\QuestaoController;
 use App\Http\Controllers\EstudoController;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 Route::post('/dashboard/modo-carga', [DashboardController::class, 'alterarModoCarga'])->name('dashboard.modo-carga');
+Route::post('/configuracoes/nome', [ConfiguracaoController::class, 'salvarNome'])->name('configuracoes.nome');
 
 Route::get('/pratica', [ArenaPraticaController::class, 'index'])->name('pratica.index');
 Route::post('/pratica/responder', [ArenaPraticaController::class, 'responder'])->name('pratica.responder');

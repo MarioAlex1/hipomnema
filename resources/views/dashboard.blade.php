@@ -25,9 +25,15 @@
                     {{ now()->locale('pt_BR')->translatedFormat('l, d \d\e F') }}
                 </p>
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 mt-0.5">
-                    {{ $saudacao }}, Mario
+                    {{ $saudacao }}, {{ $nomeEstudante ?? 'estudante' }}
                 </h1>
             </div>
+
+            <button type="button" onclick="abrirModalNome()"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 text-[11px] font-semibold transition">
+                <i data-lucide="user-round-cog" class="w-3.5 h-3.5"></i>
+                {{ $nomeEstudante ? 'Editar nome' : 'Definir meu nome' }}
+            </button>
 
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                 <!-- Seletor de Modo de Carga Diária -->
@@ -463,4 +469,5 @@
         </div>
     </div>
     @include('partials.modal-ciclo')
+    @include('partials.modal-nome', ['nomeEstudante' => $nomeEstudante])
 @endsection
