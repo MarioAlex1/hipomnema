@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TipoSessao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -26,6 +27,7 @@ class SessaoPratica extends Model
             'acertos' => 'integer',
             'minutos_liquidos' => 'integer',
             'data_pratica' => 'date'
+            ,'tipo' => TipoSessao::class,
         ];
     }
 

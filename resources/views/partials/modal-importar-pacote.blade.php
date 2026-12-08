@@ -88,7 +88,8 @@
       "enunciado": "Sobre o tema X, assinale a correta:",
       "alternativas": { "A": "...", "B": "...", "C": "...", "D": "...", "E": "..." },
       "gabarito": "A",
-      "comentario": "A alternativa A está correta porque..."
+      "comentario": "A alternativa A está correta porque...",
+      "dificuldade": "MEDIO"
     }
   ]
 }'

@@ -98,7 +98,7 @@
                             <div>
                                 <span
                                     class="font-mono text-slate-500 dark:text-slate-400">{{ $sessao->data_pratica?->format('d/m/Y') }}</span>
-                                <span class="ml-2 font-semibold text-slate-800 dark:text-slate-200">{{ $sessao->tipo }}</span>
+                                <span class="ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold {{ $sessao->tipo->badgeClasses() }}">{{ $sessao->tipo->label() }}</span>
                             </div>
                             <span class="font-mono text-slate-700 dark:text-slate-300">
                                 @if ($sessao->total_questoes > 0)

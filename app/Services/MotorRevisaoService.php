@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\EstadoDominio;
+use App\Enums\TipoSessao;
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
+use App\Models\RegistroErro;
+use App\Enums\CausaErro;
 use App\Models\SessaoPratica;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -27,9 +30,11 @@ class MotorRevisaoService
 
         $hoje = today();
         $conhecimento->ultimo_estudo = $sessao->data_pratica ?? $hoje;
+        $conhecimento->ultima_interacao_real = now();
+        $conhecimento->origem_status = $sessao->tipo === TipoSessao::REVISAO_ATIVA ? 'REVISAO' : 'USUARIO';
 
         // RN02 (Parte 1): Estudo teórico sem bateria de questões
-        if ($sessao->tipo === 'TEORIA' && $sessao->total_questoes === 0) {
+        if ($sessao->tipo === TipoSessao::TEORIA && $sessao->total_questoes === 0) {
             $conhecimento->intervalo_dias = 1;
             $conhecimento->proxima_revisao = $hoje->copy()->addDay();
 
@@ -42,7 +47,7 @@ class MotorRevisaoService
         }
 
         // RN02 (Parte 2): Revisão ativa sem bateria de questões
-        if ($sessao->tipo === 'REVISAO_ATIVA' && $sessao->total_questoes === 0) {
+        if ($sessao->tipo === TipoSessao::REVISAO_ATIVA && $sessao->total_questoes === 0) {
             $novoIntervalo = $this->avancarIntervalo($conhecimento->intervalo_dias);
             if ($conhecimento->total_questoes < 20) {
                 $novoIntervalo = min($novoIntervalo, 15);
@@ -129,10 +134,22 @@ class MotorRevisaoService
         $flashcard->proxima_revisao = $amanha;
         $flashcard->save();
 
+        RegistroErro::updateOrCreate(
+            ['flashcard_id' => $flashcard->id, 'superado' => false],
+            [
+                'conhecimento_id' => $flashcard->conhecimento_id,
+                'enunciado_resumido' => $flashcard->pergunta,
+                'conceito_chave' => $flashcard->resposta,
+                'causa_raiz' => CausaErro::LACUNA_TEORICA,
+            ]
+        );
+
         $conhecimento = $flashcard->conhecimento;
         if (! $conhecimento) {
             return;
         }
+        $conhecimento->ultima_interacao_real = now();
+        $conhecimento->origem_status = 'REVISAO';
 
         if ($conhecimento->proxima_revisao === null || $conhecimento->proxima_revisao->gt($amanha)) {
             $conhecimento->proxima_revisao = $amanha;
@@ -188,12 +205,20 @@ class MotorRevisaoService
 
         $errosPendentes = $conhecimento->erros()->where('superado', false)->count();
 
+        // Um tópico já consolidado não é promovido por uma sessão com erro;
+        // a regressão explícita ocorre em rebaixarParaD1(). Isso preserva o
+        // estado anterior durante o processamento da bateria e impede avanço.
+        if ($errosPendentes > 0 && in_array($conhecimento->estado_dominio, [EstadoDominio::CONSOLIDADO, EstadoDominio::DOMINADO], true)) {
+            return $conhecimento->estado_dominio;
+        }
+
         if (
             $conhecimento->intervalo_dias >= 30
             && $conhecimento->total_questoes >= 20
             && $taxaHistorica >= 85.0
             && $taxaSessao >= 85.0
             && $errosPendentes === 0
+            && ! $this->revisaoVencida($conhecimento)
         ) {
             return EstadoDominio::DOMINADO;
         }
@@ -201,12 +226,19 @@ class MotorRevisaoService
         if (
             $conhecimento->intervalo_dias >= 7
             && $conhecimento->total_questoes >= 10
-            && $taxaHistorica >= 75.0
+            && $taxaHistorica >= 80.0
+            && $errosPendentes === 0
+            && ! $this->revisaoVencida($conhecimento)
         ) {
             return EstadoDominio::CONSOLIDADO;
         }
 
         return EstadoDominio::REVISADO;
+    }
+
+    private function revisaoVencida(Conhecimento $conhecimento): bool
+    {
+        return $conhecimento->proxima_revisao !== null && $conhecimento->proxima_revisao->lte(today());
     }
 
     /**

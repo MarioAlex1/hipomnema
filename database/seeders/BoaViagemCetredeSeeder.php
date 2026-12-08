@@ -37,6 +37,7 @@ class BoaViagemCetredeSeeder extends Seeder
                 [
                     'banca_id'   => $banca->id,
                     'data_prova' => '2027-01-17',
+                    'dias_margem_revisao_final' => 10,
                     'ativo'      => true,
                 ]
             );

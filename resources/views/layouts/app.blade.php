@@ -179,6 +179,7 @@
                             class="text-[11px] font-mono font-medium bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30 px-2 py-0.5 rounded-full shrink-0">{{ $resumo['erros_pendentes'] }}</span>
                     @endif
                 </a>
+                <a href="{{ route('cronograma.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm"><i data-lucide="calendar-days" class="w-4 h-4"></i><span>Cronograma</span></a>
             </nav>
         </div>
 

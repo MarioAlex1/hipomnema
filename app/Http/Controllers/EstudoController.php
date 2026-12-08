@@ -41,6 +41,7 @@ class EstudoController extends Controller
             'erros' => fn ($q) => $q->where('superado', false)->latest(),
             'sessoes' => fn ($q) => $q->latest('data_pratica')->limit(5),
         ]);
+        $conhecimento->questoes->each(fn ($questao) => $questao->setAttribute('alternativas_exibicao', $questao->alternativasEmbaralhadas()));
 
         $objetivo = Objetivo::with('banca')->where('ativo', true)->first();
         $blocoCiclo = null;
@@ -115,15 +116,19 @@ class EstudoController extends Controller
         $dados = $request->validate([
             'titulo' => ['required', 'string', 'max:140'],
             'url'    => ['required', 'url:http,https', 'max:500'],
+            'ordem'  => ['nullable', 'integer', 'min:1', 'max:999'],
+            'etapa'  => ['nullable', 'in:CONCEITO,APROFUNDAMENTO,EXERCICIOS'],
         ]);
 
         $links = $conhecimento->links_estudo ?? [];
         $links[] = [
             'titulo' => trim($dados['titulo']),
             'url'    => trim($dados['url']),
+            'ordem'  => (int) ($dados['ordem'] ?? count($links) + 1),
+            'etapa'  => $dados['etapa'] ?? 'CONCEITO',
         ];
 
-        $conhecimento->update(['links_estudo' => array_values($links)]);
+        $conhecimento->update(['links_estudo' => collect($links)->sortBy('ordem')->values()->all()]);
 
         if ($request->expectsJson()) {
             return response()->json([

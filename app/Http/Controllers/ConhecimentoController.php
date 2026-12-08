@@ -13,6 +13,9 @@ use App\Models\Questao;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Enums\DificuldadeQuestao;
+use App\Enums\CausaErro;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ConhecimentoController extends Controller
@@ -170,13 +173,16 @@ class ConhecimentoController extends Controller
                     $linksAtuais[] = [
                         'titulo' => mb_substr($titulo !== '' ? $titulo : $url, 0, 140),
                         'url'    => mb_substr($url, 0, 500),
+                        'ordem'  => max(1, min(999, (int) ($item['ordem'] ?? count($linksAtuais) + 1))),
+                        'etapa'  => in_array(($item['etapa'] ?? ''), ['CONCEITO', 'APROFUNDAMENTO', 'EXERCICIOS'], true)
+                            ? $item['etapa'] : 'CONCEITO',
                     ];
                     $urlsExistentes[] = $url;
                     $contagem['links']++;
                     $alterouConhecimento = true;
                 }
 
-                $conhecimento->links_estudo = array_values($linksAtuais);
+                $conhecimento->links_estudo = collect($linksAtuais)->sortBy('ordem')->values()->all();
             }
 
             if ($alterouConhecimento) {
@@ -226,6 +232,7 @@ class ConhecimentoController extends Controller
                         'alternativas'    => $alternativas,
                         'gabarito'        => mb_substr(strtoupper(trim((string) $q['gabarito'])), 0, 5),
                         'comentario'      => ! empty($q['comentario']) ? trim((string) $q['comentario']) : null,
+                        'dificuldade'     => isset($q['dificuldade']) && DificuldadeQuestao::tryFrom((string) $q['dificuldade']) ? $q['dificuldade'] : 'MEDIO',
                     ]);
                     $contagem['questoes']++;
                 }
