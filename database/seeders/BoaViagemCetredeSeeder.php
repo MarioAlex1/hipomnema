@@ -10,6 +10,10 @@ use App\Models\CicloBloco;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
+use App\Models\Flashcard;
+use App\Models\Questao;
+use App\Models\RegistroErro;
+use App\Models\SessaoPratica;
 use App\Services\CicloService;
 use App\Services\MotorRevisaoService;
 use Illuminate\Database\Seeder;
@@ -78,7 +82,7 @@ class BoaViagemCetredeSeeder extends Seeder
                         'peso'     => 3,
                         'estudado' => false,
                         'subtemas' => [
-                            ['titulo' => 'Porcentagem', 'peso' => 3, 'estudado' => false, 'data' => '2026-12-08'],
+                            ['titulo' => 'Porcentagem', 'peso' => 3, 'estudado' => true, 'data' => '2026-12-07'],
                             ['titulo' => 'Juro Simples', 'peso' => 3, 'estudado' => false, 'data' => '2026-12-09'],
                             ['titulo' => 'Sistemas de Medidas e Monetário', 'peso' => 2, 'estudado' => false, 'data' => '2026-12-10'],
                         ],
@@ -227,11 +231,18 @@ class BoaViagemCetredeSeeder extends Seeder
                         foreach ($subtemas as $sub) {
                             $this->garantirFolhaEItemEdital($objetivo, $topicoPai, $sub, $ordem++);
                         }
+
+                        // A atomização não pode deixar histórico no nó agrupador: RN07 só
+                        // considera folhas e, portanto, esses registros seriam invisíveis.
+                        $this->migrarHistoricoDoAgrupador($topicoPai);
                     } else {
                         $this->garantirFolhaEItemEdital($objetivo, $raiz, $item, $ordem++);
                     }
                 }
             }
+
+            // Remove vínculos legados de edital em qualquer nó que passou a ser agrupador.
+            ObjetivoItem::whereHas('conhecimento', fn ($q) => $q->whereHas('children'))->delete();
 
             // Monta os 4 blocos iniciais em ordem cronológica e intercalando disciplinas
             if (CicloBloco::where('objetivo_id', $objetivo->id)->doesntExist()) {
@@ -241,6 +252,48 @@ class BoaViagemCetredeSeeder extends Seeder
             // Distribui as revisões pendentes de forma equilibrada sem acumular tudo em 1 único dia
             app(MotorRevisaoService::class)->redistribuirRevisoesAcumuladas($objetivo);
         });
+    }
+
+    private function migrarHistoricoDoAgrupador(Conhecimento $topicoPai): void
+    {
+        $destino = $topicoPai->nosFolhaDescendentes()->sortBy('id')->first();
+        if (! $destino || $destino->id === $topicoPai->id) {
+            return;
+        }
+
+        foreach ([SessaoPratica::class, Questao::class, Flashcard::class, RegistroErro::class] as $model) {
+            $model::where('conhecimento_id', $topicoPai->id)
+                ->update(['conhecimento_id' => $destino->id]);
+        }
+
+        // Blocos criados antes da atomização também precisam apontar para uma folha;
+        // caso contrário a sala receberia um bloco que RN07 não pode executar.
+        CicloBloco::where('conhecimento_id', $topicoPai->id)
+            ->update(['conhecimento_id' => $destino->id]);
+
+        // Os contadores pertencem ao nó-folha depois da migração. Zerar a origem torna a
+        // rotina idempotente em execuções subsequentes do seeder.
+        if ((int) $topicoPai->total_questoes > 0 || (int) $topicoPai->total_acertos > 0) {
+            $destino->total_questoes += (int) $topicoPai->total_questoes;
+            $destino->total_acertos += (int) $topicoPai->total_acertos;
+        }
+
+        if ($topicoPai->estado_dominio !== EstadoDominio::NAO_INICIADO) {
+            $destino->estado_dominio = $topicoPai->estado_dominio;
+            $destino->intervalo_dias = max((int) $destino->intervalo_dias, (int) $topicoPai->intervalo_dias);
+            $destino->ultimo_estudo = $topicoPai->ultimo_estudo ?? $destino->ultimo_estudo;
+            $destino->proxima_revisao = $topicoPai->proxima_revisao ?? $destino->proxima_revisao;
+        }
+
+        $destino->save();
+        $topicoPai->update([
+            'total_questoes' => 0,
+            'total_acertos' => 0,
+            'estado_dominio' => EstadoDominio::NAO_INICIADO,
+            'intervalo_dias' => 0,
+            'ultimo_estudo' => null,
+            'proxima_revisao' => null,
+        ]);
     }
 
     /**
@@ -259,6 +312,18 @@ class BoaViagemCetredeSeeder extends Seeder
                 'proxima_revisao' => $estudado ? today() : null,
             ]
         );
+
+        // firstOrCreate não altera linhas de um banco já populado. Quando o edital
+        // passa a marcar uma folha como estudada, sincronizamos também essa linha
+        // legada sem rebaixar estados mais avançados.
+        if ($estudado && $conhecimento->estado_dominio === EstadoDominio::NAO_INICIADO) {
+            $conhecimento->update([
+                'estado_dominio' => EstadoDominio::ESTUDADO,
+                'intervalo_dias' => 1,
+                'ultimo_estudo' => $item['data'],
+                'proxima_revisao' => today(),
+            ]);
+        }
 
         ObjetivoItem::updateOrCreate(
             [

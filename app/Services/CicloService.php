@@ -53,7 +53,7 @@ class CicloService
 
         $selecionados = $this->intercalarPorDisciplina(
             $itensPendentes->take($limite)->values(),
-            fn ($item) => $item->conhecimento?->parent_id ?? $item->conhecimento_id
+            fn ($item) => $this->disciplinaRaizId($item->conhecimento)
         );
 
         DB::transaction(function () use ($objetivo, $selecionados, $limite): void {
@@ -89,7 +89,7 @@ class CicloService
 
             $revisoesIntercaladas = $this->intercalarPorDisciplina(
                 $revisoes,
-                fn (Conhecimento $c) => $c->parent_id ?? $c->id
+                fn (Conhecimento $c) => $this->disciplinaRaizId($c)
             );
 
             foreach ($revisoesIntercaladas as $idx => $conhecimento) {
@@ -142,6 +142,35 @@ class CicloService
         }
 
         return collect($resultado);
+    }
+
+    /**
+     * Agrupa folhas pela disciplina (nível 2), mesmo quando a árvore possui
+     * Tópico e Subtema entre a folha e a disciplina.
+     */
+    private function disciplinaRaizId(?Conhecimento $conhecimento): int
+    {
+        if (! $conhecimento) {
+            return 0;
+        }
+
+        $atual = $conhecimento;
+        $anterior = $conhecimento;
+        $visitados = [];
+        while ($atual->parent_id !== null && ! isset($visitados[$atual->id])) {
+            $visitados[$atual->id] = true;
+            $pai = $atual->relationLoaded('pai') ? $atual->pai : $atual->pai()->first();
+            if (! $pai) {
+                break;
+            }
+            $anterior = $atual;
+            $atual = $pai;
+            if ($atual->parent_id === null) {
+                return $anterior->id;
+            }
+        }
+
+        return $atual->id;
     }
 
     public function registrarMinutos(CicloBloco $bloco, int $minutos): void

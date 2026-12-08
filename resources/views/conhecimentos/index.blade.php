@@ -36,6 +36,7 @@
                     'acerto'          => $agg['total_questoes'] > 0 ? $agg['taxa_acerto'] . '%' : '—',
                     'proxima_revisao' => $proxAgg,
                     'cards'           => $cardsAgg,
+                    'questoes'        => $agg['total_questoes'],
                     'filhos'          => $filhosPayload,
                 ];
             } else {
@@ -112,6 +113,11 @@
             </h1>
 
             <div class="flex flex-wrap items-center gap-2 text-xs">
+                <button type="button" onclick="alternarTodosNos()"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
+                    <i data-lucide="fold-horizontal" class="w-3.5 h-3.5"></i>
+                    <span id="texto-expandir-tudo">Recolher tudo</span>
+                </button>
                 <button type="button" onclick="abrirModalImportarPacote()"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
                     <i data-lucide="package-plus" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
@@ -316,7 +322,24 @@
         const TOPICOS_MAP = @json($topicosMap);
         const NOS_MAP = @json($nosMap);
         let topicoSelecionadoId = @json($primeiroTopicoId);
-        let nosAbertos = new Set(AREAS_DATA.length > 0 ? [AREAS_DATA[0].id] : []);
+        const todosIdsAgrupadores = new Set();
+        (function coletarAgrupadores(lista) {
+            for (const no of lista) {
+                if (no.has_children) {
+                    todosIdsAgrupadores.add(Number(no.id));
+                    coletarAgrupadores(no.filhos || []);
+                }
+            }
+        })(AREAS_DATA);
+        // A árvore começa totalmente expandida para tornar a atomicidade evidente.
+        let nosAbertos = new Set(todosIdsAgrupadores);
+
+        function alternarTodosNos() {
+            const todosAbertos = nosAbertos.size === todosIdsAgrupadores.size;
+            nosAbertos = todosAbertos ? new Set() : new Set(todosIdsAgrupadores);
+            document.getElementById('texto-expandir-tudo').textContent = todosAbertos ? 'Expandir tudo' : 'Recolher tudo';
+            renderizarArvore();
+        }
 
         function toggleNo(noId) {
             if (nosAbertos.has(noId)) {
@@ -412,7 +435,7 @@
                             <span class="inline-flex items-center gap-2">
                                 <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
                                 <span>${esc(no.titulo)}</span>
-                                <span class="text-[10px] font-mono font-normal text-slate-400">(${no.total_folhas} subtemas)</span>
+                                <span class="text-[10px] font-mono font-normal px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Agrupador · ${no.total_folhas} subtemas</span>
                             </span>
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
@@ -447,8 +470,8 @@
                             ? 'bg-blue-50/70 dark:bg-blue-950/30 border-l-2 border-l-blue-600'
                             : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
                     }">
-                    <td style="padding-left: ${padPl + 16}px" class="py-2.5 pr-3 text-slate-700 dark:text-slate-200 ${selecionado ? 'font-semibold text-slate-900 dark:text-white' : ''}">
-                        ${esc(no.titulo)}
+                    <td style="padding-left: ${padPl + 16}px" class="py-2.5 pr-3 text-slate-700 dark:text-slate-200 border-l-2 border-l-slate-200 dark:border-l-slate-700 ${selecionado ? 'font-semibold text-slate-900 dark:text-white' : ''}">
+                        <span class="inline-flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>${esc(no.titulo)}</span>
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
                         <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${no.estado_classes}">

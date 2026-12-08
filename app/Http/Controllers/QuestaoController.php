@@ -144,7 +144,11 @@ class QuestaoController extends Controller
             } else {
                 $conhecimento->save();
 
-                $erroCriado = RegistroErro::create([
+                $erroCriado = RegistroErro::firstOrNew([
+                    'questao_id' => $questao->id,
+                    'superado' => false,
+                ]);
+                $erroCriado->fill([
                     'conhecimento_id'     => $questao->conhecimento_id,
                     'banca_id'            => $questao->banca_id,
                     'questao_id'          => $questao->id,
@@ -154,6 +158,7 @@ class QuestaoController extends Controller
                     'causa_raiz'          => $dados['causa_raiz'] ?: CausaErro::LACUNA_TEORICA->value,
                     'conceito_chave'      => $questao->comentario ?: 'Revisar o conceito cobrado nesta questão.',
                 ]);
+                $erroCriado->save();
 
                 $motor->rebaixarParaD1($conhecimento);
             }
