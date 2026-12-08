@@ -9,7 +9,7 @@
             @csrf
             <input type="text" name="nome" value="{{ old('nome', $nomeEstudante) }}" required minlength="2" maxlength="80" autofocus
                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                placeholder="Ex.: Ana">
+                placeholder="Ex.: Mario">
             <div class="flex justify-end gap-2">
                 @if ($nomeEstudante)
                     <button type="button" onclick="fecharModalNome()" class="px-4 py-2 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancelar</button>
