@@ -36,7 +36,7 @@ class BoaViagemCetredeSeeder extends Seeder
                 ['titulo' => 'Programador - T.I. | Prefeitura de Boa Viagem/CE'],
                 [
                     'banca_id'   => $banca->id,
-                    'data_prova' => '2027-01-10',
+                    'data_prova' => '2027-01-17',
                     'ativo'      => true,
                 ]
             );
