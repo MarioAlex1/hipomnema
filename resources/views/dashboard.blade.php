@@ -36,6 +36,14 @@
             </button>
 
             <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                @if($objetivo)
+                    <form action="{{ route('cronograma.objetivo.update') }}" method="POST" class="flex flex-wrap items-end gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900">
+                        @csrf @method('PATCH')
+                        <label class="text-[10px] font-semibold">Prova<input type="date" name="data_prova" value="{{ $objetivo->data_prova?->format('Y-m-d') }}" class="ml-1 rounded border-slate-200 px-1 py-0.5 text-[10px] dark:bg-slate-950"></label>
+                        <input type="hidden" name="dias_margem_revisao_final" value="{{ $objetivo->dias_margem_revisao_final ?? 10 }}">
+                        <button class="rounded bg-slate-100 px-1.5 py-1 text-[10px] font-semibold hover:bg-blue-50 dark:bg-slate-800">Salvar data</button>
+                    </form>
+                @endif
                 <!-- Seletor de Modo de Carga Diária -->
                 <form action="{{ route('dashboard.modo-carga') }}" method="POST"
                     class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
@@ -156,6 +164,12 @@
                     </span>
                 @endforeach
             </div>
+        </section>
+
+        <section class="grid gap-3 sm:grid-cols-3">
+            <div class="rounded-xl border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/20"><p class="text-[11px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Cobertura do Edital</p><p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{{ $metricas['cobertura'] ?? 0 }}</p><p class="text-xs text-slate-500">tópicos iniciados</p></div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900 dark:bg-amber-950/20"><p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">Evidência Real de Estudo</p><p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{{ $metricas['evidencia'] ?? 0 }}</p><p class="text-xs text-slate-500">com interação registrada</p></div>
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/20"><p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Domínio Consolidado</p><p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{{ $metricas['dominio'] ?? 0 }}</p><p class="text-xs text-slate-500">consolidado ou dominado</p></div>
         </section>
 
         <!-- Ciclo de Estudos Ativo -->
@@ -367,6 +381,9 @@
                             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
                             <div class="space-y-1 min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
+                                    @if(isset($saudeTopicos[$topico->id]))
+                                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Saúde {{ $saudeTopicos[$topico->id]['score'] }} · {{ $saudeTopicos[$topico->id]['cobertura'] }}</span>
+                                    @endif
                                     <span class="text-xs text-slate-500 dark:text-slate-400 truncate">
                                         {{ $topico->pai?->titulo }}
                                     </span>

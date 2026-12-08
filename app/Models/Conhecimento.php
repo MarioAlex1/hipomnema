@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\EstadoDominio;
+use App\Enums\OrigemStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,7 +26,9 @@ class Conhecimento extends Model
         'ultimo_estudo',
         'proxima_revisao',
         'total_questoes',
-        'total_acertos'
+        'total_acertos',
+        'origem_status',
+        'ultima_interacao_real',
     ];
 
     protected function casts(): array
@@ -33,8 +36,10 @@ class Conhecimento extends Model
         return [
             'links_estudo' => 'array',
             'estado_dominio' => EstadoDominio::class,
+            'origem_status' => OrigemStatus::class,
             'intervalo_dias' => 'integer',
             'ultimo_estudo' => 'date',
+            'ultima_interacao_real' => 'datetime',
             'proxima_revisao' => 'date',
             'total_questoes' => 'integer',
             'total_acertos' => 'integer',

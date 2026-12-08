@@ -7,6 +7,8 @@ namespace App\Http\Controllers;
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
 use App\Services\MotorRevisaoService;
+use App\Services\DiagnosticoService;
+use App\Models\Objetivo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +16,7 @@ use Illuminate\View\View;
 
 class FlashcardController extends Controller
 {
-    public function revisar(Request $request): View
+    public function revisar(Request $request, DiagnosticoService $diagnostico): View
     {
         $query = Flashcard::with('conhecimento.pai')
             ->whereDate('proxima_revisao', '<=', today())
@@ -24,7 +26,8 @@ class FlashcardController extends Controller
             $query->where('conhecimento_id', $request->integer('conhecimento_id'));
         }
 
-        $pendentes = $query->get();
+        $objetivo = Objetivo::where('ativo', true)->first();
+        $pendentes = $query->get()->sortByDesc(fn (Flashcard $card) => $diagnostico->scoreSaude($card->conhecimento, $objetivo)['score'])->take(session('modo_carga_diaria', 'dia_livre') === 'dia_trabalho' ? 8 : 15)->values();
         $totalCards = Flashcard::count();
 
         return view('flashcards.revisar', [
@@ -87,6 +90,9 @@ class FlashcardController extends Controller
             $flashcard->revisoes_certas++;
             $flashcard->proxima_revisao = today()->addDays($novoIntervalo);
             $flashcard->save();
+            if ($flashcard->conhecimento) {
+                $flashcard->conhecimento->update(['ultima_interacao_real' => now(), 'origem_status' => 'REVISAO']);
+            }
         } else {
             $motor->registrarErroFlashcard($flashcard);
         }

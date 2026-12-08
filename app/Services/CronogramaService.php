@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Enums\EstadoDominio;
+use App\Models\Conhecimento;
+use App\Models\Objetivo;
+use App\Models\ObjetivoItem;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+class CronogramaService
+{
+    /**
+     * Replaneja somente conteúdo novo. Revisões continuam sob o motor espaçado.
+     * O cursor alterna a disciplina e usa peso como frequência de seleção.
+     *
+     * @return array{atualizados:int,inicio:string,fim:string}
+     */
+    public function redistribuirNovos(Objetivo $objetivo, string $modoCarga = 'dia_livre'): array
+    {
+        $inicio = today();
+        $fim = $objetivo->data_prova?->copy()->subDays(max(0, (int) $objetivo->dias_margem_revisao_final)) ?? $inicio->copy()->addDays(30);
+        if ($fim->lt($inicio)) {
+            $fim = $inicio;
+        }
+
+        $itens = $objetivo->itens()->with('conhecimento')->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))->get();
+        if ($itens->isEmpty()) {
+            return ['atualizados' => 0, 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
+        }
+
+        $pesos = $itens->groupBy(fn (ObjetivoItem $item) => $this->disciplinaId($item->conhecimento));
+        $ordemDisciplinas = $pesos->keys()->sort(function ($a, $b) use ($pesos): int {
+            $zeroA = $pesos[$a]->every(fn (ObjetivoItem $i) => $i->conhecimento?->estado_dominio === EstadoDominio::NAO_INICIADO);
+            $zeroB = $pesos[$b]->every(fn (ObjetivoItem $i) => $i->conhecimento?->estado_dominio === EstadoDominio::NAO_INICIADO);
+            if ($zeroA !== $zeroB) {
+                return $zeroB <=> $zeroA;
+            }
+            return $pesos[$b]->sum(fn (ObjetivoItem $i) => max(1, (int) $i->peso)) <=> $pesos[$a]->sum(fn (ObjetivoItem $i) => max(1, (int) $i->peso));
+        })->values();
+        $porDisciplina = $pesos->map(fn (Collection $grupo) => $grupo->sortByDesc('peso')->values()->all())->all();
+        $fila = [];
+        $indice = 0;
+        while ($ordemDisciplinas->contains(fn ($id) => ($porDisciplina[$id] ?? []) !== [])) {
+            $disciplina = $ordemDisciplinas[$indice % $ordemDisciplinas->count()];
+            if (($porDisciplina[$disciplina] ?? []) !== []) {
+                $fila[] = array_shift($porDisciplina[$disciplina]);
+            }
+            $indice++;
+        }
+
+        $dias = max(1, $inicio->diffInDays($fim) + 1);
+        $limite = $modoCarga === 'dia_trabalho' ? 2 : 4;
+        DB::transaction(function () use ($fila, $inicio, $dias, $limite): void {
+            foreach ($fila as $posicao => $item) {
+                $dia = min($dias - 1, intdiv($posicao, $limite));
+                $item->data_planejada = $inicio->copy()->addDays($dia);
+                $item->save();
+            }
+        });
+
+        return ['atualizados' => count($fila), 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
+    }
+
+    private function disciplinaId(?Conhecimento $conhecimento): int
+    {
+        $atual = $conhecimento;
+        $anterior = $conhecimento;
+        while ($atual?->pai) {
+            $anterior = $atual;
+            $atual = $atual->pai;
+        }
+
+        return (int) ($atual?->id ?? $anterior?->id ?? 0);
+    }
+}

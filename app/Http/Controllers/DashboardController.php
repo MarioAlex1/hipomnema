@@ -41,6 +41,7 @@ class DashboardController extends Controller
             ->first();
 
         $resumo     = $diagnostico->resumoDashboard($objetivo);
+        $metricas = $diagnostico->metricasEdital($objetivo);
         $blocoAtual = $objetivo ? $ciclo->blocoAtual($objetivo) : null;
         $backlogTotal = (int) $resumo['revisoes_hoje'];
         $diasParaZerar = $backlogTotal > 0 ? (int) ceil($backlogTotal / $limiteRevisoes) : 0;
@@ -197,6 +198,9 @@ class DashboardController extends Controller
             'bancas'            => Banca::orderBy('nome')->get(),
             'causasErro'        => CausaErro::cases(),
             'nomeEstudante'     => Configuracao::valor('nome_estudante'),
+            'metricas'          => $metricas,
+            'filaFlashcards'    => $diagnostico->filaFlashcards($objetivo, $modoCarga),
+            'saudeTopicos'      => Conhecimento::folhas()->with('erros')->get()->mapWithKeys(fn (Conhecimento $c) => [$c->id => $diagnostico->scoreSaude($c, $objetivo)]),
         ]);
     }
 

@@ -30,6 +30,8 @@ class MotorRevisaoService
 
         $hoje = today();
         $conhecimento->ultimo_estudo = $sessao->data_pratica ?? $hoje;
+        $conhecimento->ultima_interacao_real = now();
+        $conhecimento->origem_status = $sessao->tipo === TipoSessao::REVISAO_ATIVA ? 'REVISAO' : 'USUARIO';
 
         // RN02 (Parte 1): Estudo teórico sem bateria de questões
         if ($sessao->tipo === TipoSessao::TEORIA && $sessao->total_questoes === 0) {
@@ -146,6 +148,8 @@ class MotorRevisaoService
         if (! $conhecimento) {
             return;
         }
+        $conhecimento->ultima_interacao_real = now();
+        $conhecimento->origem_status = 'REVISAO';
 
         if ($conhecimento->proxima_revisao === null || $conhecimento->proxima_revisao->gt($amanha)) {
             $conhecimento->proxima_revisao = $amanha;
@@ -201,12 +205,20 @@ class MotorRevisaoService
 
         $errosPendentes = $conhecimento->erros()->where('superado', false)->count();
 
+        // Um tópico já consolidado não é promovido por uma sessão com erro;
+        // a regressão explícita ocorre em rebaixarParaD1(). Isso preserva o
+        // estado anterior durante o processamento da bateria e impede avanço.
+        if ($errosPendentes > 0 && in_array($conhecimento->estado_dominio, [EstadoDominio::CONSOLIDADO, EstadoDominio::DOMINADO], true)) {
+            return $conhecimento->estado_dominio;
+        }
+
         if (
             $conhecimento->intervalo_dias >= 30
             && $conhecimento->total_questoes >= 20
             && $taxaHistorica >= 85.0
             && $taxaSessao >= 85.0
             && $errosPendentes === 0
+            && ! $this->revisaoVencida($conhecimento)
         ) {
             return EstadoDominio::DOMINADO;
         }
@@ -214,12 +226,19 @@ class MotorRevisaoService
         if (
             $conhecimento->intervalo_dias >= 7
             && $conhecimento->total_questoes >= 10
-            && $taxaHistorica >= 75.0
+            && $taxaHistorica >= 80.0
+            && $errosPendentes === 0
+            && ! $this->revisaoVencida($conhecimento)
         ) {
             return EstadoDominio::CONSOLIDADO;
         }
 
         return EstadoDominio::REVISADO;
+    }
+
+    private function revisaoVencida(Conhecimento $conhecimento): bool
+    {
+        return $conhecimento->proxima_revisao !== null && $conhecimento->proxima_revisao->lte(today());
     }
 
     /**

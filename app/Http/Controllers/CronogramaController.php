@@ -9,6 +9,9 @@ use App\Models\Banca;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
 use App\Services\DiagnosticoService;
+use App\Services\CronogramaService;
+use App\Enums\EstadoDominio;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -18,7 +21,7 @@ class CronogramaController extends Controller
     {
         $objetivo = Objetivo::where('ativo', true)->first();
         $disciplinaId = $request->integer('disciplina_id') ?: null;
-        $nos = Conhecimento::folhas()->with('pai.pai.pai')->get();
+        $nos = Conhecimento::folhas()->with('pai.pai.pai', 'questoes', 'erros')->get();
         if ($disciplinaId) {
             $disciplina = Conhecimento::with('filhos.filhos.filhos')->find($disciplinaId);
             if ($disciplina) {
@@ -29,15 +32,14 @@ class CronogramaController extends Controller
 
         $itens = $objetivo?->itens()->whereIn('conhecimento_id', $nos->pluck('id'))->get()->keyBy('conhecimento_id') ?? collect();
         $periodos = ['Hoje' => [], 'Amanhã' => [], 'Próximos 7 dias' => [], 'Futuro' => []];
+        $atrasadas = [];
+        $porDia = [];
         foreach ($nos as $no) {
-            $datas = collect();
             $item = $itens->get($no->id);
-            if ($item?->data_planejada) $datas->push(['tipo' => 'Novo tópico', 'data' => $item->data_planejada, 'obj' => $no]);
-            if ($no->proxima_revisao && $no->estado_dominio?->value !== 'NAO_INICIADO') $datas->push(['tipo' => 'Revisão', 'data' => $no->proxima_revisao, 'obj' => $no]);
-            foreach ($datas as $entrada) {
-                $dias = today()->diffInDays($entrada['data']->copy()->startOfDay(), false);
-                $grupo = $dias === 0 ? 'Hoje' : ($dias === 1 ? 'Amanhã' : ($dias >= 2 && $dias <= 7 ? 'Próximos 7 dias' : 'Futuro'));
-                $periodos[$grupo][] = $entrada;
+            if ($item?->data_planejada && $no->estado_dominio === EstadoDominio::NAO_INICIADO) $this->addEntry($porDia, $periodos, ['tipo' => 'Conteúdo Novo', 'data' => $item->data_planejada, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)]);
+            if ($no->proxima_revisao && $no->estado_dominio !== EstadoDominio::NAO_INICIADO) {
+                if ($no->proxima_revisao->lt(today())) $atrasadas[] = ['tipo' => 'Revisão Atrasada', 'data' => $no->proxima_revisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)];
+                else $this->addEntry($porDia, $periodos, ['tipo' => 'Revisão Espaçada', 'data' => $no->proxima_revisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)]);
             }
         }
         foreach ($periodos as &$lista) usort($lista, fn ($a, $b) => $a['data']->getTimestamp() <=> $b['data']->getTimestamp());
@@ -51,6 +53,37 @@ class CronogramaController extends Controller
             'periodos' => $periodos,
             'disciplinas' => Conhecimento::whereNull('parent_id')->orderBy('titulo')->get(),
             'disciplinaId' => $disciplinaId,
+            'porDia' => collect($porDia)->sortKeys(),
+            'atrasadas' => collect($atrasadas)->sortBy('data')->values(),
         ]);
+    }
+
+    private function addEntry(array &$porDia, array &$periodos, array $entrada): void
+    {
+        $chave = $entrada['data']->toDateString();
+        $porDia[$chave][] = $entrada;
+        $dias = today()->diffInDays($entrada['data']->copy()->startOfDay(), false);
+        $grupo = $dias === 0 ? 'Hoje' : ($dias === 1 ? 'Amanhã' : ($dias >= 2 && $dias <= 7 ? 'Próximos 7 dias' : 'Futuro'));
+        $periodos[$grupo][] = $entrada;
+    }
+
+    public function atualizarObjetivo(Request $request, CronogramaService $cronograma): RedirectResponse
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $dados = $request->validate([
+            'data_prova' => ['required', 'date'],
+            'dias_margem_revisao_final' => ['required', 'integer', 'min:0', 'max:90'],
+            'modo_carga' => ['nullable', 'in:dia_livre,dia_trabalho'],
+        ]);
+        $objetivo->update($dados);
+        $resultado = $cronograma->redistribuirNovos($objetivo, $dados['modo_carga'] ?? session('modo_carga_diaria', 'dia_livre'));
+        return back()->with('sucesso', "Data salva. {$resultado['atualizados']} tópicos novos redistribuídos.");
+    }
+
+    public function redistribuir(Request $request, CronogramaService $cronograma): RedirectResponse
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $resultado = $cronograma->redistribuirNovos($objetivo, session('modo_carga_diaria', 'dia_livre'));
+        return back()->with('sucesso', "{$resultado['atualizados']} tópicos novos redistribuídos até {$resultado['fim']}.");
     }
 }

@@ -14,6 +14,7 @@ class Objetivo extends Model
         'banca_id',
         'titulo',
         'data_prova',
+        'dias_margem_revisao_final',
         'ativo'
     ];
     
@@ -21,6 +22,7 @@ class Objetivo extends Model
     {
         return [
             'data_prova' => 'date',
+            'dias_margem_revisao_final' => 'integer',
             'ativo' => 'boolean',
         ];
     }

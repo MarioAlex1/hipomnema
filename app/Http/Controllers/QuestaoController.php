@@ -141,6 +141,8 @@ class QuestaoController extends Controller
 
             $conhecimento = $questao->conhecimento;
             $conhecimento->total_questoes++;
+            $conhecimento->ultima_interacao_real = now();
+            $conhecimento->origem_status = 'USUARIO';
 
             if ($acertou) {
                 $conhecimento->total_acertos++;

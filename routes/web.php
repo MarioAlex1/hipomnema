@@ -20,6 +20,8 @@ Route::post('/dashboard/modo-carga', [DashboardController::class, 'alterarModoCa
 Route::post('/dashboard/adiar', [DashboardController::class, 'adiar'])->name('dashboard.adiar');
 Route::post('/configuracoes/nome', [ConfiguracaoController::class, 'salvarNome'])->name('configuracoes.nome');
 Route::get('/cronograma', [CronogramaController::class, 'index'])->name('cronograma.index');
+Route::patch('/cronograma/objetivo', [CronogramaController::class, 'atualizarObjetivo'])->name('cronograma.objetivo.update');
+Route::post('/cronograma/redistribuir', [CronogramaController::class, 'redistribuir'])->name('cronograma.redistribuir');
 
 Route::get('/pratica', [ArenaPraticaController::class, 'index'])->name('pratica.index');
 Route::post('/pratica/responder', [ArenaPraticaController::class, 'responder'])->name('pratica.responder');
