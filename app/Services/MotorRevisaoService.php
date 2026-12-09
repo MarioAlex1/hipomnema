@@ -243,7 +243,7 @@ class MotorRevisaoService
 
     /**
      * Ordena revisões vencidas de forma determinística conforme RN06:
-     * 1. erros_pendentes_count DESC
+     * 1. existência de erros_pendentes_count (com erro antes de sem erro)
      * 2. atraso relativo (dias_atraso / max(1, intervalo_dias)) DESC
      * 3. peso no objetivo ativo DESC
      * 4. conhecimentos.id ASC
@@ -262,10 +262,10 @@ class MotorRevisaoService
         $itens = $acumuladas->all();
 
         usort($itens, static function (Conhecimento $a, Conhecimento $b) use ($hoje, $pesos): int {
-            $errosA = (int) ($a->erros_pendentes_count ?? 0);
-            $errosB = (int) ($b->erros_pendentes_count ?? 0);
-            if ($errosA !== $errosB) {
-                return $errosB <=> $errosA;
+            $temErrosA = (int) ($a->erros_pendentes_count ?? 0) > 0;
+            $temErrosB = (int) ($b->erros_pendentes_count ?? 0) > 0;
+            if ($temErrosA !== $temErrosB) {
+                return $temErrosB <=> $temErrosA;
             }
 
             $diasAtrasoA = $a->proxima_revisao
@@ -300,11 +300,19 @@ class MotorRevisaoService
      *
      * @return array{redistribuidas: int, hoje: int, dias: int, ate: ?string}
      */
-    public function redistribuirRevisoesAcumuladas(?Objetivo $objetivo = null, int $tetoHoje = 8, string $modoCarga = 'dia_livre'): array
+    public function redistribuirRevisoesAcumuladas(?Objetivo $objetivo = null, ?int $tetoHoje = null, string $modoCarga = 'dia_livre'): array
     {
         $hoje = today();
-        $tetoHoje = max(1, $tetoHoje);
         $modoCarga = in_array($modoCarga, ['dia_livre', 'dia_trabalho'], true) ? $modoCarga : 'dia_livre';
+        $tetoHoje = $tetoHoje === null
+            ? $this->limiteRevisoes($modoCarga)
+            : max(1, $tetoHoje);
+
+        // Cada modo possui um plano independente. Sempre invalida o plano
+        // anterior antes de recalcular para não reutilizar a fila de outro
+        // teto dentro do mesmo dia.
+        $chavePlano = $this->chavePlanoRedistribuicao($objetivo, $hoje, $modoCarga);
+        Cache::forget($chavePlano);
 
         $acumuladas = Conhecimento::withCount([
             'erros as erros_pendentes_count' => fn ($q) => $q->where('superado', false),
@@ -316,7 +324,7 @@ class MotorRevisaoService
 
         if ($acumuladas->count() <= $tetoHoje) {
             Cache::put(
-                $this->chavePlanoRedistribuicao($objetivo, $hoje, $modoCarga),
+                $chavePlano,
                 $filaOrdenada->pluck('id')->all(),
                 $hoje->copy()->endOfDay()
             );
@@ -375,7 +383,7 @@ class MotorRevisaoService
         }
 
         Cache::put(
-            $this->chavePlanoRedistribuicao($objetivo, $hoje, $modoCarga),
+            $chavePlano,
             $planoHoje,
             $hoje->copy()->endOfDay()
         );
@@ -397,6 +405,11 @@ class MotorRevisaoService
         $plano = Cache::get($this->chavePlanoRedistribuicao($objetivo, $hoje, $modoCarga));
 
         return is_array($plano) ? $plano : null;
+    }
+
+    public function limiteRevisoes(string $modoCarga): int
+    {
+        return $modoCarga === 'dia_trabalho' ? 3 : 8;
     }
 
     private function chavePlanoRedistribuicao(?Objetivo $objetivo, Carbon $hoje, string $modoCarga = 'dia_livre'): string

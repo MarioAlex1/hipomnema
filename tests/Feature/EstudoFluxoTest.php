@@ -451,6 +451,9 @@ class EstudoFluxoTest extends TestCase
             ->assertSee('8/8 · 3 redistribuídas para os próximos dias')
             ->assertSee('no modo Manhã + Tarde');
         $this->assertCount(8, $respLivre->viewData('revisoesPendentes'));
+        $this->assertSame(8, $respLivre->viewData('resumo')['revisoes_hoje']);
+        $this->assertSame(3, $respLivre->viewData('resumo')['revisoes_redistribuidas']);
+        $this->assertSame(8, $respLivre->viewData('resumo')['tarefas_hoje']);
         $idsLivre = $respLivre->viewData('revisoesPendentes')->pluck('id')->all();
 
         // Modo dia_trabalho: as 3 primeiras da mesma ordenação determinística
@@ -464,6 +467,9 @@ class EstudoFluxoTest extends TestCase
             ->assertSee('no modo Dia de Trabalho')
             ->assertSee('Modo Dia de Trabalho ativo');
         $this->assertCount(3, $respTrabalho->viewData('revisoesPendentes'));
+        $this->assertSame(3, $respTrabalho->viewData('resumo')['revisoes_hoje']);
+        $this->assertSame(8, $respTrabalho->viewData('resumo')['revisoes_redistribuidas']);
+        $this->assertSame(3, $respTrabalho->viewData('resumo')['tarefas_hoje']);
         $this->assertSame(array_slice($idsLivre, 0, 3), $respTrabalho->viewData('revisoesPendentes')->pluck('id')->all());
     }
 }

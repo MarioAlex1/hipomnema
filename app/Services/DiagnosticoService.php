@@ -70,7 +70,7 @@ class DiagnosticoService
 
     public function limiteRevisoes(string $modoCarga): int
     {
-        return $modoCarga === 'dia_trabalho' ? 3 : 8;
+        return $this->motor->limiteRevisoes($modoCarga);
     }
 
     private function novosAtivosHoje(?Objetivo $objetivo, string $modoCarga): int

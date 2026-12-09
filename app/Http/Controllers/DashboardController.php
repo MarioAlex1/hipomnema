@@ -229,7 +229,7 @@ class DashboardController extends Controller
     {
         $objetivo = Objetivo::where('ativo', true)->first();
         $modoCarga = session('modo_carga_diaria', 'dia_livre');
-        $tetoHoje = $modoCarga === 'dia_trabalho' ? 3 : 8;
+        $tetoHoje = $motor->limiteRevisoes($modoCarga);
         $resultado = $motor->redistribuirRevisoesAcumuladas($objetivo, $tetoHoje, $modoCarga);
 
         if ($resultado['redistribuidas'] === 0) {
