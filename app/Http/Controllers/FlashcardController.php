@@ -18,6 +18,12 @@ class FlashcardController extends Controller
 {
     public function revisar(Request $request, DiagnosticoService $diagnostico): View
     {
+        $escopo = (string) ($request->integer('conhecimento_id') ?: 'todos');
+        $pulados = collect(session('flashcards_pulados', [])[$escopo] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->values();
+
         $query = Flashcard::with('conhecimento.pai')
             ->whereDate('proxima_revisao', '<=', today())
             ->orderBy('proxima_revisao');
@@ -28,14 +34,68 @@ class FlashcardController extends Controller
 
         $objetivo = Objetivo::where('ativo', true)->first();
         $pendentes = $query->get()->sortByDesc(fn (Flashcard $card) => $diagnostico->scoreSaude($card->conhecimento, $objetivo)['score'])->take(session('modo_carga_diaria', 'dia_livre') === 'dia_trabalho' ? 8 : 15)->values();
+
+        if ($pulados->isNotEmpty()) {
+            $disponiveis = $pendentes->reject(fn (Flashcard $card) => $pulados->contains($card->id))->values();
+
+            if ($disponiveis->isNotEmpty()) {
+                $pendentes = $disponiveis;
+            } else {
+                // Quando só restarem cards pulados, inicia a fila novamente para eles não ficarem esquecidos.
+                $ultimoPulados = $pulados->last();
+                $semCardAtual = $pendentes->reject(fn (Flashcard $card) => $card->id === $ultimoPulados)->values();
+                if ($semCardAtual->isNotEmpty()) {
+                    $pendentes = $semCardAtual;
+                }
+                $estadoPulados = session('flashcards_pulados', []);
+                unset($estadoPulados[$escopo]);
+                session()->put('flashcards_pulados', $estadoPulados);
+            }
+        }
+
         $totalCards = Flashcard::count();
+        $podeVoltar = ! empty(session('flashcards_pulados', [])[$escopo] ?? []);
 
         return view('flashcards.revisar', [
             'pendentes'        => $pendentes,
             'cartaAtual'       => $pendentes->first(),
             'totalCards'       => $totalCards,
             'conhecimentoId'   => $request->integer('conhecimento_id') ?: null,
+            'podeVoltar'       => $podeVoltar,
         ]);
+    }
+
+    public function pular(Request $request, Flashcard $flashcard): RedirectResponse
+    {
+        $conhecimentoId = $request->integer('conhecimento_id') ?: null;
+        $escopo = (string) ($conhecimentoId ?: 'todos');
+        $estadoPulados = session('flashcards_pulados', []);
+        $estadoPulados[$escopo] = collect($estadoPulados[$escopo] ?? [])
+            ->push($flashcard->id)
+            ->unique()
+            ->values()
+            ->all();
+
+        session()->put('flashcards_pulados', $estadoPulados);
+
+        return redirect()->route('flashcards.revisar', $conhecimentoId ? ['conhecimento_id' => $conhecimentoId] : []);
+    }
+
+    public function voltar(Request $request, Flashcard $flashcard): RedirectResponse
+    {
+        $conhecimentoId = $request->integer('conhecimento_id') ?: null;
+        $escopo = (string) ($conhecimentoId ?: 'todos');
+        $estadoPulados = session('flashcards_pulados', []);
+        $pulados = collect($estadoPulados[$escopo] ?? [])->values();
+
+        if ($pulados->isNotEmpty()) {
+            $pulados->pop();
+            $pulados = $pulados->push($flashcard->id)->unique()->values();
+            $estadoPulados[$escopo] = $pulados->all();
+            session()->put('flashcards_pulados', $estadoPulados);
+        }
+
+        return redirect()->route('flashcards.revisar', $conhecimentoId ? ['conhecimento_id' => $conhecimentoId] : []);
     }
 
     public function store(Request $request): RedirectResponse|JsonResponse

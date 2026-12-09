@@ -343,11 +343,23 @@
                         </div>
 
                         <div id="deck-area-revelar">
-                            <button type="button" onclick="virarCartaSala()"
-                                class="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-sm font-semibold transition shadow-sm">
-                                <span>Mostrar Resposta</span>
-                                <kbd class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-blue-500/80 text-blue-50">Espaço</kbd>
-                            </button>
+                            <div class="flex flex-wrap items-center justify-center gap-3">
+                                <button type="button" onclick="navegarCartaSala(-1)"
+                                    class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-700 text-sm font-semibold transition">
+                                    <span aria-hidden="true">←</span>
+                                    <span>Voltar</span>
+                                </button>
+                                <button type="button" onclick="virarCartaSala()"
+                                    class="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-sm font-semibold transition shadow-sm">
+                                    <span>Mostrar Resposta</span>
+                                    <kbd class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-blue-500/80 text-blue-50">Espaço</kbd>
+                                </button>
+                                <button type="button" onclick="navegarCartaSala(1)"
+                                    class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-700 text-sm font-semibold transition">
+                                    <span>Próximo</span>
+                                    <span aria-hidden="true">→</span>
+                                </button>
+                            </div>
                         </div>
 
                         <div id="deck-area-resposta" class="hidden pt-6 border-t border-slate-200 dark:border-slate-800 space-y-6">
@@ -777,6 +789,7 @@
         }
 
         function continuarAposInatividade() {
+            fecharAlertaInatividade();
             registrarAtividadeReal();
             timerState.status = 'running';
             timerState.last_tick_timestamp = Date.now();
@@ -1135,6 +1148,13 @@
         function virarCartaSala() {
             document.getElementById('deck-area-revelar').classList.add('hidden');
             document.getElementById('deck-area-resposta').classList.remove('hidden');
+        }
+
+        function navegarCartaSala(direcao) {
+            const fila = filaAtualDeck();
+            if (fila.length === 0) return;
+            indiceDeck = (indiceDeck + direcao + fila.length) % fila.length;
+            renderizarDeck();
         }
 
         async function responderCartaSala(acertou) {

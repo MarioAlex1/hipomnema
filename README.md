@@ -38,31 +38,89 @@ Na primeira abertura, informe seu nome. Ele fica salvo no banco e aparece na sau
 
 Abra um tópico em **Árvore & Edital** e clique em **Importar JSON**. Cole um objeto JSON válido no campo **Pacote de Conteúdo**, sem crases ou bloco Markdown.
 
-O pacote pode conter `resumo`, `links`, `flashcards` e `questoes`:
+### Modelo do pacote completo
+
+O JSON do pacote deve ter um objeto na raiz. As quatro chaves são opcionais, mas pelo menos uma precisa conter dados válidos:
+
+| Chave | Tipo | Obrigatório | Conteúdo |
+| --- | --- | --- | --- |
+| `resumo` | string | não | Texto que será salvo no resumo do tópico. |
+| `links` | array | não | Materiais de apoio; cada item precisa de uma URL `http://` ou `https://`. |
+| `flashcards` | array | não | Cartões; cada item precisa de pergunta e resposta. |
+| `questoes` | array | não | Questões; cada item precisa de enunciado, alternativas e gabarito. |
+
+Exemplo completo:
 
 ```json
 {
-  "resumo": "Resumo do tópico.",
-  "links": [{ "titulo": "Documentação", "url": "https://exemplo.com" }],
-  "flashcards": [{ "pergunta": "O que é X?", "resposta": "X é..." }],
-  "questoes": [{
-    "enunciado": "Qual alternativa está correta?",
-    "alternativas": { "A": "Uma", "B": "Duas", "C": "Três", "D": "Quatro", "E": "Cinco" },
-    "gabarito": "A",
-    "comentario": "Explicação da resposta.",
-    "ano": 2026,
-    "orgao": "Órgão examinador"
-  }]
+  "resumo": "Resumo do tópico com os conceitos e regras mais importantes.",
+  "links": [
+    {
+      "titulo": "Documentação oficial",
+      "url": "https://exemplo.com/documentacao",
+      "ordem": 1,
+      "etapa": "CONCEITO"
+    }
+  ],
+  "flashcards": [
+    {
+      "pergunta": "O que é X?",
+      "resposta": "X é..."
+    }
+  ],
+  "questoes": [
+    {
+      "enunciado": "Qual alternativa está correta?",
+      "alternativas": {
+        "A": "Uma",
+        "B": "Duas",
+        "C": "Três",
+        "D": "Quatro",
+        "E": "Cinco"
+      },
+      "gabarito": "A",
+      "comentario": "Explicação da resposta.",
+      "dificuldade": "MEDIO",
+      "ano": 2026,
+      "orgao": "Órgão examinador"
+    }
+  ]
 }
 ```
 
-Todos os campos são opcionais, mas o objeto precisa conter pelo menos um item válido. Links precisam usar `http://` ou `https://`. O resumo é acrescentado às anotações existentes, a menos que **substituir resumo** seja marcado.
+#### Estrutura de cada item
 
-Para importar apenas questões, use **Banco de Questões > Importar JSON** e cole um array:
+- `links`: `titulo` e `url` são os campos canônicos. `titulo` é opcional e, se omitido, a própria URL será usada como título. `ordem` é um inteiro de 1 a 999 e `etapa` pode ser `CONCEITO`, `APROFUNDAMENTO` ou `EXERCICIOS`. Se `etapa` for omitida ou inválida, será usado `CONCEITO`. O alias `title` também é aceito no lugar de `titulo`.
+- `flashcards`: `pergunta` e `resposta` são obrigatórios. Os aliases `frente` e `verso` também são aceitos. Itens sem os dois textos são ignorados.
+- `questoes`: `enunciado`, `alternativas` e `gabarito` são obrigatórios. `alternativas` é um objeto cujas chaves normalmente são `A`, `B`, `C`, `D` e `E`; são necessárias pelo menos duas alternativas preenchidas. `comentario`, `ano`, `orgao` e `dificuldade` são opcionais. `dificuldade` aceita `FACIL`, `MEDIO` ou `DIFICIL`; se omitida ou inválida, fica `MEDIO`.
+
+O `gabarito` deve corresponder à chave de uma alternativa e é normalizado para maiúsculas. Alternativas vazias são descartadas. Itens incompletos ou inválidos são ignorados; se nenhum item válido restar, a importação é recusada.
+
+O resumo é acrescentado às anotações existentes. Marque **Substituir resumo** para substituir o texto atual. Links duplicados pela mesma URL não são importados. O pacote é processado em uma única transação.
+
+### Importar somente questões
+
+Para importar apenas questões, use **Banco de Questões > Importar JSON**. Nesse caso, a raiz deve ser diretamente um array de objetos de questão, sem a chave `questoes`:
 
 ```json
-[{"enunciado":"Pergunta","alternativas":{"A":"...","B":"...","C":"...","D":"...","E":"..."},"gabarito":"B","comentario":"Justificativa"}]
+[
+  {
+    "enunciado": "Qual cláusula filtra grupos?",
+    "alternativas": {
+      "A": "WHERE",
+      "B": "HAVING",
+      "C": "ORDER BY"
+    },
+    "gabarito": "B",
+    "comentario": "HAVING filtra o resultado após o agrupamento.",
+    "dificuldade": "FACIL",
+    "ano": 2026,
+    "orgao": "Banca Exemplo"
+  }
+]
 ```
+
+O tópico de destino e a banca padrão são escolhidos na tela; por isso, `conhecimento_id` e `banca_id` não fazem parte do JSON colado.
 
 ## Comandos úteis
 
