@@ -17,8 +17,16 @@ class DiagnosticoService
     public function __construct(private readonly MotorRevisaoService $motor)
     {
     }
-    public function resumoDashboard(?Objetivo $objetivo): array
+    public function resumoDashboard(?Objetivo $objetivo, ?string $modoCarga = null): array
     {
+        $modoCarga = in_array($modoCarga, ['dia_livre', 'dia_trabalho'], true)
+            ? $modoCarga
+            : session('modo_carga_diaria', 'dia_livre');
+        $limiteRevisoes = $this->limiteRevisoes($modoCarga);
+        $redistribuicao = $this->motor->redistribuirRevisoesAcumuladas($objetivo, $limiteRevisoes, $modoCarga);
+        $revisoesVencidas = Conhecimento::revisaoVencida()->count();
+        $novosHoje = $this->novosAtivosHoje($objetivo, $modoCarga);
+
         $diasParaProva = $objetivo?->data_prova
             ? (int) today()->diffInDays($objetivo->data_prova, false)
             : null;
@@ -46,7 +54,11 @@ class DiagnosticoService
             'progresso_edital'  => $progressoEdital,
             'itens_concluidos'  => $itensDominados,
             'total_itens'       => $totalItensEdital,
-            'revisoes_hoje'     => Conhecimento::revisaoVencida()->count(),
+            'revisoes_hoje'     => (int) $redistribuicao['hoje'],
+            'revisoes_vencidas' => $revisoesVencidas,
+            'revisoes_redistribuidas' => (int) $redistribuicao['redistribuidas'],
+            'novos_hoje'        => $novosHoje,
+            'tarefas_hoje'      => (int) $redistribuicao['hoje'] + $novosHoje,
             'flashcards_hoje'   => Flashcard::whereDate('proxima_revisao', '<=', today())->count(),
             'erros_pendentes'   => RegistroErro::where('superado', false)->count(),
             'minutos_hoje'      => (int) SessaoPratica::whereDate('data_pratica', today())->sum('minutos_liquidos'),
@@ -54,6 +66,28 @@ class DiagnosticoService
             'evidencia_real'    => $metricas['evidencia'],
             'dominio_consolidado' => $metricas['dominio'],
         ];
+    }
+
+    public function limiteRevisoes(string $modoCarga): int
+    {
+        return $modoCarga === 'dia_trabalho' ? 3 : 8;
+    }
+
+    private function novosAtivosHoje(?Objetivo $objetivo, string $modoCarga): int
+    {
+        if (! $objetivo || $modoCarga === 'dia_trabalho') {
+            return 0;
+        }
+
+        $adiados = session('adiados_' . today()->toDateString(), []);
+
+        return $objetivo->itens()
+            ->whereDate('data_planejada', today())
+            ->when($adiados !== [], fn ($q) => $q->whereNotIn('conhecimento_id', $adiados))
+            ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+            ->get()
+            ->take(4)
+            ->count();
     }
 
     /** @return array{cobertura:int,evidencia:int,dominio:int} */
@@ -99,29 +133,7 @@ class DiagnosticoService
 
         $ordenadas = $this->motor->ordenarRevisoesAtrasadas($vencidas, $objetivo);
 
-        if ($modoCarga === 'dia_trabalho') {
-            $pesos = $objetivo
-                ? \App\Models\ObjetivoItem::where('objetivo_id', $objetivo->id)->pluck('peso', 'conhecimento_id')
-                : collect();
-
-            return $ordenadas->sort(function (Conhecimento $a, Conhecimento $b) use ($pesos): int {
-                $errosA = (int) ($a->erros_pendentes_count ?? 0);
-                $errosB = (int) ($b->erros_pendentes_count ?? 0);
-                if ($errosA !== $errosB) {
-                    return $errosB <=> $errosA;
-                }
-
-                $pesoA = (int) ($pesos[$a->id] ?? 0);
-                $pesoB = (int) ($pesos[$b->id] ?? 0);
-                if ($pesoA !== $pesoB) {
-                    return $pesoB <=> $pesoA;
-                }
-
-                return $a->id <=> $b->id;
-            })->take($limite)->values();
-        }
-
-        $planoHoje = $this->motor->planoHojeRedistribuido($objetivo);
+        $planoHoje = $this->motor->planoHojeRedistribuido($objetivo, null, $modoCarga);
         if ($planoHoje !== null && $planoHoje !== []) {
             $filtradas = $ordenadas->whereIn('id', $planoHoje)->values();
             if ($filtradas->isNotEmpty()) {

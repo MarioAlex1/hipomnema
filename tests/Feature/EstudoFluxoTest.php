@@ -13,6 +13,7 @@ use App\Models\ObjetivoItem;
 use App\Models\Questao;
 use App\Models\RegistroErro;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class EstudoFluxoTest extends TestCase
@@ -426,7 +427,7 @@ class EstudoFluxoTest extends TestCase
     {
         $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
 
-        for ($i = 1; $i <= 10; $i++) {
+        for ($i = 1; $i <= 11; $i++) {
             Conhecimento::create([
                 'parent_id'       => $pai->id,
                 'titulo'          => "Subtema Backlog {$i}",
@@ -437,24 +438,32 @@ class EstudoFluxoTest extends TestCase
         }
 
         // Modo dia_livre: teto de 8 revisões e indicador de drenagem
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        Cache::forget("revisoes_redistribuidas_{$objetivo->id}_dia_livre_" . today()->toDateString());
+        Cache::forget("revisoes_redistribuidas_{$objetivo->id}_dia_trabalho_" . today()->toDateString());
+
         $this->post(route('dashboard.modo-carga'), ['modo_carga' => 'dia_livre'])
             ->assertRedirect();
 
         $respLivre = $this->get(route('dashboard'));
         $respLivre->assertOk()
             ->assertSee('8/8')
+            ->assertSee('8/8 · 3 redistribuídas para os próximos dias')
             ->assertSee('no modo Manhã + Tarde');
         $this->assertCount(8, $respLivre->viewData('revisoesPendentes'));
+        $idsLivre = $respLivre->viewData('revisoesPendentes')->pluck('id')->all();
 
-        // Modo dia_trabalho: teto de 3 revisões críticas e oculta tópicos novos D0
+        // Modo dia_trabalho: as 3 primeiras da mesma ordenação determinística
         $this->post(route('dashboard.modo-carga'), ['modo_carga' => 'dia_trabalho'])
             ->assertRedirect();
 
         $respTrabalho = $this->get(route('dashboard'));
         $respTrabalho->assertOk()
             ->assertSee('3/3')
+            ->assertSee('3/3 · 8 adiadas para os próximos dias')
             ->assertSee('no modo Dia de Trabalho')
             ->assertSee('Modo Dia de Trabalho ativo');
         $this->assertCount(3, $respTrabalho->viewData('revisoesPendentes'));
+        $this->assertSame(array_slice($idsLivre, 0, 3), $respTrabalho->viewData('revisoesPendentes')->pluck('id')->all());
     }
 }

@@ -121,9 +121,9 @@
                             class="w-4 h-4 shrink-0 {{ $isDashboard ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
                         <span>Hoje</span>
                     </span>
-                    @if (($resumo['revisoes_hoje'] ?? 0) > 0)
+                    @if (($resumo['tarefas_hoje'] ?? 0) > 0)
                         <span
-                            class="text-[11px] font-mono font-medium bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 px-2 py-0.5 rounded-full">{{ $resumo['revisoes_hoje'] }}</span>
+                            class="text-[11px] font-mono font-medium bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 px-2 py-0.5 rounded-full">{{ $resumo['tarefas_hoje'] }}</span>
                     @endif
                 </a>
 

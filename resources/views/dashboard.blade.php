@@ -351,17 +351,22 @@
                         </div>
                         @php
                             $nomeModo = ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'Dia de Trabalho' : 'Manhã + Tarde';
+                            $subtituloRevisoes = $revisoesPendentes->count() . '/' . ($limiteRevisoes ?? 8);
+                            if (($resumo['revisoes_redistribuidas'] ?? 0) > 0) {
+                                $subtituloRevisoes .= ' · ' . $resumo['revisoes_redistribuidas'] . ' ' . (($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas') . ' para os próximos dias';
+                            }
+                            $subtituloRevisoes .= ' · zera em ' . ($diasParaZerar ?? 1) . ' ' . (($diasParaZerar ?? 1) === 1 ? 'dia' : 'dias') . ' no modo ' . $nomeModo;
                         @endphp
                         <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                             @if (($resumo['revisoes_hoje'] ?? 0) > 0)
-                                {{ $resumo['revisoes_hoje'] }} {{ $resumo['revisoes_hoje'] === 1 ? 'subtema' : 'subtemas' }} na fila · zera em {{ $diasParaZerar ?? 1 }} {{ ($diasParaZerar ?? 1) === 1 ? 'dia' : 'dias' }} no modo {{ $nomeModo }}
+                                {{ $subtituloRevisoes }}
                             @else
                                 0 subtemas na fila · backlog zerado
                             @endif
                         </p>
                     </div>
 
-                    @if ($resumo['revisoes_hoje'] > 3)
+                    @if (($resumo['revisoes_redistribuidas'] ?? 0) > 0)
                         <form action="{{ route('revisoes.redistribuir') }}" method="POST">
                             @csrf
                             <button type="submit"
