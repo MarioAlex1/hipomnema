@@ -124,12 +124,16 @@ class ArenaPraticaController extends Controller
             'marcada'    => ['required', 'string', 'max:10'],
             'confianca'  => ['nullable', 'string', 'in:certeza,duvida'],
             'causa_raiz' => ['nullable', 'string'],
+            'mapa_visual' => ['nullable', 'json'],
         ]);
 
         $questao = Questao::with('conhecimento')->findOrFail($dados['questao_id']);
         $marcada = strtoupper(trim($dados['marcada']));
         $gabarito = strtoupper(trim($questao->gabarito));
         $acertou = $marcada === $gabarito;
+        $mapaVisual = json_decode($dados['mapa_visual'] ?? '{}', true);
+        $gabaritoVisual = strtoupper((string) ($mapaVisual[$gabarito] ?? $gabarito));
+        $marcadaVisual = strtoupper((string) ($mapaVisual[$marcada] ?? $marcada));
         $confianca = $dados['confianca'] ?? 'certeza';
         $revisaoSinalizada = false;
         $erroCriado = null;
@@ -193,11 +197,11 @@ class ArenaPraticaController extends Controller
         $conhecimentoAtualizado = $questao->conhecimento->fresh();
 
         if (! $acertou) {
-            $mensagem = "Você marcou {$marcada}, mas o gabarito é {$gabarito}. Erro enviado para o Caderno e assunto agendado para D1.";
+            $mensagem = "Você marcou {$marcadaVisual}, mas o gabarito é {$gabaritoVisual}. Erro enviado para o Caderno e assunto agendado para D1.";
         } elseif ($revisaoSinalizada) {
-            $mensagem = "Acertou ({$gabarito}), mas como marcou 'Na dúvida / Chute', o intervalo foi limitado a D{$conhecimentoAtualizado->intervalo_dias} e sinalizado para revisão.";
+            $mensagem = "Acertou ({$gabaritoVisual}), mas como marcou 'Na dúvida / Chute', o intervalo foi limitado a D{$conhecimentoAtualizado->intervalo_dias} e sinalizado para revisão.";
         } else {
-            $mensagem = "Acertou com certeza! Gabarito {$gabarito} confirmado.";
+            $mensagem = "Acertou com certeza! Gabarito {$gabaritoVisual} confirmado.";
         }
 
         if ($request->expectsJson()) {
@@ -205,6 +209,8 @@ class ArenaPraticaController extends Controller
                 'acertou'            => $acertou,
                 'marcada'            => $marcada,
                 'gabarito'           => $gabarito,
+                'marcada_visual'     => $marcadaVisual,
+                'gabarito_visual'    => $gabaritoVisual,
                 'confianca'          => $confianca,
                 'revisao_sinalizada' => $revisaoSinalizada,
                 'comentario'         => $questao->comentario,

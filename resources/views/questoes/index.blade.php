@@ -91,10 +91,11 @@
                 <form action="{{ route('questoes.responder', $questao) }}" method="POST"
                     onsubmit="return responderQuestaoBancoAjax(event, {{ $questao->id }})" class="space-y-3">
                     @csrf
+                    <input type="hidden" name="mapa_visual" value="{{ json_encode(collect($questao->alternativas_exibicao ?? [])->mapWithKeys(fn ($item) => [$item['chave'] => $item['visual']])->all()) }}">
                     <div class="space-y-2">
                         @foreach ($questao->alternativas_exibicao ?? [] as $alternativa)
                             @php $letraUpper = $alternativa['chave']; @endphp
-                            <label data-banco-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}"
+                            <label data-banco-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}" data-visual="{{ $alternativa['visual'] }}"
                                 class="banco-alternativa-label flex items-start gap-3 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition">
                                 <input type="radio" name="marcada" value="{{ $letraUpper }}" required class="mt-0.5 text-blue-600 focus:ring-blue-500">
                                 <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
@@ -331,7 +332,10 @@
             },
             body: JSON.stringify({
                 marcada: marcadaEl.value,
-                causa_raiz: causaEl ? causaEl.value : null
+                    causa_raiz: causaEl ? causaEl.value : null,
+                    mapa_visual: JSON.stringify(Object.fromEntries(
+                        [...form.querySelectorAll('.banco-alternativa-label')].map(label => [label.dataset.letra, label.dataset.visual])
+                    ))
             })
         });
 

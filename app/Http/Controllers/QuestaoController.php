@@ -125,11 +125,15 @@ class QuestaoController extends Controller
         $dados = $request->validate([
             'marcada'    => ['required', 'string', 'max:10'],
             'causa_raiz' => ['nullable', 'string'],
+            'mapa_visual' => ['nullable', 'json'],
         ]);
 
         $marcada = strtoupper(trim($dados['marcada']));
         $gabarito = strtoupper(trim($questao->gabarito));
         $acertou = $marcada === $gabarito;
+        $mapaVisual = json_decode($dados['mapa_visual'] ?? '{}', true);
+        $gabaritoVisual = strtoupper((string) ($mapaVisual[$gabarito] ?? $gabarito));
+        $marcadaVisual = strtoupper((string) ($mapaVisual[$marcada] ?? $marcada));
         $erroCriado = null;
 
         DB::transaction(function () use ($questao, $acertou, $marcada, $dados, $motor, &$erroCriado): void {
@@ -171,8 +175,8 @@ class QuestaoController extends Controller
         });
 
         $mensagem = $acertou
-            ? "Acertou! Gabarito {$gabarito} confirmado."
-            : "Você marcou {$marcada}, mas o gabarito é {$gabarito}. Erro enviado para o Caderno e assunto agendado para D1.";
+            ? "Acertou! Gabarito {$gabaritoVisual} confirmado."
+            : "Você marcou {$marcadaVisual}, mas o gabarito é {$gabaritoVisual}. Erro enviado para o Caderno e assunto agendado para D1.";
 
         $conhecimentoAtualizado = $questao->conhecimento->fresh();
 
@@ -181,6 +185,8 @@ class QuestaoController extends Controller
                 'acertou'           => $acertou,
                 'marcada'           => $marcada,
                 'gabarito'          => $gabarito,
+                'marcada_visual'    => $marcadaVisual,
+                'gabarito_visual'   => $gabaritoVisual,
                 'comentario'        => $questao->comentario,
                 'vezes_resolvidas'  => $questao->vezes_resolvidas,
                 'vezes_acertadas'   => $questao->vezes_acertadas,

@@ -445,10 +445,11 @@
                                 onsubmit="return responderQuestaoAjax(event, {{ $questao->id }})"
                                 class="space-y-3">
                                 @csrf
+                                <input type="hidden" name="mapa_visual" value="{{ json_encode(collect($questao->alternativas_exibicao ?? [])->mapWithKeys(fn ($item) => [$item['chave'] => $item['visual']])->all()) }}">
                                 <div class="space-y-2">
                                     @foreach ($questao->alternativas_exibicao ?? [] as $alternativa)
                                         @php $letraUpper = $alternativa['chave']; @endphp
-                                        <label data-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}"
+                                        <label data-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}" data-visual="{{ $alternativa['visual'] }}"
                                             class="alternativa-label flex items-start gap-3 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition text-sm">
                                             <input type="radio" name="marcada" value="{{ $letraUpper }}" required
                                                 class="mt-0.5 text-blue-600 focus:ring-blue-500">
@@ -1260,7 +1261,10 @@
                 },
                 body: JSON.stringify({
                     marcada: marcadaEl.value,
-                    causa_raiz: causaEl ? causaEl.value : null
+                    causa_raiz: causaEl ? causaEl.value : null,
+                    mapa_visual: JSON.stringify(Object.fromEntries(
+                        [...form.querySelectorAll('.alternativa-label')].map(label => [label.dataset.letra, label.dataset.visual])
+                    ))
                 })
             });
 
