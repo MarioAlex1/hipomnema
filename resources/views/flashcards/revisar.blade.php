@@ -109,11 +109,37 @@
 
                 <!-- Botão Mostrar Resposta -->
                 <div id="area-mostrar-resposta">
-                    <button type="button" id="btn-mostrar-resposta" onclick="revelarResposta()"
-                        class="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-sm">
-                        <span>Mostrar Resposta</span>
-                        <kbd class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-blue-500/80 text-blue-50">Espaço</kbd>
-                    </button>
+                    <div class="flex flex-wrap items-center justify-center gap-3">
+                        <form action="{{ route('flashcards.voltar', $cartaAtual) }}" method="POST">
+                            @csrf
+                            @if ($conhecimentoId)
+                                <input type="hidden" name="conhecimento_id" value="{{ $conhecimentoId }}">
+                            @endif
+                            <button type="submit" @disabled(!$podeVoltar)
+                                class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-700 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+                                <span aria-hidden="true">←</span>
+                                <span>Voltar</span>
+                            </button>
+                        </form>
+
+                        <button type="button" id="btn-mostrar-resposta" onclick="revelarResposta()"
+                            class="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-sm">
+                            <span>Mostrar Resposta</span>
+                            <kbd class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-blue-500/80 text-blue-50">Espaço</kbd>
+                        </button>
+
+                        <form action="{{ route('flashcards.pular', $cartaAtual) }}" method="POST">
+                            @csrf
+                            @if ($conhecimentoId)
+                                <input type="hidden" name="conhecimento_id" value="{{ $conhecimentoId }}">
+                            @endif
+                            <button type="submit"
+                                class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-700 text-sm font-semibold transition">
+                                <span>Próximo</span>
+                                <span aria-hidden="true">→</span>
+                            </button>
+                        </form>
+                    </div>
                 </div>
 
                 <!-- Verso da Carta (Oculto inicialmente) -->

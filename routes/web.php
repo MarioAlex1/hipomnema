@@ -46,6 +46,8 @@ Route::post('/conhecimentos/importar-pacote', [ConhecimentoController::class, 'i
 
 Route::get('/flashcards/revisar', [FlashcardController::class, 'revisar'])->name('flashcards.revisar');
 Route::post('/flashcards', [FlashcardController::class, 'store'])->name('flashcards.store');
+Route::post('/flashcards/{flashcard}/pular', [FlashcardController::class, 'pular'])->name('flashcards.pular');
+Route::post('/flashcards/{flashcard}/voltar', [FlashcardController::class, 'voltar'])->name('flashcards.voltar');
 Route::post('/flashcards/{flashcard}/responder', [FlashcardController::class, 'responder'])->name('flashcards.responder');
 
 Route::get('/questoes', [QuestaoController::class, 'index'])->name('questoes.index');
