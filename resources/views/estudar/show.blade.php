@@ -777,6 +777,7 @@
         }
 
         function continuarAposInatividade() {
+            fecharAlertaInatividade();
             registrarAtividadeReal();
             timerState.status = 'running';
             timerState.last_tick_timestamp = Date.now();
