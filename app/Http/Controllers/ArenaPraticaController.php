@@ -149,6 +149,9 @@ class ArenaPraticaController extends Controller
             &$erroCriado
         ): void {
             $questao->vezes_resolvidas++;
+            $questao->ultima_resposta_em = now();
+            $questao->ultima_resposta_marcada = $marcada;
+            $questao->ultima_resposta_acertou = $acertou;
             if ($acertou) {
                 $questao->vezes_acertadas++;
             }
@@ -216,6 +219,7 @@ class ArenaPraticaController extends Controller
                 'comentario'         => $questao->comentario,
                 'vezes_resolvidas'   => $questao->vezes_resolvidas,
                 'vezes_acertadas'    => $questao->vezes_acertadas,
+                'respondida_hoje'    => $questao->ultima_resposta_em?->isToday() ?? false,
                 'estado_label'       => $conhecimentoAtualizado->estado_dominio->label(),
                 'intervalo_dias'     => $conhecimentoAtualizado->intervalo_dias,
                 'estado_classes'     => $conhecimentoAtualizado->estado_dominio->badgeClasses(),

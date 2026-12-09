@@ -152,16 +152,31 @@ class EstudoFluxoTest extends TestCase
         $this->postJson(route('questoes.responder', $questao), [
             'marcada'    => 'A',
             'causa_raiz' => 'LACUNA_TEORICA',
+            // A é exibida visualmente como B e B como A nesta tentativa.
+            'mapa_visual' => json_encode(['A' => 'B', 'B' => 'A']),
         ])
             ->assertOk()
             ->assertJsonPath('acertou', false)
             ->assertJsonPath('gabarito', 'B')
+            ->assertJsonPath('gabarito_visual', 'A')
+            ->assertJsonPath('marcada_visual', 'B')
+            ->assertJsonPath('respondida_hoje', true)
             ->assertJsonPath('intervalo_dias', 1)
             ->assertJsonPath('erro.causa_label', 'Lacuna Teórica');
+
+        // A sala reaberta no mesmo dia preserva contador e estado visual da questão.
+        $this->get(route('estudar.show', $topico))
+            ->assertOk()
+            ->assertSee('Hoje: 1 respondidas · 0 acertos')
+            ->assertSee('Respondida hoje')
+            ->assertSee('Resolvida 1x · Hoje');
 
         $this->assertTrue(
             RegistroErro::where('questao_id', $questao->id)->where('superado', false)->exists()
         );
+        $this->assertTrue($questao->fresh()->ultima_resposta_em?->isToday());
+        $this->assertSame('A', $questao->fresh()->ultima_resposta_marcada);
+        $this->assertFalse($questao->fresh()->ultima_resposta_acertou);
     }
 
     public function test_ciclo_store_e_reiniciar_volta_funcionam(): void
@@ -377,6 +392,9 @@ class EstudoFluxoTest extends TestCase
 
         $this->assertLessThanOrEqual(3, $sub1->fresh()->intervalo_dias);
         $this->assertSame(1, $q1->fresh()->vezes_acertadas);
+        $this->assertTrue($q1->fresh()->ultima_resposta_em?->isToday());
+        $this->assertSame('A', $q1->fresh()->ultima_resposta_marcada);
+        $this->assertTrue($q1->fresh()->ultima_resposta_acertou);
 
         // Erro na Arena registra no Caderno de Erros e rebaixa para D1
         $this->postJson(route('pratica.responder'), [
@@ -390,6 +408,7 @@ class EstudoFluxoTest extends TestCase
             ->assertJsonPath('intervalo_dias', 1);
 
         $this->assertTrue(RegistroErro::where('questao_id', $q2->id)->where('superado', false)->exists());
+        $this->assertFalse($q2->fresh()->ultima_resposta_acertou);
     }
 
     public function test_importacao_json_sem_resumo_nao_sobrescreve_resumo_autoral_e_sala_exibe_guia_e_timer(): void

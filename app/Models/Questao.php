@@ -23,8 +23,11 @@ class Questao extends Model
         'gabarito',
         'comentario',
         'vezes_resolvidas',
-        'vezes_acertadas'
-        ,'dificuldade'
+        'vezes_acertadas',
+        'ultima_resposta_em',
+        'ultima_resposta_marcada',
+        'ultima_resposta_acertou',
+        'dificuldade',
     ];
 
     protected function casts(): array
@@ -33,8 +36,10 @@ class Questao extends Model
             'ano' => 'integer',
             'alternativas' => 'array',
             'vezes_resolvidas' => 'integer',
-            'vezes_acertadas' => 'integer'
-            ,'dificuldade' => DificuldadeQuestao::class,
+            'vezes_acertadas' => 'integer',
+            'ultima_resposta_em' => 'datetime',
+            'ultima_resposta_acertou' => 'boolean',
+            'dificuldade' => DificuldadeQuestao::class,
         ];
     }
 

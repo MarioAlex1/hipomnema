@@ -201,14 +201,14 @@
     <!-- Área de conteúdo -->
     <main class="flex-1 min-w-0 p-5 sm:p-6 md:p-8">
         <div class="max-w-6xl mx-auto">
-            @if (session('sucesso'))
+            @if (session('sucesso') && !request()->routeIs('estudar.show'))
                 <div
                     class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300 text-sm">
                     {{ session('sucesso') }}
                 </div>
             @endif
 
-            @if ($errors->any())
+            @if ($errors->any() && !request()->routeIs('estudar.show'))
                 <div
                     class="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300 text-sm">
                     <ul class="list-disc list-inside space-y-1">
