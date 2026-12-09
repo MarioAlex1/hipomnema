@@ -650,6 +650,7 @@
         const CSRF_TOKEN = @json(csrf_token());
         const CONHECIMENTO_ID = {{ $conhecimento->id }};
         const STORAGE_KEY = 'hipomnema_timer_' + CONHECIMENTO_ID;
+        const INTERRUPTED_SESSIONS_KEY = 'hipomnema_interrupted_sessions';
         const AUTOSTART_KEY = 'hipomnema_timer_autostart';
         const TAB_STORAGE_KEY = 'hipomnema_tab_' + CONHECIMENTO_ID;
         const MINUTOS_URL = @json($minutosUrl);
@@ -679,14 +680,45 @@
         });
 
         function persistirEstadoTimer() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            const estado = {
                 conhecimento_id: CONHECIMENTO_ID,
                 accumulated_seconds: timerState.accumulated_seconds,
                 last_tick_timestamp: timerState.last_tick_timestamp,
                 status: timerState.status,
                 modo: timerState.modo,
                 alvoSeg: timerState.alvoSeg
-            }));
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+
+            if (timerState.status === 'running' || timerState.accumulated_seconds > 0) {
+                registrarSessaoInterrompida(estado);
+            }
+        }
+
+        function lerSessoesInterrompidas() {
+            try {
+                const sessoes = JSON.parse(localStorage.getItem(INTERRUPTED_SESSIONS_KEY) || '{}');
+                return sessoes && typeof sessoes === 'object' ? sessoes : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function registrarSessaoInterrompida(estado) {
+            const sessoes = lerSessoesInterrompidas();
+            sessoes[String(CONHECIMENTO_ID)] = {
+                ...estado,
+                titulo: @json($conhecimento->titulo),
+                url: @json(route('estudar.show', $conhecimento)),
+                salvo_em: Date.now()
+            };
+            localStorage.setItem(INTERRUPTED_SESSIONS_KEY, JSON.stringify(sessoes));
+        }
+
+        function removerSessaoInterrompida() {
+            const sessoes = lerSessoesInterrompidas();
+            delete sessoes[String(CONHECIMENTO_ID)];
+            localStorage.setItem(INTERRUPTED_SESSIONS_KEY, JSON.stringify(sessoes));
         }
 
         const temSessaoSalva = rawSavedTimer
@@ -914,6 +946,7 @@
             };
             minutosEditadosManualmente = false;
             localStorage.removeItem(STORAGE_KEY);
+            removerSessaoInterrompida();
             atualizarTelaTimer();
         }
 
@@ -937,6 +970,7 @@
 
         function limparTimerAoSalvar() {
             localStorage.removeItem(STORAGE_KEY);
+            removerSessaoInterrompida();
         }
 
         const selectModo = document.getElementById('timer-modo');
