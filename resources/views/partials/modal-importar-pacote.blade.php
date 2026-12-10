@@ -84,7 +84,8 @@
       "alternativas": { "A": "...", "B": "...", "C": "...", "D": "...", "E": "..." },
       "gabarito": "A",
       "comentario": "A alternativa A está correta porque...",
-      "dificuldade": "MEDIO"
+      "dificuldade": "MEDIO",
+      "causa_erro_padrao": "PEGADINHA_BANCA"
     }
   ]
 }'

@@ -481,7 +481,7 @@
                                             <select name="causa_raiz" @disabled($respondidaHoje)
                                             class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 text-xs focus:border-blue-500 outline-none">
                                             @foreach ($causasErro as $causa)
-                                                <option value="{{ $causa->value }}">{{ $causa->label() }}</option>
+                                                <option value="{{ $causa->value }}" @selected($causa->value === ($questao->causa_erro_padrao?->value ?? 'LACUNA_TEORICA'))>{{ $causa->label() }}</option>
                                             @endforeach
                                         </select>
                                     </div>

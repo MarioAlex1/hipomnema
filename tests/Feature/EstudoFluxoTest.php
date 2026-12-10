@@ -100,6 +100,7 @@ class EstudoFluxoTest extends TestCase
                     'alternativas' => ['A' => 'Hash', 'B' => 'B-Tree', 'C' => 'GIN', 'D' => 'GiST'],
                     'gabarito'     => 'B',
                     'comentario'   => 'O índice padrão no PostgreSQL é o B-Tree.',
+                    'causa_erro_padrao' => 'PEGADINHA_BANCA',
                 ],
             ],
         ], JSON_THROW_ON_ERROR);
@@ -117,6 +118,7 @@ class EstudoFluxoTest extends TestCase
         $this->assertCount(1, $topico->links_estudo);
         $this->assertSame(2, $topico->flashcards()->count());
         $this->assertSame(1, $topico->questoes()->count());
+        $this->assertSame('PEGADINHA_BANCA', $topico->questoes()->first()->causa_erro_padrao->value);
     }
 
     public function test_responder_flashcard_e_questao_via_json_na_sala(): void

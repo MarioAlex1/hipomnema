@@ -28,6 +28,7 @@ class Questao extends Model
         'ultima_resposta_marcada',
         'ultima_resposta_acertou',
         'dificuldade',
+        'causa_erro_padrao',
     ];
 
     protected function casts(): array
@@ -40,6 +41,7 @@ class Questao extends Model
             'ultima_resposta_em' => 'datetime',
             'ultima_resposta_acertou' => 'boolean',
             'dificuldade' => DificuldadeQuestao::class,
+            'causa_erro_padrao' => CausaErro::class,
         ];
     }
 
