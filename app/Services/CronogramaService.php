@@ -23,13 +23,21 @@ class CronogramaService
     public function redistribuirNovos(Objetivo $objetivo, string $modoCarga = 'dia_livre'): array
     {
         $inicio = today();
-        $fim = $objetivo->data_prova?->copy()->subDays(max(0, (int) $objetivo->dias_margem_revisao_final)) ?? $inicio->copy()->addDays(30);
-        if ($fim->lt($inicio)) {
-            $fim = $inicio;
-        }
+        // A margem final é exclusiva para revisão: se a prova é em D, o
+        // último dia de conteúdo novo é D - margem - 1.
+        $fim = $objetivo->data_prova?->copy()->subDays(max(0, (int) $objetivo->dias_margem_revisao_final) + 1)
+            ?? $inicio->copy()->addDays(30);
 
         $itens = $objetivo->itens()->with('conhecimento')->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))->get();
         if ($itens->isEmpty()) {
+            return ['atualizados' => 0, 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
+        }
+
+        // Já estamos na margem final (ou depois dela): não agendar conteúdo
+        // novo para hoje, para a prova, nem deixar uma data antiga enganosa.
+        if ($fim->lt($inicio)) {
+            $itens->each(fn (ObjetivoItem $item) => $item->update(['data_planejada' => null]));
+
             return ['atualizados' => 0, 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
         }
 

@@ -34,6 +34,20 @@ class EvolucoesV13Test extends TestCase
         $this->assertSame('2027-01-20', $objetivo->fresh()->data_prova->toDateString());
     }
 
+    public function test_margem_final_dez_dias_bloqueia_conteudo_novo_ate_a_prova(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $folha = Conhecimento::folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO)->firstOrFail();
+        $item = $objetivo->itens()->where('conhecimento_id', $folha->id)->firstOrFail();
+        $item->update(['data_planejada' => today()]);
+        $objetivo->update(['data_prova' => today()->addDays(10), 'dias_margem_revisao_final' => 10]);
+
+        $resultado = app(CronogramaService::class)->redistribuirNovos($objetivo->fresh());
+
+        $this->assertSame(0, $resultado['atualizados']);
+        $this->assertNull($item->fresh()->data_planejada);
+    }
+
     public function test_cronograma_exibe_conteudo_novo_e_revisao_no_mesmo_endpoint(): void
     {
         $objetivo = Objetivo::where('ativo', true)->firstOrFail();
