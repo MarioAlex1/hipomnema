@@ -13,6 +13,10 @@
         ])->values();
 
         $linksSalvos = collect($conhecimento->links_estudo ?? [])->values();
+        $questoesRespondidasHoje = $conhecimento->questoes->filter(fn ($questao) => $questao->ultima_resposta_em?->isToday());
+        $qtdQuestoesRespondidasHoje = $questoesRespondidasHoje->count();
+        $qtdQuestoesAcertosHoje = $questoesRespondidasHoje->where('ultima_resposta_acertou', true)->count();
+        $respostaFlash = session('questao_respondida');
         $bancaNomeBusca = $objetivo?->banca?->nome ?? 'concurso';
         $termoBusca = $conhecimento->titulo;
     @endphp
@@ -20,7 +24,7 @@
     <div class="space-y-6">
         <!-- Barra Superior da Sala de Estudos -->
         <div
-            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div class="space-y-1 min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <a href="{{ route('dashboard') }}" class="hover:text-blue-600 dark:hover:text-blue-400 transition">Hoje</a>
@@ -54,9 +58,9 @@
 
             <!-- Cronômetro Integrado -->
             <div
-                class="flex flex-wrap items-center gap-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 shrink-0">
+                class="w-full lg:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-3.5 py-2 shrink-0">
                 <select id="timer-modo" onchange="mudarModoTimer()"
-                    class="text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 font-medium focus:border-blue-500 outline-none">
+                    class="w-full sm:w-auto text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 font-medium focus:border-blue-500 outline-none">
                     @if ($minutosUrl)
                         <option value="url">Contagem {{ $minutosUrl }} min</option>
                     @endif
@@ -66,26 +70,26 @@
                 </select>
 
                 <div id="timer-display"
-                    class="font-mono text-xl sm:text-2xl font-bold tracking-wider text-blue-600 dark:text-blue-400 px-1.5 tabular-nums">
+                    class="text-center font-mono text-xl sm:text-2xl font-bold tracking-wider text-blue-600 dark:text-blue-400 px-1.5 tabular-nums">
                     00:00:00
                 </div>
 
-                <div class="flex items-center gap-1.5">
+                <div class="w-full sm:w-auto flex flex-wrap items-center justify-center gap-1.5">
                     <button type="button" id="btn-timer-retomar" onclick="retomarSessaoInterrompida()"
-                        class="hidden px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition shadow-sm">
+                        class="hidden flex-1 sm:flex-none px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition shadow-sm">
                         Retomar
                     </button>
                     <button type="button" id="btn-timer-toggle" onclick="toggleTimer()"
-                        class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
+                        class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
                         Iniciar
                     </button>
                     <button type="button" onclick="resetarTimer()" title="Zerar cronômetro"
-                        class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        class="flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                         Zerar
                     </button>
                     <button type="button" id="btn-timer-autostart" onclick="toggleAutoStartTimer()"
                         title="Iniciar cronômetro automaticamente ao entrar na sala"
-                        class="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition">
+                        class="flex-1 sm:flex-none px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition">
                         Auto
                     </button>
                 </div>
@@ -102,32 +106,25 @@
             </div>
         </details>
 
-        @if (session('erro_questao'))
-            <div
-                class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300 text-sm">
-                {{ session('erro_questao') }}
-            </div>
-        @endif
-
         <!-- Grid Principal: Área de Estudo (Esquerda) + Fechamento da Sessão (Direita) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
             <!-- Coluna Esquerda (8 colunas): Abas de Conteúdo -->
             <div class="lg:col-span-8 space-y-4">
                 <!-- Navegação das Abas -->
-                <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 overflow-x-auto">
                     <button type="button" onclick="abrirAba('aba-material')" id="tab-aba-material"
-                        class="aba-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white transition shadow-sm">
+                        class="aba-btn shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white transition shadow-sm">
                         <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
                         <span>Roteiro, Links &amp; Resumo</span>
                     </button>
                     <button type="button" onclick="abrirAba('aba-flashcards')" id="tab-aba-flashcards"
-                        class="aba-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                        class="aba-btn shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
                         <i data-lucide="layers" class="w-3.5 h-3.5"></i>
                         <span>Flashcards (<span id="count-flashcards-aba">{{ $conhecimento->flashcards->count() }}</span>)</span>
                     </button>
                     <button type="button" onclick="abrirAba('aba-questoes')" id="tab-aba-questoes"
-                        class="aba-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                        class="aba-btn shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
                         <i data-lucide="circle-help" class="w-3.5 h-3.5"></i>
                         <span>Questões ({{ $conhecimento->questoes->count() }})</span>
                     </button>
@@ -413,20 +410,26 @@
                                 {{ $conhecimento->questoes->count() }} {{ $conhecimento->questoes->count() === 1 ? 'questão disponível' : 'questões disponíveis' }}
                             </span>
                             <span id="resumo-questoes-sessao" class="font-mono text-slate-500 dark:text-slate-400">
-                                Nesta sessão: 0 respondidas · 0 acertos
+                                Hoje: {{ $qtdQuestoesRespondidasHoje }} respondidas · {{ $qtdQuestoesAcertosHoje }} acertos
                             </span>
                         </div>
                     @endif
 
                     @forelse ($conhecimento->questoes as $indiceQ => $questao)
+                        @php
+                            $respondidaHoje = $questao->ultima_resposta_em?->isToday() ?? false;
+                            $marcadaHoje = strtoupper((string) $questao->ultima_resposta_marcada);
+                            $gabaritoHoje = strtoupper((string) $questao->gabarito);
+                            $temFeedbackFlash = is_array($respostaFlash) && (int) ($respostaFlash['id'] ?? 0) === $questao->id;
+                        @endphp
                         <article id="questao-card-{{ $questao->id }}"
-                            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
+                            class="bg-white border {{ $respondidaHoje ? ($questao->ultima_resposta_acertou ? 'border-emerald-300 dark:border-emerald-700' : 'border-rose-300 dark:border-rose-700') : 'border-slate-200/90 dark:border-slate-800' }} dark:bg-slate-900 rounded-xl p-4 sm:p-5 shadow-sm space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
                                 <span class="font-semibold text-slate-700 dark:text-slate-200">
                                     Q{{ $indiceQ + 1 }} · {{ $questao->banca?->nome ?? 'Geral' }}@if ($questao->ano) · {{ $questao->ano }}@endif
                                 </span>
                                 <span id="questao-stats-{{ $questao->id }}">
-                                    Resolvida {{ $questao->vezes_resolvidas }}x
+                                    Resolvida {{ $questao->vezes_resolvidas }}x{{ $respondidaHoje ? ' · Hoje' : '' }}
                                 </span>
                             </div>
 
@@ -450,8 +453,8 @@
                                     @foreach ($questao->alternativas_exibicao ?? [] as $alternativa)
                                         @php $letraUpper = $alternativa['chave']; @endphp
                                         <label data-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}" data-visual="{{ $alternativa['visual'] }}"
-                                            class="alternativa-label flex items-start gap-3 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition text-sm">
-                                            <input type="radio" name="marcada" value="{{ $letraUpper }}" required
+                                            class="alternativa-label flex items-start gap-3 p-3 rounded-lg border {{ $respondidaHoje && $letraUpper === $gabaritoHoje ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/15' : ($respondidaHoje && $letraUpper === $marcadaHoje ? 'border-rose-500 bg-rose-50 dark:bg-rose-500/15' : 'border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40') }} {{ $respondidaHoje ? 'cursor-default' : 'cursor-pointer' }} transition text-sm">
+                                            <input type="radio" name="marcada" value="{{ $letraUpper }}" required @checked($respondidaHoje && $letraUpper === $marcadaHoje) @disabled($respondidaHoje)
                                                 class="mt-0.5 text-blue-600 focus:ring-blue-500">
                                             <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
                                                 {{ $alternativa['visual'] }}
@@ -462,12 +465,20 @@
                                 </div>
 
                                 <!-- Feedback imediato da questão -->
-                                <div id="questao-feedback-{{ $questao->id }}" class="hidden rounded-xl p-4 text-xs space-y-2"></div>
+                                <div id="questao-feedback-{{ $questao->id }}"
+                                    class="{{ $temFeedbackFlash ? '' : 'hidden' }} rounded-xl p-4 text-xs space-y-2 {{ $temFeedbackFlash && ($respostaFlash['acertou'] ?? false) ? 'border bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300' : 'border bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300' }}">
+                                    @if ($temFeedbackFlash)
+                                        <p class="font-semibold">{{ $respostaFlash['mensagem'] ?? (($respostaFlash['acertou'] ?? false) ? 'Resposta registrada.' : 'Resposta registrada com erro.') }}</p>
+                                        @if (! empty($respostaFlash['comentario']))
+                                            <p class="text-slate-700 dark:text-slate-200 leading-relaxed pt-1 border-t border-current/15"><strong>Comentário:</strong> {{ $respostaFlash['comentario'] }}</p>
+                                        @endif
+                                    @endif
+                                </div>
 
                                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                                     <div class="flex items-center gap-2 text-xs">
                                         <span class="text-slate-500 dark:text-slate-400">Se errar:</span>
-                                        <select name="causa_raiz"
+                                            <select name="causa_raiz" @disabled($respondidaHoje)
                                             class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 text-xs focus:border-blue-500 outline-none">
                                             @foreach ($causasErro as $causa)
                                                 <option value="{{ $causa->value }}">{{ $causa->label() }}</option>
@@ -475,9 +486,9 @@
                                         </select>
                                     </div>
 
-                                    <button type="submit" id="btn-responder-{{ $questao->id }}"
+                                    <button type="submit" id="btn-responder-{{ $questao->id }}" @disabled($respondidaHoje)
                                         class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
-                                        Responder
+                                        {{ $respondidaHoje ? 'Respondida hoje' : 'Responder' }}
                                     </button>
                                 </div>
                             </form>
@@ -639,6 +650,7 @@
         const CSRF_TOKEN = @json(csrf_token());
         const CONHECIMENTO_ID = {{ $conhecimento->id }};
         const STORAGE_KEY = 'hipomnema_timer_' + CONHECIMENTO_ID;
+        const INTERRUPTED_SESSIONS_KEY = 'hipomnema_interrupted_sessions';
         const AUTOSTART_KEY = 'hipomnema_timer_autostart';
         const TAB_STORAGE_KEY = 'hipomnema_tab_' + CONHECIMENTO_ID;
         const MINUTOS_URL = @json($minutosUrl);
@@ -668,14 +680,45 @@
         });
 
         function persistirEstadoTimer() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            const estado = {
                 conhecimento_id: CONHECIMENTO_ID,
                 accumulated_seconds: timerState.accumulated_seconds,
                 last_tick_timestamp: timerState.last_tick_timestamp,
                 status: timerState.status,
                 modo: timerState.modo,
                 alvoSeg: timerState.alvoSeg
-            }));
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+
+            if (timerState.status === 'running' || timerState.accumulated_seconds > 0) {
+                registrarSessaoInterrompida(estado);
+            }
+        }
+
+        function lerSessoesInterrompidas() {
+            try {
+                const sessoes = JSON.parse(localStorage.getItem(INTERRUPTED_SESSIONS_KEY) || '{}');
+                return sessoes && typeof sessoes === 'object' ? sessoes : {};
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function registrarSessaoInterrompida(estado) {
+            const sessoes = lerSessoesInterrompidas();
+            sessoes[String(CONHECIMENTO_ID)] = {
+                ...estado,
+                titulo: @json($conhecimento->titulo),
+                url: @json(route('estudar.show', $conhecimento)),
+                salvo_em: Date.now()
+            };
+            localStorage.setItem(INTERRUPTED_SESSIONS_KEY, JSON.stringify(sessoes));
+        }
+
+        function removerSessaoInterrompida() {
+            const sessoes = lerSessoesInterrompidas();
+            delete sessoes[String(CONHECIMENTO_ID)];
+            localStorage.setItem(INTERRUPTED_SESSIONS_KEY, JSON.stringify(sessoes));
         }
 
         const temSessaoSalva = rawSavedTimer
@@ -903,6 +946,7 @@
             };
             minutosEditadosManualmente = false;
             localStorage.removeItem(STORAGE_KEY);
+            removerSessaoInterrompida();
             atualizarTelaTimer();
         }
 
@@ -926,6 +970,7 @@
 
         function limparTimerAoSalvar() {
             localStorage.removeItem(STORAGE_KEY);
+            removerSessaoInterrompida();
         }
 
         const selectModo = document.getElementById('timer-modo');
@@ -1239,8 +1284,8 @@
         // ==============================
         // 5. ABA 3: QUESTÕES COM FEEDBACK IMEDIATO
         // ==============================
-        let questoesRespondidasSessao = 0;
-        let questoesAcertosSessao = 0;
+        let questoesRespondidasSessao = {{ $qtdQuestoesRespondidasHoje }};
+        let questoesAcertosSessao = {{ $qtdQuestoesAcertosHoje }};
 
         async function responderQuestaoAjax(e, questaoId) {
             e.preventDefault();
@@ -1310,11 +1355,14 @@
             fb.innerHTML = htmlFeedback;
             fb.classList.remove('hidden');
 
-            document.getElementById('questao-stats-' + questaoId).textContent = `Resolvida ${data.vezes_resolvidas}x`;
+            document.getElementById('questao-stats-' + questaoId).textContent = `Resolvida ${data.vezes_resolvidas}x · Hoje`;
+
+            form.querySelectorAll('input, select').forEach(el => el.disabled = true);
+            btn.textContent = 'Respondida hoje';
 
             const resumoEl = document.getElementById('resumo-questoes-sessao');
             if (resumoEl) {
-                resumoEl.textContent = `Nesta sessão: ${questoesRespondidasSessao} respondidas · ${questoesAcertosSessao} acertos`;
+                resumoEl.textContent = `Hoje: ${questoesRespondidasSessao} respondidas · ${questoesAcertosSessao} acertos`;
             }
 
             // Atualizar badge de domínio e lista de erros na lateral se errou
@@ -1335,8 +1383,8 @@
                 }
             }
 
-            btn.disabled = false;
-            btn.textContent = 'Responder novamente';
+            btn.disabled = true;
+            btn.textContent = 'Respondida hoje';
             return false;
         }
 

@@ -13,6 +13,7 @@ use App\Models\ObjetivoItem;
 use App\Models\Questao;
 use App\Models\RegistroErro;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class EstudoFluxoTest extends TestCase
@@ -151,16 +152,31 @@ class EstudoFluxoTest extends TestCase
         $this->postJson(route('questoes.responder', $questao), [
             'marcada'    => 'A',
             'causa_raiz' => 'LACUNA_TEORICA',
+            // A é exibida visualmente como B e B como A nesta tentativa.
+            'mapa_visual' => json_encode(['A' => 'B', 'B' => 'A']),
         ])
             ->assertOk()
             ->assertJsonPath('acertou', false)
             ->assertJsonPath('gabarito', 'B')
+            ->assertJsonPath('gabarito_visual', 'A')
+            ->assertJsonPath('marcada_visual', 'B')
+            ->assertJsonPath('respondida_hoje', true)
             ->assertJsonPath('intervalo_dias', 1)
             ->assertJsonPath('erro.causa_label', 'Lacuna Teórica');
+
+        // A sala reaberta no mesmo dia preserva contador e estado visual da questão.
+        $this->get(route('estudar.show', $topico))
+            ->assertOk()
+            ->assertSee('Hoje: 1 respondidas · 0 acertos')
+            ->assertSee('Respondida hoje')
+            ->assertSee('Resolvida 1x · Hoje');
 
         $this->assertTrue(
             RegistroErro::where('questao_id', $questao->id)->where('superado', false)->exists()
         );
+        $this->assertTrue($questao->fresh()->ultima_resposta_em?->isToday());
+        $this->assertSame('A', $questao->fresh()->ultima_resposta_marcada);
+        $this->assertFalse($questao->fresh()->ultima_resposta_acertou);
     }
 
     public function test_ciclo_store_e_reiniciar_volta_funcionam(): void
@@ -376,6 +392,9 @@ class EstudoFluxoTest extends TestCase
 
         $this->assertLessThanOrEqual(3, $sub1->fresh()->intervalo_dias);
         $this->assertSame(1, $q1->fresh()->vezes_acertadas);
+        $this->assertTrue($q1->fresh()->ultima_resposta_em?->isToday());
+        $this->assertSame('A', $q1->fresh()->ultima_resposta_marcada);
+        $this->assertTrue($q1->fresh()->ultima_resposta_acertou);
 
         // Erro na Arena registra no Caderno de Erros e rebaixa para D1
         $this->postJson(route('pratica.responder'), [
@@ -389,6 +408,7 @@ class EstudoFluxoTest extends TestCase
             ->assertJsonPath('intervalo_dias', 1);
 
         $this->assertTrue(RegistroErro::where('questao_id', $q2->id)->where('superado', false)->exists());
+        $this->assertFalse($q2->fresh()->ultima_resposta_acertou);
     }
 
     public function test_importacao_json_sem_resumo_nao_sobrescreve_resumo_autoral_e_sala_exibe_guia_e_timer(): void
@@ -426,7 +446,7 @@ class EstudoFluxoTest extends TestCase
     {
         $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
 
-        for ($i = 1; $i <= 10; $i++) {
+        for ($i = 1; $i <= 11; $i++) {
             Conhecimento::create([
                 'parent_id'       => $pai->id,
                 'titulo'          => "Subtema Backlog {$i}",
@@ -437,24 +457,38 @@ class EstudoFluxoTest extends TestCase
         }
 
         // Modo dia_livre: teto de 8 revisões e indicador de drenagem
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        Cache::forget("revisoes_redistribuidas_{$objetivo->id}_dia_livre_" . today()->toDateString());
+        Cache::forget("revisoes_redistribuidas_{$objetivo->id}_dia_trabalho_" . today()->toDateString());
+
         $this->post(route('dashboard.modo-carga'), ['modo_carga' => 'dia_livre'])
             ->assertRedirect();
 
         $respLivre = $this->get(route('dashboard'));
         $respLivre->assertOk()
             ->assertSee('8/8')
+            ->assertSee('8/8 · 3 redistribuídas para os próximos dias')
             ->assertSee('no modo Manhã + Tarde');
         $this->assertCount(8, $respLivre->viewData('revisoesPendentes'));
+        $this->assertSame(8, $respLivre->viewData('resumo')['revisoes_hoje']);
+        $this->assertSame(3, $respLivre->viewData('resumo')['revisoes_redistribuidas']);
+        $this->assertSame(8, $respLivre->viewData('resumo')['tarefas_hoje']);
+        $idsLivre = $respLivre->viewData('revisoesPendentes')->pluck('id')->all();
 
-        // Modo dia_trabalho: teto de 3 revisões críticas e oculta tópicos novos D0
+        // Modo dia_trabalho: as 3 primeiras da mesma ordenação determinística
         $this->post(route('dashboard.modo-carga'), ['modo_carga' => 'dia_trabalho'])
             ->assertRedirect();
 
         $respTrabalho = $this->get(route('dashboard'));
         $respTrabalho->assertOk()
             ->assertSee('3/3')
+            ->assertSee('3/3 · 8 adiadas para os próximos dias')
             ->assertSee('no modo Dia de Trabalho')
             ->assertSee('Modo Dia de Trabalho ativo');
         $this->assertCount(3, $respTrabalho->viewData('revisoesPendentes'));
+        $this->assertSame(3, $respTrabalho->viewData('resumo')['revisoes_hoje']);
+        $this->assertSame(8, $respTrabalho->viewData('resumo')['revisoes_redistribuidas']);
+        $this->assertSame(3, $respTrabalho->viewData('resumo')['tarefas_hoje']);
+        $this->assertSame(array_slice($idsLivre, 0, 3), $respTrabalho->viewData('revisoesPendentes')->pluck('id')->all());
     }
 }

@@ -70,6 +70,21 @@
             </div>
         </div>
 
+        <section id="sessoes-interrompidas" class="hidden rounded-2xl border border-amber-200 bg-amber-50/80 p-4 shadow-sm dark:border-amber-800/60 dark:bg-amber-950/25">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-start gap-3 min-w-0">
+                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+                        <i data-lucide="pause-circle" class="h-4 w-4"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <p class="text-sm font-semibold text-amber-900 dark:text-amber-200">Sessão em andamento</p>
+                        <p class="text-xs text-amber-800/80 dark:text-amber-300/80">Você pode continuar de onde parou.</p>
+                    </div>
+                </div>
+                <div id="sessoes-interrompidas-lista" class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[260px]"></div>
+            </div>
+        </section>
+
         <!-- Linha do tempo da semana (noção de dias e hoje) -->
         <section
             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-5 py-4 shadow-sm space-y-3">
@@ -351,17 +366,22 @@
                         </div>
                         @php
                             $nomeModo = ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'Dia de Trabalho' : 'Manhã + Tarde';
+                            $subtituloRevisoes = $revisoesPendentes->count() . '/' . ($limiteRevisoes ?? 8);
+                            if (($resumo['revisoes_redistribuidas'] ?? 0) > 0) {
+                                $subtituloRevisoes .= ' · ' . $resumo['revisoes_redistribuidas'] . ' ' . (($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas') . ' para os próximos dias';
+                            }
+                            $subtituloRevisoes .= ' · zera em ' . ($diasParaZerar ?? 1) . ' ' . (($diasParaZerar ?? 1) === 1 ? 'dia' : 'dias') . ' no modo ' . $nomeModo;
                         @endphp
                         <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                             @if (($resumo['revisoes_hoje'] ?? 0) > 0)
-                                {{ $resumo['revisoes_hoje'] }} {{ $resumo['revisoes_hoje'] === 1 ? 'subtema' : 'subtemas' }} na fila · zera em {{ $diasParaZerar ?? 1 }} {{ ($diasParaZerar ?? 1) === 1 ? 'dia' : 'dias' }} no modo {{ $nomeModo }}
+                                {{ $subtituloRevisoes }}
                             @else
                                 0 subtemas na fila · backlog zerado
                             @endif
                         </p>
                     </div>
 
-                    @if ($resumo['revisoes_hoje'] > 3)
+                    @if (($resumo['revisoes_redistribuidas'] ?? 0) > 0)
                         <form action="{{ route('revisoes.redistribuir') }}" method="POST">
                             @csrf
                             <button type="submit"
@@ -488,4 +508,42 @@
     </div>
     @include('partials.modal-ciclo')
     @include('partials.modal-nome', ['nomeEstudante' => $nomeEstudante])
+
+    <script>
+        (function () {
+            const chave = 'hipomnema_interrupted_sessions';
+            const bloco = document.getElementById('sessoes-interrompidas');
+            const lista = document.getElementById('sessoes-interrompidas-lista');
+            if (!bloco || !lista) return;
+
+            let sessoes = {};
+            try {
+                sessoes = JSON.parse(localStorage.getItem(chave) || '{}');
+            } catch (_) {
+                sessoes = {};
+            }
+
+            const itens = Object.values(sessoes).filter(sessao => sessao && sessao.url && sessao.titulo);
+            if (itens.length === 0) return;
+
+            const formatarTempo = segundos => {
+                const total = Math.max(0, Number(segundos) || 0);
+                const horas = Math.floor(total / 3600);
+                const minutos = Math.floor((total % 3600) / 60);
+                const segundosRestantes = total % 60;
+                return [horas, minutos, segundosRestantes].map((valor, indice) =>
+                    indice === 0 ? String(valor).padStart(2, '0') : String(valor).padStart(2, '0')
+                ).join(':');
+            };
+
+            itens.forEach(sessao => {
+                const link = document.createElement('a');
+                link.href = sessao.url;
+                link.className = 'flex min-w-0 items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs shadow-sm transition hover:border-amber-400 hover:bg-amber-50 dark:border-amber-800/60 dark:bg-slate-900 dark:hover:bg-amber-950/30';
+                link.innerHTML = `<span class="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-100">${String(sessao.titulo).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}</span><span class="shrink-0 font-mono text-amber-700 dark:text-amber-300">Continuar · ${formatarTempo(sessao.accumulated_seconds)}</span>`;
+                lista.appendChild(link);
+            });
+            bloco.classList.remove('hidden');
+        })();
+    </script>
 @endsection

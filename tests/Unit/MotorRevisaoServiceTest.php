@@ -348,7 +348,7 @@ class MotorRevisaoServiceTest extends TestCase
         $dataOriginalA = $a->proxima_revisao->toDateString();
         $dataOriginalB = $b->proxima_revisao->toDateString();
 
-        $resultado = $this->motor->redistribuirRevisoesAcumuladas($objetivo);
+        $resultado = $this->motor->redistribuirRevisoesAcumuladas($objetivo, 3, 'dia_trabalho');
         $this->assertGreaterThan(0, $resultado['redistribuidas']);
 
         $this->assertSame($dataOriginalA, $a->fresh()->proxima_revisao?->toDateString());

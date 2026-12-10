@@ -243,7 +243,7 @@ class MotorRevisaoService
 
     /**
      * Ordena revisões vencidas de forma determinística conforme RN06:
-     * 1. erros_pendentes_count DESC
+     * 1. existência de erros_pendentes_count (com erro antes de sem erro)
      * 2. atraso relativo (dias_atraso / max(1, intervalo_dias)) DESC
      * 3. peso no objetivo ativo DESC
      * 4. conhecimentos.id ASC
@@ -262,10 +262,10 @@ class MotorRevisaoService
         $itens = $acumuladas->all();
 
         usort($itens, static function (Conhecimento $a, Conhecimento $b) use ($hoje, $pesos): int {
-            $errosA = (int) ($a->erros_pendentes_count ?? 0);
-            $errosB = (int) ($b->erros_pendentes_count ?? 0);
-            if ($errosA !== $errosB) {
-                return $errosB <=> $errosA;
+            $temErrosA = (int) ($a->erros_pendentes_count ?? 0) > 0;
+            $temErrosB = (int) ($b->erros_pendentes_count ?? 0) > 0;
+            if ($temErrosA !== $temErrosB) {
+                return $temErrosB <=> $temErrosA;
             }
 
             $diasAtrasoA = $a->proxima_revisao
@@ -300,9 +300,19 @@ class MotorRevisaoService
      *
      * @return array{redistribuidas: int, hoje: int, dias: int, ate: ?string}
      */
-    public function redistribuirRevisoesAcumuladas(?Objetivo $objetivo = null): array
+    public function redistribuirRevisoesAcumuladas(?Objetivo $objetivo = null, ?int $tetoHoje = null, string $modoCarga = 'dia_livre'): array
     {
         $hoje = today();
+        $modoCarga = in_array($modoCarga, ['dia_livre', 'dia_trabalho'], true) ? $modoCarga : 'dia_livre';
+        $tetoHoje = $tetoHoje === null
+            ? $this->limiteRevisoes($modoCarga)
+            : max(1, $tetoHoje);
+
+        // Cada modo possui um plano independente. Sempre invalida o plano
+        // anterior antes de recalcular para não reutilizar a fila de outro
+        // teto dentro do mesmo dia.
+        $chavePlano = $this->chavePlanoRedistribuicao($objetivo, $hoje, $modoCarga);
+        Cache::forget($chavePlano);
 
         $acumuladas = Conhecimento::withCount([
             'erros as erros_pendentes_count' => fn ($q) => $q->where('superado', false),
@@ -310,8 +320,14 @@ class MotorRevisaoService
             ->revisaoVencida()
             ->get();
 
-        if ($acumuladas->count() <= 3) {
-            Cache::forget($this->chavePlanoRedistribuicao($objetivo, $hoje));
+        $filaOrdenada = $this->ordenarRevisoesAtrasadas($acumuladas, $objetivo, $hoje)->values();
+
+        if ($acumuladas->count() <= $tetoHoje) {
+            Cache::put(
+                $chavePlano,
+                $filaOrdenada->pluck('id')->all(),
+                $hoje->copy()->endOfDay()
+            );
 
             return [
                 'redistribuidas' => 0,
@@ -323,9 +339,9 @@ class MotorRevisaoService
 
         $janelaDias = $this->calcularJanelaRedistribuicao($objetivo, $hoje);
 
-        $fila = $this->ordenarRevisoesAtrasadas($acumuladas, $objetivo, $hoje)->all();
+        $fila = $filaOrdenada->all();
 
-        $capacidades = $this->calcularCapacidadesDiarias($objetivo, $hoje, $janelaDias, count($fila));
+        $capacidades = $this->calcularCapacidadesDiarias($objetivo, $hoje, $janelaDias, count($fila), $tetoHoje);
 
         $agendamentos = [];
         $diasUsados = 0;
@@ -338,23 +354,14 @@ class MotorRevisaoService
             }
 
             $dataAlvo = $hoje->copy()->addDays($offset);
-            $disciplinasDoDia = [];
             $qtdDia = 0;
 
             while ($qtdDia < $vagas && $fila !== []) {
-                $escolhidoIdx = 0;
-                foreach ($fila as $idx => $candidato) {
-                    if (! in_array($candidato->parent_id, $disciplinasDoDia, true)) {
-                        $escolhidoIdx = $idx;
-                        break;
-                    }
-                }
-
-                $escolhido = $fila[$escolhidoIdx];
-                array_splice($fila, $escolhidoIdx, 1);
+                // A fila global já está ordenada; manter o consumo sequencial
+                // garante que dia_trabalho seja sempre o prefixo de dia_livre.
+                $escolhido = array_shift($fila);
 
                 $agendamentos[] = [$escolhido, $dataAlvo];
-                $disciplinasDoDia[] = $escolhido->parent_id;
                 $qtdDia++;
             }
 
@@ -376,13 +383,13 @@ class MotorRevisaoService
         }
 
         Cache::put(
-            $this->chavePlanoRedistribuicao($objetivo, $hoje),
+            $chavePlano,
             $planoHoje,
             $hoje->copy()->endOfDay()
         );
 
         return [
-            'redistribuidas' => count($agendamentos),
+            'redistribuidas' => max(0, count($agendamentos) - $revisoesHoje),
             'hoje'           => $revisoesHoje,
             'dias'           => $diasUsados,
             'ate'            => $ultimaData->format('d/m'),
@@ -392,17 +399,22 @@ class MotorRevisaoService
     /**
      * @return array<int, int>|null
      */
-    public function planoHojeRedistribuido(?Objetivo $objetivo = null, ?Carbon $hoje = null): ?array
+    public function planoHojeRedistribuido(?Objetivo $objetivo = null, ?Carbon $hoje = null, string $modoCarga = 'dia_livre'): ?array
     {
         $hoje = $hoje ?? today();
-        $plano = Cache::get($this->chavePlanoRedistribuicao($objetivo, $hoje));
+        $plano = Cache::get($this->chavePlanoRedistribuicao($objetivo, $hoje, $modoCarga));
 
         return is_array($plano) ? $plano : null;
     }
 
-    private function chavePlanoRedistribuicao(?Objetivo $objetivo, Carbon $hoje): string
+    public function limiteRevisoes(string $modoCarga): int
     {
-        return sprintf('revisoes_plano:%d:%s', $objetivo?->id ?? 0, $hoje->toDateString());
+        return $modoCarga === 'dia_trabalho' ? 3 : 8;
+    }
+
+    private function chavePlanoRedistribuicao(?Objetivo $objetivo, Carbon $hoje, string $modoCarga = 'dia_livre'): string
+    {
+        return sprintf('revisoes_redistribuidas_%d_%s_%s', $objetivo?->id ?? 0, $modoCarga, $hoje->toDateString());
     }
 
     private function calcularJanelaRedistribuicao(?Objetivo $objetivo, Carbon $hoje): int
@@ -423,7 +435,7 @@ class MotorRevisaoService
     /**
      * @return array<int, int>
      */
-    private function calcularCapacidadesDiarias(?Objetivo $objetivo, Carbon $hoje, int $janelaDias, int $totalRevisoes): array
+    private function calcularCapacidadesDiarias(?Objetivo $objetivo, Carbon $hoje, int $janelaDias, int $totalRevisoes, int $tetoHoje): array
     {
         $fim = $hoje->copy()->addDays($janelaDias - 1);
 
@@ -450,6 +462,10 @@ class MotorRevisaoService
         for ($offset = 0; $offset < $janelaDias; $offset++) {
             $chave = $hoje->copy()->addDays($offset)->toDateString();
             $novos = (int) ($novosPorDia[$chave] ?? 0);
+            if ($offset === 0) {
+                $capacidades[$offset] = $tetoHoje;
+                continue;
+            }
             $base = match (true) {
                 $novos === 0 => 4,
                 $novos === 1 => 3,

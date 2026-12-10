@@ -34,16 +34,16 @@ class DashboardController extends Controller
             $modoCarga = 'dia_livre';
         }
 
-        $limiteRevisoes = $modoCarga === 'dia_trabalho' ? 3 : 8;
+        $limiteRevisoes = $diagnostico->limiteRevisoes($modoCarga);
 
         $objetivo = Objetivo::with(['banca', 'cicloBlocos.conhecimento.pai'])
             ->where('ativo', true)
             ->first();
 
-        $resumo     = $diagnostico->resumoDashboard($objetivo);
+        $resumo     = $diagnostico->resumoDashboard($objetivo, $modoCarga);
         $metricas = $diagnostico->metricasEdital($objetivo);
         $blocoAtual = $objetivo ? $ciclo->blocoAtual($objetivo) : null;
-        $backlogTotal = (int) $resumo['revisoes_hoje'];
+        $backlogTotal = (int) ($resumo['revisoes_vencidas'] ?? $resumo['revisoes_hoje']);
         $diasParaZerar = $backlogTotal > 0 ? (int) ceil($backlogTotal / $limiteRevisoes) : 0;
 
         // Percentuais para a barra de cobertura do edital (RN07: apenas nós-folha)
@@ -228,7 +228,9 @@ class DashboardController extends Controller
     public function redistribuirRevisoes(MotorRevisaoService $motor): RedirectResponse
     {
         $objetivo = Objetivo::where('ativo', true)->first();
-        $resultado = $motor->redistribuirRevisoesAcumuladas($objetivo);
+        $modoCarga = session('modo_carga_diaria', 'dia_livre');
+        $tetoHoje = $motor->limiteRevisoes($modoCarga);
+        $resultado = $motor->redistribuirRevisoesAcumuladas($objetivo, $tetoHoje, $modoCarga);
 
         if ($resultado['redistribuidas'] === 0) {
             return back()->with('sucesso', 'As revisões já estão equilibradas.');
