@@ -304,7 +304,7 @@ class MotorRevisaoServiceTest extends TestCase
             'intervalo_dias'  => 1,
             'proxima_revisao' => today()->subDays(2),
         ]);
-        // Tópico B: 1 erro pendente, atraso 1d, intervalo 7 (atraso relativo = 0.14), peso 1 -> deve vir 1º (tem erro)
+        // Tópico B: 1 erro pendente, atraso 1d, intervalo 7 (atraso relativo = 0.14), peso 1
         $b = $this->criarTopico([
             'titulo'          => 'Tópico B',
             'estado_dominio'  => EstadoDominio::CONSOLIDADO,
@@ -342,7 +342,9 @@ class MotorRevisaoServiceTest extends TestCase
         ])->whereIn('id', [$a->id, $b->id, $c->id, $d->id])->get();
 
         $ordenados = $this->motor->ordenarRevisoesAtrasadas($colecao, $objetivo);
-        $this->assertSame([$b->id, $c->id, $a->id, $d->id], $ordenados->pluck('id')->all());
+        // O atraso absoluto é a prioridade principal; erros só desempata tópicos
+        // com a mesma quantidade de dias em atraso.
+        $this->assertSame([$c->id, $a->id, $d->id, $b->id], $ordenados->pluck('id')->all());
 
         // Redistribuir nunca deve sobrescrever proxima_revisao no banco
         $dataOriginalA = $a->proxima_revisao->toDateString();
