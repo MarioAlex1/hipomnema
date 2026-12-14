@@ -138,7 +138,7 @@
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 @foreach ($conhecimento->filhos as $filho)
-                                    <a href="{{ route('estudar.show', array_filter(['conhecimento' => $filho->id, 'ciclo_bloco_id' => $blocoCiclo?->id, 'minutos' => $minutosUrl, 'modo' => $modoUrl])) }}"
+                                    <a href="{{ route('estudar.show', array_filter(['conhecimento' => $filho->id, 'ciclo_bloco_id' => $blocoCiclo?->id, 'minutos' => $ehContexto && $blocoCiclo ? $minutosRestantes : $minutosUrl, 'modo' => $modoUrl])) }}"
                                         class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500/60 bg-slate-50/70 dark:bg-slate-950/60 transition text-xs">
                                         <span class="font-medium text-slate-800 dark:text-slate-200 truncate">{{ $filho->titulo }}</span>
                                         <span class="shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-full {{ $filho->estado_dominio->badgeClasses() }}">
@@ -572,8 +572,22 @@
                 </section>
                 @else
                     <section class="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
-                        <h2 class="font-bold text-sm text-slate-900 dark:text-slate-100">Escolha um subtema</h2>
-                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">O registro da sessão acontece no subtema, depois do contexto.</p>
+                        <h2 class="font-bold text-sm text-slate-900 dark:text-slate-100">Concluir contexto</h2>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Use até {{ $minutosContexto }} minutos para entender o tema geral. O restante será reservado ao subtema.</p>
+                        <form action="{{ route('praticas.store') }}" method="POST" onsubmit="limparTimerAoSalvar()" class="mt-4 space-y-3">
+                            @csrf
+                            <input type="hidden" name="conhecimento_id" value="{{ $conhecimento->id }}">
+                            @if ($blocoCiclo)<input type="hidden" name="ciclo_bloco_id" value="{{ $blocoCiclo->id }}">@endif
+                            <input type="hidden" name="tipo" value="TEORIA">
+                            <input type="hidden" name="contexto" value="1">
+                            <input type="hidden" name="total_questoes" value="0">
+                            <input type="hidden" name="acertos" value="0">
+                            <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Minutos de contexto
+                                <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="{{ $minutosContexto }}" min="1" max="{{ $minutosContexto }}" required
+                                    class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-mono font-bold">
+                            </label>
+                            <button type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 text-xs font-bold">Concluir contexto e aprofundar</button>
+                        </form>
                     </section>
                 @endif
 
@@ -651,7 +665,8 @@
     <script>
         const CSRF_TOKEN = @json(csrf_token());
         const CONHECIMENTO_ID = {{ $conhecimento->id }};
-        const STORAGE_KEY = 'hipomnema_timer_' + CONHECIMENTO_ID;
+        const CICLO_BLOCO_ID = @json($blocoCiclo?->id);
+        const STORAGE_KEY = 'hipomnema_timer_' + (CICLO_BLOCO_ID || CONHECIMENTO_ID);
         const INTERRUPTED_SESSIONS_KEY = 'hipomnema_interrupted_sessions';
         const AUTOSTART_KEY = 'hipomnema_timer_autostart';
         const TAB_STORAGE_KEY = 'hipomnema_tab_' + CONHECIMENTO_ID;
@@ -741,8 +756,8 @@
                 accumulated_seconds: segundosRestaurados,
                 last_tick_timestamp: Date.now(),
                 status: 'paused',
-                modo: rawSavedTimer.modo || (MINUTOS_URL ? 'url' : 'livre'),
-                alvoSeg: rawSavedTimer.alvoSeg || (MINUTOS_URL ? MINUTOS_URL * 60 : null)
+                modo: MINUTOS_URL ? 'url' : (rawSavedTimer.modo || 'livre'),
+                alvoSeg: MINUTOS_URL ? MINUTOS_URL * 60 : (rawSavedTimer.alvoSeg || null)
             };
 
             if (foiInterrompida) {

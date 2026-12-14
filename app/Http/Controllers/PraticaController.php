@@ -25,13 +25,18 @@ class PraticaController extends Controller
             'acertos'          => ['required', 'integer', 'min:0', 'lte:total_questoes'],
             'minutos_liquidos' => ['required', 'integer', 'min:1'],
             'data_pratica'     => ['nullable', 'date'],
+            'contexto'         => ['nullable', 'boolean'],
         ]);
 
         $dados['data_pratica'] ??= today()->toDateString();
+        $contexto = (bool) ($dados['contexto'] ?? false);
+        $blocoIdRegistrado = null;
 
-        DB::transaction(function () use ($dados, $motor, $ciclo): void {
+        DB::transaction(function () use ($dados, $motor, $ciclo, &$blocoIdRegistrado): void {
             $blocoId = $dados['ciclo_bloco_id'] ?? null;
+            $blocoIdRegistrado = $blocoId ? (int) $blocoId : null;
             unset($dados['ciclo_bloco_id']);
+            unset($dados['contexto']);
 
             $sessao = SessaoPratica::create($dados);
             $motor->processarSessao($sessao);
@@ -43,6 +48,19 @@ class PraticaController extends Controller
                 }
             }
         });
+
+        if ($contexto && $blocoIdRegistrado) {
+            $bloco = CicloBloco::with('conhecimento')->find($blocoIdRegistrado);
+            if ($bloco?->conhecimento_id) {
+                $restante = max(0, (int) $bloco->minutos_meta - (int) $bloco->minutos_feitos);
+                return redirect()->route('estudar.show', array_filter([
+                    'conhecimento' => $bloco->conhecimento_id,
+                    'ciclo_bloco_id' => $bloco->id,
+                    'minutos' => $restante > 0 ? $restante : null,
+                    'modo' => 'estudo',
+                ]))->with('sucesso', 'Contexto concluído. Agora aprofunde o subtema.');
+            }
+        }
 
         return back()->with('sucesso', 'Sessão registrada e revisão atualizada!');
     }

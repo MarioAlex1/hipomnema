@@ -52,6 +52,19 @@ class EstudoController extends Controller
 
         $minutosUrl = $request->integer('minutos');
         $minutosUrl = $minutosUrl > 0 ? min(600, $minutosUrl) : null;
+        $ehContexto = ! $conhecimento->isFolha();
+        $minutosRestantes = $blocoCiclo
+            ? max(0, (int) $blocoCiclo->minutos_meta - (int) $blocoCiclo->minutos_feitos)
+            : ($minutosUrl ?? 0);
+        // O contexto orienta o estudo, mas não deve consumir sozinho toda a meta.
+        $minutosContexto = min(15, max(1, $minutosRestantes ?: 15));
+
+        if ($ehContexto && $blocoCiclo && $minutosRestantes === 0) {
+            return redirect()->route('estudar.show', [
+                'conhecimento' => $blocoCiclo->conhecimento_id,
+                'ciclo_bloco_id' => $blocoCiclo->id,
+            ])->with('info', 'O contexto deste tema já foi concluído. Continue pelo subtema.');
+        }
 
         $modoUrl = $request->string('modo')->toString();
         $tipoQuery = $request->string('tipo')->toString();
@@ -69,13 +82,15 @@ class EstudoController extends Controller
         return view('estudar.show', [
             'conhecimento'     => $conhecimento,
             'blocoCiclo'       => $blocoCiclo,
-            'minutosUrl'       => $minutosUrl,
+            'minutosUrl'       => $ehContexto && $blocoCiclo ? $minutosContexto : $minutosUrl,
+            'minutosRestantes' => $minutosRestantes,
+            'minutosContexto'  => $minutosContexto,
             'modoUrl'          => $modoUrl,
             'tipoSessaoPadrao' => $tipoSessaoPadrao,
             'objetivo'         => $objetivo,
             'bancas'           => Banca::orderBy('nome')->get(),
             'causasErro'       => CausaErro::cases(),
-            'ehContexto'       => ! $conhecimento->isFolha(),
+            'ehContexto'       => $ehContexto,
         ]);
     }
 
