@@ -193,4 +193,44 @@ class CicloService
             // permanecem disponíveis na fila de Hoje até serem executados ou a volta ser reiniciada.
         });
     }
+
+    /**
+     * Retira o bloco atual da volta e ocupa sua posição com o próximo conteúdo
+     * novo do cronograma. Assim, pular não reduz a volta nem deixa um buraco.
+     */
+    public function substituirBloco(CicloBloco $bloco): ?CicloBloco
+    {
+        return DB::transaction(function () use ($bloco): ?CicloBloco {
+            $blocoAtual = CicloBloco::lockForUpdate()->findOrFail($bloco->id);
+            $idsNoCiclo = CicloBloco::where('objetivo_id', $blocoAtual->objetivo_id)
+                ->where('id', '!=', $blocoAtual->id)
+                ->pluck('conhecimento_id');
+
+            $proximo = Objetivo::findOrFail($blocoAtual->objetivo_id)->itens()
+                ->with('conhecimento.pai')
+                ->whereNotIn('conhecimento_id', $idsNoCiclo)
+                ->where('conhecimento_id', '!=', $blocoAtual->conhecimento_id)
+                ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+                ->orderByRaw('CASE WHEN data_planejada IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('data_planejada')
+                ->orderBy('ordem')
+                ->first();
+
+            if (! $proximo) {
+                // Sem conteúdo novo disponível, o item não deve continuar
+                // prendendo a posição do ciclo indefinidamente.
+                $blocoAtual->delete();
+                return null;
+            }
+
+            $conhecimento = $proximo->conhecimento;
+            $blocoAtual->update([
+                'conhecimento_id'    => $conhecimento->id,
+                'minutos_feitos'     => 0,
+                'concluido_na_volta' => false,
+            ]);
+
+            return $blocoAtual->fresh('conhecimento.pai');
+        });
+    }
 }

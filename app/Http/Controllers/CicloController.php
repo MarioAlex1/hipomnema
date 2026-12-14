@@ -183,6 +183,25 @@ class CicloController extends Controller
         return back()->with('sucesso', 'Ciclo sincronizado com os 4 próximos tópicos do cronograma!');
     }
 
+    public function pular(Request $request, CicloBloco $bloco, CicloService $ciclo): RedirectResponse|JsonResponse
+    {
+        $novoBloco = $ciclo->substituirBloco($bloco);
+        $mensagem = $novoBloco
+            ? "Bloco pulado e substituído por {$novoBloco->conhecimento?->titulo}."
+            : 'Bloco pulado. Não há outro conteúdo novo disponível no cronograma.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'sucesso' => true,
+                'mensagem' => $mensagem,
+                'substituido' => (bool) $novoBloco,
+                'blocos' => $this->blocosSerializados($bloco->objetivo_id),
+            ]);
+        }
+
+        return back()->with('sucesso', $mensagem);
+    }
+
     private function normalizarOrdem(int $objetivoId, ?int $prioritarioId = null): void
     {
         $blocos = CicloBloco::where('objetivo_id', $objetivoId)

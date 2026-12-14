@@ -96,15 +96,12 @@
             </div>
         </div>
 
-        <details class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
-            <summary class="cursor-pointer text-sm font-semibold text-slate-800 dark:text-slate-200">Protocolos de Estudo</summary>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
-                <button type="button" onclick="aplicarProtocolo('TEORIA','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">1º Contato (D0)</strong><span class="block text-[11px] text-slate-500 mt-1">Leia, resuma e explique.</span></button>
-                <button type="button" onclick="aplicarProtocolo('REVISAO_ATIVA','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Revisão Ativa (D1/D7)</strong><span class="block text-[11px] text-slate-500 mt-1">Recupere antes de consultar.</span></button>
-                <button type="button" onclick="aplicarProtocolo('QUESTOES','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Engenharia Reversa</strong><span class="block text-[11px] text-slate-500 mt-1">Analise erros e alternativas.</span></button>
-                <button type="button" onclick="aplicarProtocolo('QUESTOES','pomodoro25')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Pomodoro Foco</strong><span class="block text-[11px] text-slate-500 mt-1">Inicia um timer regressivo de 25m.</span></button>
-            </div>
-        </details>
+        @if ($ehContexto)
+            <section class="rounded-xl border border-blue-200 bg-blue-50/70 dark:border-blue-900/60 dark:bg-blue-950/20 p-4 shadow-sm">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">Contexto antes do aprofundamento</p>
+                <p class="mt-1 text-sm text-slate-700 dark:text-slate-200">Este é o tema geral. Leia o resumo e entenda a estrutura antes de escolher um subtema para estudar em profundidade.</p>
+            </section>
+        @endif
 
         <!-- Grid Principal: Área de Estudo (Esquerda) + Fechamento da Sessão (Direita) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -507,6 +504,7 @@
             <!-- Coluna Direita (4 colunas): Concluir Sessão + Erros Pendentes + Histórico -->
             <aside class="lg:col-span-4 space-y-4 lg:sticky lg:top-6">
                 <!-- Card Concluir Sessão -->
+                @if (! $ehContexto)
                 <section
                     class="bg-white border-2 border-blue-500/40 dark:bg-slate-900 dark:border-blue-500/40 rounded-xl p-5 shadow-sm space-y-4">
                     <div>
@@ -531,12 +529,10 @@
                                 <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                                     Tipo da Sessão
                                 </label>
-                                <select name="tipo"
-                                    class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs focus:border-blue-500 outline-none">
-                                    <option value="TEORIA" @selected($tipoSessaoPadrao === 'TEORIA')>Teoria (D0 → D1)</option>
-                                    <option value="REVISAO_ATIVA" @selected($tipoSessaoPadrao === 'REVISAO_ATIVA')>Revisão Ativa</option>
-                                    <option value="QUESTOES" @selected($tipoSessaoPadrao === 'QUESTOES')>Bateria de Questões</option>
-                                </select>
+                                <input type="hidden" name="tipo" value="{{ $tipoSessaoPadrao }}">
+                                <div class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                    {{ match ($tipoSessaoPadrao) { 'TEORIA' => 'Teoria (D0 → D1)', 'REVISAO_ATIVA' => 'Revisão ativa', default => 'Bateria de questões' } }}
+                                </div>
                             </div>
                             <div>
                                 <div class="flex items-center justify-between mb-1">
@@ -574,6 +570,12 @@
                         </button>
                     </form>
                 </section>
+                @else
+                    <section class="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+                        <h2 class="font-bold text-sm text-slate-900 dark:text-slate-100">Escolha um subtema</h2>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">O registro da sessão acontece no subtema, depois do contexto.</p>
+                    </section>
+                @endif
 
                 <!-- Card Erros Pendentes deste Tópico -->
                 <section
@@ -668,6 +670,7 @@
         let autoStartEnabled = localStorage.getItem(AUTOSTART_KEY) === '1';
         let alertaMetaTocado = false;
         let sessaoInterrompida = false;
+        let sessaoEncerrada = false;
         const inputMinutosSessao = document.getElementById('input-minutos-sessao');
         let minutosEditadosManualmente = false;
         let ultimaAtividade = Date.now();
@@ -675,9 +678,11 @@
         let intervaloInatividade = null;
         const INATIVIDADE_SEGUNDOS = 20 * 60;
 
-        inputMinutosSessao.addEventListener('input', () => {
-            minutosEditadosManualmente = true;
-        });
+        if (inputMinutosSessao) {
+            inputMinutosSessao.addEventListener('input', () => {
+                minutosEditadosManualmente = true;
+            });
+        }
 
         function persistirEstadoTimer() {
             const estado = {
@@ -745,7 +750,7 @@
             }
 
             if (segundosRestaurados > 0) {
-                inputMinutosSessao.value = String(Math.floor(segundosRestaurados / 60));
+                if (inputMinutosSessao) inputMinutosSessao.value = String(Math.floor(segundosRestaurados / 60));
             }
             persistirEstadoTimer();
         } else {
@@ -819,7 +824,7 @@
                     timerState.status = 'paused';
                     alertaInatividadeAberto = false;
                     modal.classList.add('hidden'); modal.classList.remove('flex');
-                    if (!minutosEditadosManualmente && timerState.accumulated_seconds >= 30) inputMinutosSessao.value = String(Math.max(1, Math.round(timerState.accumulated_seconds / 60)));
+                    if (inputMinutosSessao && !minutosEditadosManualmente && timerState.accumulated_seconds >= 30) inputMinutosSessao.value = String(Math.max(1, Math.round(timerState.accumulated_seconds / 60)));
                     persistirEstadoTimer(); atualizarTelaTimer();
                 }
             }, 1000);
@@ -892,13 +897,13 @@
             const toggleBtn = document.getElementById('btn-timer-toggle');
             toggleBtn.textContent = timerState.status === 'running' ? 'Pausar' : (decorrido > 0 ? 'Continuar' : 'Iniciar');
 
-            if (!minutosEditadosManualmente && timerState.status === 'running' && decorrido > 0) {
+            if (inputMinutosSessao && !minutosEditadosManualmente && timerState.status === 'running' && decorrido > 0) {
                 inputMinutosSessao.value = String(Math.floor(decorrido / 60));
             }
         }
 
         function tickTimer() {
-            if (timerState.status !== 'running') {
+            if (sessaoEncerrada || timerState.status !== 'running') {
                 return;
             }
             if (Math.floor((Date.now() - ultimaAtividade) / 1000) >= INATIVIDADE_SEGUNDOS) {
@@ -969,6 +974,12 @@
         }
 
         function limparTimerAoSalvar() {
+            // Encerrar a sessão encerra também o cronômetro, inclusive o estado
+            // restaurável e a fila de sessões interrompidas.
+            sessaoEncerrada = true;
+            timerState.status = 'paused';
+            timerState.last_tick_timestamp = null;
+            fecharAlertaInatividade();
             localStorage.removeItem(STORAGE_KEY);
             removerSessaoInterrompida();
         }

@@ -124,6 +124,7 @@
         reordenar: @json(route('ciclo.reordenar')),
         reiniciar: @json(route('ciclo.reiniciar')),
         sincronizar: @json(route('ciclo.sincronizar')),
+        pular: @json(url('/ciclo')),
         baseBloco: @json(url('/ciclo')),
     };
 
@@ -311,6 +312,10 @@
                             class="p-1.5 rounded-lg text-slate-300 group-hover:text-slate-400 hover:!text-rose-600 dark:text-slate-600 dark:hover:!text-rose-400 transition">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         </button>
+                        ${!bloco.concluido_na_volta ? `<button type="button" onclick="pularBlocoCiclo(${bloco.id})" title="Pular e substituir"
+                            class="p-1.5 rounded-lg text-slate-300 group-hover:text-slate-400 hover:!text-amber-600 dark:text-slate-600 dark:hover:!text-amber-400 transition">
+                            <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
+                        </button>` : ''}
                     </div>
                 </div>
             `;
@@ -422,6 +427,24 @@
             mostrarStatusCiclo('Salvo');
         } else {
             mostrarStatusCiclo('Erro ao remover', true);
+        }
+    }
+
+    async function pularBlocoCiclo(blocoId) {
+        if (!confirm('Pular este bloco e substituí-lo por outro conteúdo?')) return;
+        mostrarStatusCiclo('Substituindo...');
+        const resp = await fetch(`${CICLO_URLS.pular}/${blocoId}/pular`, {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': CICLO_CSRF }
+        });
+        if (resp.ok) {
+            const data = await resp.json();
+            cicloBlocosState = data.blocos;
+            cicloModificado = true;
+            renderizarBlocosCiclo();
+            mostrarStatusCiclo(data.substituido ? 'Bloco substituído' : 'Bloco removido');
+        } else {
+            mostrarStatusCiclo('Erro ao substituir', true);
         }
     }
 

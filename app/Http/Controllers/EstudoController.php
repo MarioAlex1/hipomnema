@@ -18,21 +18,6 @@ class EstudoController extends Controller
 {
     public function show(Request $request, Conhecimento $conhecimento): View|RedirectResponse
     {
-        if ($conhecimento->children()->exists()) {
-            $folhas = $conhecimento->nosFolhaDescendentes()->values();
-            $destino = $folhas->first(fn (Conhecimento $folha) =>
-                $folha->estado_dominio === \App\Enums\EstadoDominio::NAO_INICIADO
-                || ($folha->proxima_revisao && $folha->proxima_revisao->lte(today()))
-            ) ?? $folhas->first();
-
-            if ($destino) {
-                return redirect()->route('estudar.show', [
-                    'conhecimento' => $destino,
-                    ...$request->query(),
-                ])->with('info', "\"{$conhecimento->titulo}\" é um agrupador. Redirecionamos para o subtema atômico \"{$destino->titulo}\".");
-            }
-        }
-
         $conhecimento->load([
             'pai.pai.pai',
             'filhos' => fn ($q) => $q->with('filhos')->orderBy('id'),
@@ -90,6 +75,7 @@ class EstudoController extends Controller
             'objetivo'         => $objetivo,
             'bancas'           => Banca::orderBy('nome')->get(),
             'causasErro'       => CausaErro::cases(),
+            'ehContexto'       => ! $conhecimento->isFolha(),
         ]);
     }
 
