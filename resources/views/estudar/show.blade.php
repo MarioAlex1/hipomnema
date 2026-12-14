@@ -96,15 +96,12 @@
             </div>
         </div>
 
-        <details class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
-            <summary class="cursor-pointer text-sm font-semibold text-slate-800 dark:text-slate-200">Protocolos de Estudo</summary>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
-                <button type="button" onclick="aplicarProtocolo('TEORIA','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">1º Contato (D0)</strong><span class="block text-[11px] text-slate-500 mt-1">Leia, resuma e explique.</span></button>
-                <button type="button" onclick="aplicarProtocolo('REVISAO_ATIVA','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Revisão Ativa (D1/D7)</strong><span class="block text-[11px] text-slate-500 mt-1">Recupere antes de consultar.</span></button>
-                <button type="button" onclick="aplicarProtocolo('QUESTOES','livre')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Engenharia Reversa</strong><span class="block text-[11px] text-slate-500 mt-1">Analise erros e alternativas.</span></button>
-                <button type="button" onclick="aplicarProtocolo('QUESTOES','pomodoro25')" class="text-left rounded-lg border p-3 hover:border-blue-400"><strong class="text-xs">Pomodoro Foco</strong><span class="block text-[11px] text-slate-500 mt-1">Inicia um timer regressivo de 25m.</span></button>
-            </div>
-        </details>
+        @if ($ehContexto)
+            <section class="rounded-xl border border-blue-200 bg-blue-50/70 dark:border-blue-900/60 dark:bg-blue-950/20 p-4 shadow-sm">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">Contexto antes do aprofundamento</p>
+                <p class="mt-1 text-sm text-slate-700 dark:text-slate-200">Este é o tema geral. Leia o resumo e entenda a estrutura antes de escolher um subtema para estudar em profundidade.</p>
+            </section>
+        @endif
 
         <!-- Grid Principal: Área de Estudo (Esquerda) + Fechamento da Sessão (Direita) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -141,7 +138,7 @@
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 @foreach ($conhecimento->filhos as $filho)
-                                    <a href="{{ route('estudar.show', array_filter(['conhecimento' => $filho->id, 'ciclo_bloco_id' => $blocoCiclo?->id, 'minutos' => $minutosUrl, 'modo' => $modoUrl])) }}"
+                                    <a href="{{ route('estudar.show', array_filter(['conhecimento' => $filho->id, 'ciclo_bloco_id' => $blocoCiclo?->id, 'minutos' => $ehContexto && $blocoCiclo ? $minutosSubtema : $minutosUrl, 'modo' => $modoUrl, 'grupo_id' => $ehContexto ? $conhecimento->id : $grupoId, 'subtema_indice' => $ehContexto ? $loop->index : $subtemaIndice, 'subtemas_total' => $subtemasTotal])) }}"
                                         class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500/60 bg-slate-50/70 dark:bg-slate-950/60 transition text-xs">
                                         <span class="font-medium text-slate-800 dark:text-slate-200 truncate">{{ $filho->titulo }}</span>
                                         <span class="shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-full {{ $filho->estado_dominio->badgeClasses() }}">
@@ -481,7 +478,7 @@
                                             <select name="causa_raiz" @disabled($respondidaHoje)
                                             class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 text-xs focus:border-blue-500 outline-none">
                                             @foreach ($causasErro as $causa)
-                                                <option value="{{ $causa->value }}">{{ $causa->label() }}</option>
+                                                <option value="{{ $causa->value }}" @selected($causa->value === ($questao->causa_erro_padrao?->value ?? 'LACUNA_TEORICA'))>{{ $causa->label() }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -507,6 +504,7 @@
             <!-- Coluna Direita (4 colunas): Concluir Sessão + Erros Pendentes + Histórico -->
             <aside class="lg:col-span-4 space-y-4 lg:sticky lg:top-6">
                 <!-- Card Concluir Sessão -->
+                @if (! $ehContexto)
                 <section
                     class="bg-white border-2 border-blue-500/40 dark:bg-slate-900 dark:border-blue-500/40 rounded-xl p-5 shadow-sm space-y-4">
                     <div>
@@ -525,18 +523,21 @@
                         @if ($blocoCiclo)
                             <input type="hidden" name="ciclo_bloco_id" value="{{ $blocoCiclo->id }}">
                         @endif
+                        @if ($grupoId)
+                            <input type="hidden" name="grupo_id" value="{{ $grupoId }}">
+                            <input type="hidden" name="subtema_indice" value="{{ $subtemaIndice }}">
+                            <input type="hidden" name="subtemas_total" value="{{ $subtemasTotal }}">
+                        @endif
 
                         <div class="grid grid-cols-2 gap-2.5">
                             <div>
                                 <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">
                                     Tipo da Sessão
                                 </label>
-                                <select name="tipo"
-                                    class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs focus:border-blue-500 outline-none">
-                                    <option value="TEORIA" @selected($tipoSessaoPadrao === 'TEORIA')>Teoria (D0 → D1)</option>
-                                    <option value="REVISAO_ATIVA" @selected($tipoSessaoPadrao === 'REVISAO_ATIVA')>Revisão Ativa</option>
-                                    <option value="QUESTOES" @selected($tipoSessaoPadrao === 'QUESTOES')>Bateria de Questões</option>
-                                </select>
+                                <input type="hidden" name="tipo" value="{{ $tipoSessaoPadrao }}">
+                                <div class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                    {{ match ($tipoSessaoPadrao) { 'TEORIA' => 'Teoria (D0 → D1)', 'REVISAO_ATIVA' => 'Revisão ativa', default => 'Bateria de questões' } }}
+                                </div>
                             </div>
                             <div>
                                 <div class="flex items-center justify-between mb-1">
@@ -545,7 +546,7 @@
                                     </label>
                                 </div>
                                 <input type="number" name="minutos_liquidos" id="input-minutos-sessao"
-                                    value="{{ $minutosUrl ?? 25 }}" min="1" max="600" required
+                                    value="{{ $minutosUrl ?? 25 }}" min="1" max="{{ $grupoId && $subtemaIndice !== null ? $minutosSubtema : 600 }}" required
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs font-mono font-bold focus:border-blue-500 outline-none">
                             </div>
                         </div>
@@ -574,6 +575,28 @@
                         </button>
                     </form>
                 </section>
+                @else
+                    <section class="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+                        <h2 class="font-bold text-sm text-slate-900 dark:text-slate-100">Concluir contexto</h2>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Use até {{ $minutosContexto }} minutos para entender o tema geral. O restante será reservado ao subtema.</p>
+                        <form action="{{ route('praticas.store') }}" method="POST" onsubmit="limparTimerAoSalvar()" class="mt-4 space-y-3">
+                            @csrf
+                            <input type="hidden" name="conhecimento_id" value="{{ $conhecimento->id }}">
+                            @if ($blocoCiclo)<input type="hidden" name="ciclo_bloco_id" value="{{ $blocoCiclo->id }}">@endif
+                            <input type="hidden" name="tipo" value="TEORIA">
+                            <input type="hidden" name="contexto" value="1">
+                            <input type="hidden" name="grupo_id" value="{{ $conhecimento->id }}">
+                            <input type="hidden" name="subtemas_total" value="{{ $subtemasTotal }}">
+                            <input type="hidden" name="total_questoes" value="0">
+                            <input type="hidden" name="acertos" value="0">
+                            <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Minutos de contexto
+                                <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="{{ $minutosContexto }}" min="1" max="{{ $minutosContexto }}" required
+                                    class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-mono font-bold">
+                            </label>
+                            <button type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 text-xs font-bold">Concluir contexto e aprofundar</button>
+                        </form>
+                    </section>
+                @endif
 
                 <!-- Card Erros Pendentes deste Tópico -->
                 <section
@@ -649,7 +672,8 @@
     <script>
         const CSRF_TOKEN = @json(csrf_token());
         const CONHECIMENTO_ID = {{ $conhecimento->id }};
-        const STORAGE_KEY = 'hipomnema_timer_' + CONHECIMENTO_ID;
+        const CICLO_BLOCO_ID = @json($blocoCiclo?->id);
+        const STORAGE_KEY = 'hipomnema_timer_' + (CICLO_BLOCO_ID || CONHECIMENTO_ID);
         const INTERRUPTED_SESSIONS_KEY = 'hipomnema_interrupted_sessions';
         const AUTOSTART_KEY = 'hipomnema_timer_autostart';
         const TAB_STORAGE_KEY = 'hipomnema_tab_' + CONHECIMENTO_ID;
@@ -668,6 +692,7 @@
         let autoStartEnabled = localStorage.getItem(AUTOSTART_KEY) === '1';
         let alertaMetaTocado = false;
         let sessaoInterrompida = false;
+        let sessaoEncerrada = false;
         const inputMinutosSessao = document.getElementById('input-minutos-sessao');
         let minutosEditadosManualmente = false;
         let ultimaAtividade = Date.now();
@@ -675,9 +700,11 @@
         let intervaloInatividade = null;
         const INATIVIDADE_SEGUNDOS = 20 * 60;
 
-        inputMinutosSessao.addEventListener('input', () => {
-            minutosEditadosManualmente = true;
-        });
+        if (inputMinutosSessao) {
+            inputMinutosSessao.addEventListener('input', () => {
+                minutosEditadosManualmente = true;
+            });
+        }
 
         function persistirEstadoTimer() {
             const estado = {
@@ -736,8 +763,8 @@
                 accumulated_seconds: segundosRestaurados,
                 last_tick_timestamp: Date.now(),
                 status: 'paused',
-                modo: rawSavedTimer.modo || (MINUTOS_URL ? 'url' : 'livre'),
-                alvoSeg: rawSavedTimer.alvoSeg || (MINUTOS_URL ? MINUTOS_URL * 60 : null)
+                modo: MINUTOS_URL ? 'url' : (rawSavedTimer.modo || 'livre'),
+                alvoSeg: MINUTOS_URL ? MINUTOS_URL * 60 : (rawSavedTimer.alvoSeg || null)
             };
 
             if (foiInterrompida) {
@@ -745,7 +772,7 @@
             }
 
             if (segundosRestaurados > 0) {
-                inputMinutosSessao.value = String(Math.floor(segundosRestaurados / 60));
+                if (inputMinutosSessao) inputMinutosSessao.value = String(Math.floor(segundosRestaurados / 60));
             }
             persistirEstadoTimer();
         } else {
@@ -819,7 +846,7 @@
                     timerState.status = 'paused';
                     alertaInatividadeAberto = false;
                     modal.classList.add('hidden'); modal.classList.remove('flex');
-                    if (!minutosEditadosManualmente && timerState.accumulated_seconds >= 30) inputMinutosSessao.value = String(Math.max(1, Math.round(timerState.accumulated_seconds / 60)));
+                    if (inputMinutosSessao && !minutosEditadosManualmente && timerState.accumulated_seconds >= 30) inputMinutosSessao.value = String(Math.max(1, Math.round(timerState.accumulated_seconds / 60)));
                     persistirEstadoTimer(); atualizarTelaTimer();
                 }
             }, 1000);
@@ -892,13 +919,13 @@
             const toggleBtn = document.getElementById('btn-timer-toggle');
             toggleBtn.textContent = timerState.status === 'running' ? 'Pausar' : (decorrido > 0 ? 'Continuar' : 'Iniciar');
 
-            if (!minutosEditadosManualmente && timerState.status === 'running' && decorrido > 0) {
+            if (inputMinutosSessao && !minutosEditadosManualmente && timerState.status === 'running' && decorrido > 0) {
                 inputMinutosSessao.value = String(Math.floor(decorrido / 60));
             }
         }
 
         function tickTimer() {
-            if (timerState.status !== 'running') {
+            if (sessaoEncerrada || timerState.status !== 'running') {
                 return;
             }
             if (Math.floor((Date.now() - ultimaAtividade) / 1000) >= INATIVIDADE_SEGUNDOS) {
@@ -969,6 +996,12 @@
         }
 
         function limparTimerAoSalvar() {
+            // Encerrar a sessão encerra também o cronômetro, inclusive o estado
+            // restaurável e a fila de sessões interrompidas.
+            sessaoEncerrada = true;
+            timerState.status = 'paused';
+            timerState.last_tick_timestamp = null;
+            fecharAlertaInatividade();
             localStorage.removeItem(STORAGE_KEY);
             removerSessaoInterrompida();
         }

@@ -243,10 +243,11 @@ class MotorRevisaoService
 
     /**
      * Ordena revisões vencidas de forma determinística conforme RN06:
-     * 1. existência de erros_pendentes_count (com erro antes de sem erro)
-     * 2. atraso relativo (dias_atraso / max(1, intervalo_dias)) DESC
-     * 3. peso no objetivo ativo DESC
-     * 4. conhecimentos.id ASC
+     * 1. atraso absoluto em dias (mais atrasada primeiro)
+     * 2. existência de erros_pendentes_count (com erro antes de sem erro)
+     * 3. atraso relativo (dias_atraso / max(1, intervalo_dias)) DESC
+     * 4. peso no objetivo ativo DESC
+     * 5. conhecimentos.id ASC
      *
      * @param Collection<int, Conhecimento> $acumuladas
      * @return Collection<int, Conhecimento>
@@ -262,18 +263,22 @@ class MotorRevisaoService
         $itens = $acumuladas->all();
 
         usort($itens, static function (Conhecimento $a, Conhecimento $b) use ($hoje, $pesos): int {
-            $temErrosA = (int) ($a->erros_pendentes_count ?? 0) > 0;
-            $temErrosB = (int) ($b->erros_pendentes_count ?? 0) > 0;
-            if ($temErrosA !== $temErrosB) {
-                return $temErrosB <=> $temErrosA;
-            }
-
             $diasAtrasoA = $a->proxima_revisao
                 ? max(0, (int) $a->proxima_revisao->copy()->startOfDay()->diffInDays($hoje, false))
                 : 0;
             $diasAtrasoB = $b->proxima_revisao
                 ? max(0, (int) $b->proxima_revisao->copy()->startOfDay()->diffInDays($hoje, false))
                 : 0;
+
+            if ($diasAtrasoA !== $diasAtrasoB) {
+                return $diasAtrasoB <=> $diasAtrasoA;
+            }
+
+            $temErrosA = (int) ($a->erros_pendentes_count ?? 0) > 0;
+            $temErrosB = (int) ($b->erros_pendentes_count ?? 0) > 0;
+            if ($temErrosA !== $temErrosB) {
+                return $temErrosB <=> $temErrosA;
+            }
 
             $atrasoRelativoA = $diasAtrasoA / max(1, (int) $a->intervalo_dias);
             $atrasoRelativoB = $diasAtrasoB / max(1, (int) $b->intervalo_dias);

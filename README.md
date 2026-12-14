@@ -81,6 +81,7 @@ Exemplo completo:
       "gabarito": "A",
       "comentario": "Explicação da resposta.",
       "dificuldade": "MEDIO",
+      "causa_erro_padrao": "PEGADINHA_BANCA",
       "ano": 2026,
       "orgao": "Órgão examinador"
     }
@@ -92,7 +93,7 @@ Exemplo completo:
 
 - `links`: `titulo` e `url` são os campos canônicos. `titulo` é opcional e, se omitido, a própria URL será usada como título. `ordem` é um inteiro de 1 a 999 e `etapa` pode ser `CONCEITO`, `APROFUNDAMENTO` ou `EXERCICIOS`. Se `etapa` for omitida ou inválida, será usado `CONCEITO`. O alias `title` também é aceito no lugar de `titulo`.
 - `flashcards`: `pergunta` e `resposta` são obrigatórios. Os aliases `frente` e `verso` também são aceitos. Itens sem os dois textos são ignorados.
-- `questoes`: `enunciado`, `alternativas` e `gabarito` são obrigatórios. `alternativas` é um objeto cujas chaves normalmente são `A`, `B`, `C`, `D` e `E`; são necessárias pelo menos duas alternativas preenchidas. `comentario`, `ano`, `orgao` e `dificuldade` são opcionais. `dificuldade` aceita `FACIL`, `MEDIO` ou `DIFICIL`; se omitida ou inválida, fica `MEDIO`.
+- `questoes`: `enunciado`, `alternativas` e `gabarito` são obrigatórios. `alternativas` é um objeto cujas chaves normalmente são `A`, `B`, `C`, `D` e `E`; são necessárias pelo menos duas alternativas preenchidas. `comentario`, `ano`, `orgao`, `dificuldade` e `causa_erro_padrao` são opcionais. `dificuldade` aceita `FACIL`, `MEDIO` ou `DIFICIL`; se omitida ou inválida, fica `MEDIO`. `causa_erro_padrao` aceita `LACUNA_TEORICA`, `PEGADINHA_BANCA` ou `ATENCAO` e define a opção pré-selecionada na sala de estudo quando a questão for errada. Os aliases `causa_erro` e `causa_raiz` também são aceitos.
 
 O `gabarito` deve corresponder à chave de uma alternativa e é normalizado para maiúsculas. Alternativas vazias são descartadas. Itens incompletos ou inválidos são ignorados; se nenhum item válido restar, a importação é recusada.
 

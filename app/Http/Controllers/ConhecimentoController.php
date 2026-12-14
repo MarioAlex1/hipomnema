@@ -233,6 +233,7 @@ class ConhecimentoController extends Controller
                         'gabarito'        => mb_substr(strtoupper(trim((string) $q['gabarito'])), 0, 5),
                         'comentario'      => ! empty($q['comentario']) ? trim((string) $q['comentario']) : null,
                         'dificuldade'     => isset($q['dificuldade']) && DificuldadeQuestao::tryFrom((string) $q['dificuldade']) ? $q['dificuldade'] : 'MEDIO',
+                        'causa_erro_padrao' => $this->causaErroImportada($q['causa_erro_padrao'] ?? $q['causa_erro'] ?? $q['causa_raiz'] ?? null),
                     ]);
                     $contagem['questoes']++;
                 }
@@ -265,5 +266,14 @@ class ConhecimentoController extends Controller
             'sucesso',
             "Pacote importado para \"{$conhecimento->titulo}\": " . implode(', ', $partes) . '.'
         );
+    }
+
+    private function causaErroImportada(mixed $valor): string
+    {
+        return match (strtoupper(trim((string) $valor))) {
+            'PEGADINHA', 'PEGADINHA_BANCA' => CausaErro::PEGADINHA_BANCA->value,
+            'ATENCAO', 'ATENÇÃO' => CausaErro::ATENCAO->value,
+            default => CausaErro::LACUNA_TEORICA->value,
+        };
     }
 }

@@ -55,6 +55,7 @@ class QuestaoController extends Controller
             'gabarito'        => ['required', 'string', 'max:5'],
             'comentario'      => ['nullable', 'string'],
             'dificuldade'     => ['nullable', Rule::enum(DificuldadeQuestao::class)],
+            'causa_erro_padrao' => ['nullable', Rule::enum(CausaErro::class)],
             'imagem_arquivo'  => ['nullable', 'image', 'max:4096'],
             'imagem_base64'   => ['nullable', 'string'],
         ]);
@@ -111,6 +112,7 @@ class QuestaoController extends Controller
                     'gabarito'        => strtoupper(trim((string) $item['gabarito'])),
                     'comentario'      => $item['comentario'] ?? null,
                     'dificuldade'     => $item['dificuldade'] ?? 'MEDIO',
+                    'causa_erro_padrao' => $this->causaErroImportada($item['causa_erro_padrao'] ?? $item['causa_erro'] ?? $item['causa_raiz'] ?? null),
                 ]);
 
                 $importadas++;
@@ -118,6 +120,15 @@ class QuestaoController extends Controller
         });
 
         return back()->with('sucesso', "{$importadas} questões importadas em lote com sucesso!");
+    }
+
+    private function causaErroImportada(mixed $valor): string
+    {
+        return match (strtoupper(trim((string) $valor))) {
+            'PEGADINHA', 'PEGADINHA_BANCA' => CausaErro::PEGADINHA_BANCA->value,
+            'ATENCAO', 'ATENÇÃO' => CausaErro::ATENCAO->value,
+            default => CausaErro::LACUNA_TEORICA->value,
+        };
     }
 
     public function responder(Request $request, Questao $questao, MotorRevisaoService $motor): RedirectResponse|JsonResponse
@@ -168,7 +179,7 @@ class QuestaoController extends Controller
                     'enunciado_resumido'  => Str::limit($questao->enunciado, 180),
                     'alternativa_marcada' => $marcada,
                     'gabarito'            => $questao->gabarito,
-                    'causa_raiz'          => $dados['causa_raiz'] ?: CausaErro::LACUNA_TEORICA->value,
+                    'causa_raiz'          => $dados['causa_raiz'] ?: ($questao->causa_erro_padrao?->value ?? CausaErro::LACUNA_TEORICA->value),
                     'conceito_chave'      => $questao->comentario ?: 'Revisar o conceito cobrado nesta questão.',
                 ]);
                 $erroCriado->save();

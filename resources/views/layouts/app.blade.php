@@ -34,6 +34,74 @@
             }
         })();
     </script>
+    <style>
+        @media (min-width: 768px) {
+            #app-sidebar {
+                transition: width 180ms ease, transform 200ms ease;
+            }
+
+            #app-sidebar.sidebar-collapsed {
+                width: 4.75rem !important;
+                padding-left: .75rem;
+                padding-right: .75rem;
+            }
+
+            #app-sidebar.sidebar-collapsed #sidebar-brand-name,
+            #app-sidebar.sidebar-collapsed #sidebar-objective-card,
+            #app-sidebar.sidebar-collapsed #sidebar-theme-button,
+            #app-sidebar.sidebar-collapsed nav a > span:first-child > span,
+            #app-sidebar.sidebar-collapsed nav a > span:not(:first-child),
+            #app-sidebar.sidebar-collapsed .sidebar-nav-label,
+            #app-sidebar.sidebar-collapsed .sidebar-collapse-label {
+                display: none;
+            }
+
+            #app-sidebar.sidebar-collapsed > div:first-child > div:first-child {
+                justify-content: center;
+            }
+
+            #app-sidebar.sidebar-collapsed > div:first-child {
+                gap: 1rem;
+            }
+
+            #app-sidebar.sidebar-collapsed nav {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: .5rem;
+            }
+
+            #app-sidebar.sidebar-collapsed nav a {
+                width: 2.75rem;
+                height: 2.75rem;
+                padding: 0;
+                justify-content: center;
+                gap: 0;
+                border-color: transparent;
+                border-radius: .85rem;
+            }
+
+            #app-sidebar.sidebar-collapsed nav a > span:first-child {
+                gap: 0;
+            }
+
+            #app-sidebar.sidebar-collapsed nav a > i {
+                margin: 0;
+            }
+
+            #app-sidebar.sidebar-collapsed nav a:hover {
+                transform: translateY(-1px);
+            }
+
+            #app-sidebar.sidebar-collapsed #sidebar-collapse-button {
+                width: 2.75rem;
+                height: 2.75rem;
+                padding: 0;
+                justify-content: center;
+                border-radius: .85rem;
+            }
+        }
+    </style>
 </head>
 
 <body
@@ -44,7 +112,7 @@
         class="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200 dark:bg-slate-900 dark:border-slate-800 sticky top-0 z-30">
         <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm">
-                <i data-lucide="book-open" class="w-4 h-4"></i>
+                <i data-lucide="brain-circuit" class="w-4 h-4"></i>
             </div>
             <span class="font-bold text-base tracking-tight text-slate-900 dark:text-slate-100">Hipomnema</span>
         </div>
@@ -75,20 +143,20 @@
                 <div class="flex items-center gap-2.5">
                     <div
                         class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm shrink-0">
-                        <i data-lucide="book-open" class="w-5 h-5"></i>
+                        <i data-lucide="brain-circuit" class="w-5 h-5"></i>
                     </div>
-                    <span class="font-bold text-base tracking-tight text-slate-900 dark:text-slate-100">Hipomnema</span>
+                    <span id="sidebar-brand-name" class="font-bold text-base tracking-tight text-slate-900 dark:text-slate-100">Hipomnema</span>
                 </div>
-                <button type="button" onclick="alternarTema()" title="Alternar modo claro/escuro"
-                    aria-label="Alternar modo claro/escuro"
-                    class="p-2 rounded-lg border border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800 transition">
-                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
-                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
+                <button id="sidebar-theme-button" type="button" onclick="alternarTema()" title="Alternar modo claro/escuro"
+                        aria-label="Alternar modo claro/escuro"
+                        class="p-2 rounded-lg border border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800 transition">
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                        <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
                 </button>
             </div>
 
             <!-- Card Objetivo Ativo -->
-            <div
+            <div id="sidebar-objective-card"
                 class="bg-slate-50/90 border border-slate-200/90 dark:bg-slate-950/60 dark:border-slate-800 rounded-xl p-3 space-y-1">
                 <div class="flex items-center justify-between">
                     <span
@@ -179,21 +247,15 @@
                             class="text-[11px] font-mono font-medium bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30 px-2 py-0.5 rounded-full shrink-0">{{ $resumo['erros_pendentes'] }}</span>
                     @endif
                 </a>
-                <a href="{{ route('cronograma.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm"><i data-lucide="calendar-days" class="w-4 h-4"></i><span>Cronograma</span></a>
+                <a href="{{ route('cronograma.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm" title="Cronograma"><i data-lucide="calendar-days" class="w-4 h-4"></i><span class="sidebar-nav-label">Cronograma</span></a>
             </nav>
         </div>
 
-        <!-- Ações rápidas no rodapé da sidebar -->
-        <div class="space-y-2 pt-4 border-t border-slate-200 dark:border-slate-800">
-            <button type="button" onclick="abrirModalPratica()"
-                class="w-full py-2.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>Registrar Prática</span>
-            </button>
-            <button type="button" onclick="abrirModalErro()"
-                class="w-full py-2.5 px-3 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-800 dark:text-slate-200 dark:border-slate-700 text-xs font-semibold transition flex items-center justify-center gap-1.5">
-                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-                <span>Registrar Erro</span>
+        <div class="hidden md:block pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button id="sidebar-collapse-button" type="button" onclick="alternarSidebar()" title="Comprimir menu" aria-label="Comprimir menu"
+                class="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800 transition text-xs font-medium">
+                <i id="sidebar-collapse-icon" data-lucide="panel-left-close" class="w-4 h-4 shrink-0"></i>
+                <span class="sidebar-collapse-label">Comprimir menu</span>
             </button>
         </div>
     </aside>
@@ -241,6 +303,35 @@
             sidebar.classList.toggle('-translate-x-full');
             backdrop.classList.toggle('hidden');
         }
+
+        function aplicarEstadoSidebar(compacto) {
+            const sidebar = document.getElementById('app-sidebar');
+            const botao = sidebar?.querySelector('[onclick="alternarSidebar()"]');
+            const icone = document.getElementById('sidebar-collapse-icon');
+            if (!sidebar) return;
+
+            sidebar.classList.toggle('sidebar-collapsed', compacto);
+            localStorage.setItem('hipomnema_sidebar', compacto ? 'compacto' : 'expandido');
+            if (botao) {
+                botao.title = compacto ? 'Expandir menu' : 'Comprimir menu';
+                botao.setAttribute('aria-label', botao.title);
+            }
+            sidebar.querySelectorAll('nav a').forEach(link => {
+                const label = link.querySelector('.sidebar-nav-label, span:first-child > span');
+                if (label) link.title = label.textContent.trim();
+            });
+            if (icone) {
+                icone.setAttribute('data-lucide', compacto ? 'panel-left-open' : 'panel-left-close');
+                if (window.lucide) lucide.createIcons();
+            }
+        }
+
+        function alternarSidebar() {
+            const sidebar = document.getElementById('app-sidebar');
+            aplicarEstadoSidebar(!sidebar?.classList.contains('sidebar-collapsed'));
+        }
+
+        aplicarEstadoSidebar(localStorage.getItem('hipomnema_sidebar') === 'compacto');
 
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {

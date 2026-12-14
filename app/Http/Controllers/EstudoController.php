@@ -18,21 +18,6 @@ class EstudoController extends Controller
 {
     public function show(Request $request, Conhecimento $conhecimento): View|RedirectResponse
     {
-        if ($conhecimento->children()->exists()) {
-            $folhas = $conhecimento->nosFolhaDescendentes()->values();
-            $destino = $folhas->first(fn (Conhecimento $folha) =>
-                $folha->estado_dominio === \App\Enums\EstadoDominio::NAO_INICIADO
-                || ($folha->proxima_revisao && $folha->proxima_revisao->lte(today()))
-            ) ?? $folhas->first();
-
-            if ($destino) {
-                return redirect()->route('estudar.show', [
-                    'conhecimento' => $destino,
-                    ...$request->query(),
-                ])->with('info', "\"{$conhecimento->titulo}\" é um agrupador. Redirecionamos para o subtema atômico \"{$destino->titulo}\".");
-            }
-        }
-
         $conhecimento->load([
             'pai.pai.pai',
             'filhos' => fn ($q) => $q->with('filhos')->orderBy('id'),
@@ -67,6 +52,28 @@ class EstudoController extends Controller
 
         $minutosUrl = $request->integer('minutos');
         $minutosUrl = $minutosUrl > 0 ? min(600, $minutosUrl) : null;
+        $ehContexto = ! $conhecimento->isFolha();
+        $minutosRestantes = $blocoCiclo
+            ? max(0, (int) $blocoCiclo->minutos_meta - (int) $blocoCiclo->minutos_feitos)
+            : ($minutosUrl ?? 0);
+        // O contexto orienta o estudo, mas não deve consumir sozinho toda a meta.
+        $minutosContexto = min(15, max(1, $minutosRestantes ?: 15));
+        $grupoId = $request->integer('grupo_id') ?: ($ehContexto ? $conhecimento->id : null);
+        $subtemasGrupo = $grupoId
+            ? (Conhecimento::find($grupoId)?->nosFolhaDescendentes() ?? collect())->sortBy('id')->values()
+            : collect();
+        $subtemasTotal = $subtemasGrupo->count();
+        $minutosSubtema = $subtemasTotal > 0 && $ehContexto
+            ? max(1, intdiv(max(1, $minutosRestantes), $subtemasTotal))
+            : ($minutosUrl ?? $minutosRestantes);
+        $subtemaIndice = $subtemasGrupo->search(fn (Conhecimento $item) => $item->id === $conhecimento->id);
+
+        if ($ehContexto && $blocoCiclo && $minutosRestantes === 0) {
+            return redirect()->route('estudar.show', [
+                'conhecimento' => $blocoCiclo->conhecimento_id,
+                'ciclo_bloco_id' => $blocoCiclo->id,
+            ])->with('info', 'O contexto deste tema já foi concluído. Continue pelo subtema.');
+        }
 
         $modoUrl = $request->string('modo')->toString();
         $tipoQuery = $request->string('tipo')->toString();
@@ -84,12 +91,19 @@ class EstudoController extends Controller
         return view('estudar.show', [
             'conhecimento'     => $conhecimento,
             'blocoCiclo'       => $blocoCiclo,
-            'minutosUrl'       => $minutosUrl,
+            'minutosUrl'       => $ehContexto && $blocoCiclo ? $minutosContexto : $minutosUrl,
+            'minutosRestantes' => $minutosRestantes,
+            'minutosContexto'  => $minutosContexto,
+            'grupoId'           => $grupoId,
+            'subtemasTotal'     => $subtemasTotal,
+            'subtemaIndice'     => $subtemaIndice === false ? null : $subtemaIndice,
+            'minutosSubtema'    => $minutosSubtema,
             'modoUrl'          => $modoUrl,
             'tipoSessaoPadrao' => $tipoSessaoPadrao,
             'objetivo'         => $objetivo,
             'bancas'           => Banca::orderBy('nome')->get(),
             'causasErro'       => CausaErro::cases(),
+            'ehContexto'       => $ehContexto,
         ]);
     }
 
