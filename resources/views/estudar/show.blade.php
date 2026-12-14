@@ -138,7 +138,7 @@
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 @foreach ($conhecimento->filhos as $filho)
-                                    <a href="{{ route('estudar.show', array_filter(['conhecimento' => $filho->id, 'ciclo_bloco_id' => $blocoCiclo?->id, 'minutos' => $ehContexto && $blocoCiclo ? $minutosRestantes : $minutosUrl, 'modo' => $modoUrl])) }}"
+                                    <a href="{{ route('estudar.show', array_filter(['conhecimento' => $filho->id, 'ciclo_bloco_id' => $blocoCiclo?->id, 'minutos' => $ehContexto && $blocoCiclo ? $minutosSubtema : $minutosUrl, 'modo' => $modoUrl, 'grupo_id' => $ehContexto ? $conhecimento->id : $grupoId, 'subtema_indice' => $ehContexto ? $loop->index : $subtemaIndice, 'subtemas_total' => $subtemasTotal])) }}"
                                         class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500/60 bg-slate-50/70 dark:bg-slate-950/60 transition text-xs">
                                         <span class="font-medium text-slate-800 dark:text-slate-200 truncate">{{ $filho->titulo }}</span>
                                         <span class="shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-full {{ $filho->estado_dominio->badgeClasses() }}">
@@ -523,6 +523,11 @@
                         @if ($blocoCiclo)
                             <input type="hidden" name="ciclo_bloco_id" value="{{ $blocoCiclo->id }}">
                         @endif
+                        @if ($grupoId)
+                            <input type="hidden" name="grupo_id" value="{{ $grupoId }}">
+                            <input type="hidden" name="subtema_indice" value="{{ $subtemaIndice }}">
+                            <input type="hidden" name="subtemas_total" value="{{ $subtemasTotal }}">
+                        @endif
 
                         <div class="grid grid-cols-2 gap-2.5">
                             <div>
@@ -541,7 +546,7 @@
                                     </label>
                                 </div>
                                 <input type="number" name="minutos_liquidos" id="input-minutos-sessao"
-                                    value="{{ $minutosUrl ?? 25 }}" min="1" max="600" required
+                                    value="{{ $minutosUrl ?? 25 }}" min="1" max="{{ $grupoId && $subtemaIndice !== null ? $minutosSubtema : 600 }}" required
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs font-mono font-bold focus:border-blue-500 outline-none">
                             </div>
                         </div>
@@ -580,6 +585,8 @@
                             @if ($blocoCiclo)<input type="hidden" name="ciclo_bloco_id" value="{{ $blocoCiclo->id }}">@endif
                             <input type="hidden" name="tipo" value="TEORIA">
                             <input type="hidden" name="contexto" value="1">
+                            <input type="hidden" name="grupo_id" value="{{ $conhecimento->id }}">
+                            <input type="hidden" name="subtemas_total" value="{{ $subtemasTotal }}">
                             <input type="hidden" name="total_questoes" value="0">
                             <input type="hidden" name="acertos" value="0">
                             <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Minutos de contexto

@@ -26,17 +26,24 @@ class PraticaController extends Controller
             'minutos_liquidos' => ['required', 'integer', 'min:1'],
             'data_pratica'     => ['nullable', 'date'],
             'contexto'         => ['nullable', 'boolean'],
+            'grupo_id'         => ['nullable', 'integer', 'exists:conhecimentos,id'],
+            'subtema_indice'   => ['nullable', 'integer', 'min:0'],
+            'subtemas_total'   => ['nullable', 'integer', 'min:1'],
         ]);
 
         $dados['data_pratica'] ??= today()->toDateString();
         $contexto = (bool) ($dados['contexto'] ?? false);
         $blocoIdRegistrado = null;
+        $conhecimentoId = (int) $dados['conhecimento_id'];
+        $grupoId = $dados['grupo_id'] ?? null;
+        $subtemaIndice = $dados['subtema_indice'] ?? null;
 
         DB::transaction(function () use ($dados, $motor, $ciclo, &$blocoIdRegistrado): void {
             $blocoId = $dados['ciclo_bloco_id'] ?? null;
             $blocoIdRegistrado = $blocoId ? (int) $blocoId : null;
             unset($dados['ciclo_bloco_id']);
             unset($dados['contexto']);
+            unset($dados['grupo_id'], $dados['subtema_indice'], $dados['subtemas_total']);
 
             $sessao = SessaoPratica::create($dados);
             $motor->processarSessao($sessao);
@@ -53,12 +60,46 @@ class PraticaController extends Controller
             $bloco = CicloBloco::with('conhecimento')->find($blocoIdRegistrado);
             if ($bloco?->conhecimento_id) {
                 $restante = max(0, (int) $bloco->minutos_meta - (int) $bloco->minutos_feitos);
+                $grupo = \App\Models\Conhecimento::find($conhecimentoId);
+                $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
+                $minutosPorSubtema = $subtemas->count() > 0
+                    ? max(1, intdiv(max(1, $restante), $subtemas->count()))
+                    : $restante;
+                $primeiro = $subtemas->first();
                 return redirect()->route('estudar.show', array_filter([
-                    'conhecimento' => $bloco->conhecimento_id,
+                    'conhecimento' => $primeiro?->id ?? $bloco->conhecimento_id,
                     'ciclo_bloco_id' => $bloco->id,
-                    'minutos' => $restante > 0 ? $restante : null,
+                    'minutos' => $minutosPorSubtema > 0 ? $minutosPorSubtema : null,
                     'modo' => 'estudo',
+                    'grupo_id' => $conhecimentoId,
+                    'subtema_indice' => 0,
+                    'subtemas_total' => $subtemas->count(),
                 ]))->with('sucesso', 'Contexto concluído. Agora aprofunde o subtema.');
+            }
+        }
+
+        if (! $contexto && $grupoId !== null && $subtemaIndice !== null) {
+            $grupo = \App\Models\Conhecimento::find($grupoId);
+            $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
+            $proximo = $subtemas->get(((int) $subtemaIndice) + 1);
+
+            if ($proximo) {
+                $blocoAtual = $blocoIdRegistrado ? CicloBloco::find($blocoIdRegistrado) : null;
+                $restante = $blocoAtual
+                    ? max(0, (int) $blocoAtual->minutos_meta - (int) $blocoAtual->minutos_feitos)
+                    : (int) $dados['minutos_liquidos'];
+                $subtemasRestantes = max(1, $subtemas->count() - ((int) $subtemaIndice + 1));
+                $minutosProximo = max(1, intdiv(max(1, $restante), $subtemasRestantes));
+
+                return redirect()->route('estudar.show', [
+                    'conhecimento' => $proximo->id,
+                    'ciclo_bloco_id' => $blocoIdRegistrado,
+                    'minutos' => $minutosProximo,
+                    'modo' => 'estudo',
+                    'grupo_id' => $grupoId,
+                    'subtema_indice' => ((int) $subtemaIndice) + 1,
+                    'subtemas_total' => $subtemas->count(),
+                ])->with('sucesso', 'Subtema concluído. Continue pelo próximo subtema.');
             }
         }
 

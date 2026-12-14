@@ -288,10 +288,14 @@
                     </div>
                 @endif
 
+                @php
+                    $outrosCiclos = $cicloBlocos->filter(fn ($bloco) => ! $blocoAtual || $bloco->id !== $blocoAtual->id);
+                @endphp
+                @if ($outrosCiclos->isNotEmpty())
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    @foreach ($cicloBlocos as $bloco)
+                    @foreach ($outrosCiclos as $bloco)
                         @php
-                            $isAtual = $blocoAtual && $blocoAtual->id === $bloco->id;
+                            $isAtual = false;
                             $pct = min(100, (int) round(($bloco->minutos_feitos / max(1, $bloco->minutos_meta)) * 100));
                             $faltam = max(0, $bloco->minutos_meta - $bloco->minutos_feitos);
                             $modoBloco = ($bloco->conhecimento?->intervalo_dias ?? 0) > 0 ? 'revisao' : 'estudo';
@@ -349,6 +353,7 @@
                         </div>
                     @endforeach
                 </div>
+                @endif
             @endif
         </section>
 

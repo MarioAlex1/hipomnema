@@ -58,6 +58,15 @@ class EstudoController extends Controller
             : ($minutosUrl ?? 0);
         // O contexto orienta o estudo, mas não deve consumir sozinho toda a meta.
         $minutosContexto = min(15, max(1, $minutosRestantes ?: 15));
+        $grupoId = $request->integer('grupo_id') ?: ($ehContexto ? $conhecimento->id : null);
+        $subtemasGrupo = $grupoId
+            ? (Conhecimento::find($grupoId)?->nosFolhaDescendentes() ?? collect())->sortBy('id')->values()
+            : collect();
+        $subtemasTotal = $subtemasGrupo->count();
+        $minutosSubtema = $subtemasTotal > 0 && $ehContexto
+            ? max(1, intdiv(max(1, $minutosRestantes), $subtemasTotal))
+            : ($minutosUrl ?? $minutosRestantes);
+        $subtemaIndice = $subtemasGrupo->search(fn (Conhecimento $item) => $item->id === $conhecimento->id);
 
         if ($ehContexto && $blocoCiclo && $minutosRestantes === 0) {
             return redirect()->route('estudar.show', [
@@ -85,6 +94,10 @@ class EstudoController extends Controller
             'minutosUrl'       => $ehContexto && $blocoCiclo ? $minutosContexto : $minutosUrl,
             'minutosRestantes' => $minutosRestantes,
             'minutosContexto'  => $minutosContexto,
+            'grupoId'           => $grupoId,
+            'subtemasTotal'     => $subtemasTotal,
+            'subtemaIndice'     => $subtemaIndice === false ? null : $subtemaIndice,
+            'minutosSubtema'    => $minutosSubtema,
             'modoUrl'          => $modoUrl,
             'tipoSessaoPadrao' => $tipoSessaoPadrao,
             'objetivo'         => $objetivo,
