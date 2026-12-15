@@ -15,6 +15,52 @@ use Illuminate\Support\Facades\DB;
 class CronogramaService
 {
     /**
+     * Redistribui somente folhas D0 ainda não iniciadas.
+     *
+     * @return array{atualizados:int,inicio:string,fim:string}
+     */
+    public function rebalancearAgenda(Objetivo $objetivo, ?Carbon $ate = null, int $limitePorDia = 4): array
+    {
+        $inicio = today();
+        $fim = $ate?->copy()->startOfDay()
+            ?? $objetivo->data_prova?->copy()->subDays(max(0, (int) $objetivo->dias_margem_revisao_final) + 1)
+            ?? $inicio->copy()->addDays(30);
+
+        if ($fim->lt($inicio)) {
+            return ['atualizados' => 0, 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
+        }
+
+        $itens = $objetivo->itens()
+            ->with('conhecimento')
+            ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+            ->orderByDesc('peso')
+            ->orderBy('ordem')
+            ->orderBy('id')
+            ->get();
+
+        if ($itens->isEmpty()) {
+            return ['atualizados' => 0, 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
+        }
+
+        $dias = max(1, $inicio->diffInDays($fim) + 1);
+        $capacidadeIdeal = max(1, (int) ceil($itens->count() / $dias));
+        $limite = max(1, min(20, max($limitePorDia, $capacidadeIdeal)));
+
+        DB::transaction(function () use ($itens, $inicio, $dias, $limite): void {
+            foreach ($itens->values() as $posicao => $item) {
+                $dia = min($dias - 1, intdiv($posicao, $limite));
+                $item->updateQuietly(['data_planejada' => $inicio->copy()->addDays($dia)]);
+            }
+        });
+
+        return [
+            'atualizados' => $itens->count(),
+            'inicio' => $inicio->toDateString(),
+            'fim' => $fim->toDateString(),
+        ];
+    }
+
+    /**
      * Replaneja somente conteúdo novo. Revisões continuam sob o motor espaçado.
      * O cursor alterna a disciplina e usa peso como frequência de seleção.
      *

@@ -34,7 +34,7 @@ class Objetivo extends Model
 
     public function itens(): HasMany
     {
-        return $this->hasMany(ObjetivoItem::class, 'objetivo_id');
+        return $this->hasMany(ObjetivoItem::class, 'objetivo_id')->orderBy('ordem')->orderBy('id');
     }
 
     public function cicloBlocos(): HasMany

@@ -125,6 +125,25 @@ class MotorRevisaoService
         $conhecimento->save();
     }
 
+    /**
+     * Recuperar uma questão errada confirma uma melhora, mas não equivale a
+     * dominar o assunto. Avança apenas um degrau na escada de revisão.
+     */
+    public function registrarRecuperacaoDeQuestao(Conhecimento $conhecimento): void
+    {
+        $novoIntervalo = $this->avancarIntervalo($conhecimento->intervalo_dias);
+        $conhecimento->intervalo_dias = $novoIntervalo;
+        $conhecimento->proxima_revisao = today()->addDays($novoIntervalo);
+
+        if ($conhecimento->estado_dominio === EstadoDominio::NAO_INICIADO) {
+            $conhecimento->estado_dominio = EstadoDominio::ESTUDADO;
+        } elseif ($conhecimento->estado_dominio === EstadoDominio::ESTUDADO) {
+            $conhecimento->estado_dominio = EstadoDominio::REVISADO;
+        }
+
+        $conhecimento->save();
+    }
+
     public function registrarErroFlashcard(Flashcard $flashcard): void
     {
         $amanha = today()->addDay();

@@ -27,6 +27,15 @@ class ObjetivoItem extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::creating(function (self $item): void {
+            if ((int) $item->ordem < 1) {
+                $item->ordem = ((int) static::where('objetivo_id', $item->objetivo_id)->max('ordem')) + 1;
+            }
+        });
+    }
+
     public function objetivo(): BelongsTo
     {
         return $this->belongsTo(Objetivo::class, 'objetivo_id');

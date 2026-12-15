@@ -146,8 +146,9 @@ class QuestaoController extends Controller
         $gabaritoVisual = strtoupper((string) ($mapaVisual[$gabarito] ?? $gabarito));
         $marcadaVisual = strtoupper((string) ($mapaVisual[$marcada] ?? $marcada));
         $erroCriado = null;
+        $erroAnteriorSuperado = false;
 
-        DB::transaction(function () use ($questao, $acertou, $marcada, $dados, $motor, &$erroCriado): void {
+        DB::transaction(function () use ($questao, $acertou, $marcada, $dados, $motor, &$erroCriado, &$erroAnteriorSuperado): void {
             $questao->vezes_resolvidas++;
             $questao->ultima_resposta_em = now();
             $questao->ultima_resposta_marcada = $marcada;
@@ -164,6 +165,12 @@ class QuestaoController extends Controller
 
             if ($acertou) {
                 $conhecimento->total_acertos++;
+                $erroAnteriorSuperado = RegistroErro::where('questao_id', $questao->id)
+                    ->where('superado', false)
+                    ->update(['superado' => true]) > 0;
+                if ($erroAnteriorSuperado) {
+                    $motor->registrarRecuperacaoDeQuestao($conhecimento);
+                }
                 $conhecimento->save();
             } else {
                 $conhecimento->save();
@@ -188,11 +195,13 @@ class QuestaoController extends Controller
             }
         });
 
-        $mensagem = $acertou
-            ? "Acertou! Gabarito {$gabaritoVisual} confirmado."
-            : "Você marcou {$marcadaVisual}, mas o gabarito é {$gabaritoVisual}. Erro enviado para o Caderno e assunto agendado para D1.";
-
         $conhecimentoAtualizado = $questao->conhecimento->fresh();
+
+        $mensagem = $acertou
+            ? ($erroAnteriorSuperado
+                ? "Acertou! Gabarito {$gabaritoVisual} confirmado. Erro anterior marcado como superado e revisão reagendada para D{$conhecimentoAtualizado->intervalo_dias}."
+                : "Acertou! Gabarito {$gabaritoVisual} confirmado.")
+            : "Você marcou {$marcadaVisual}, mas o gabarito é {$gabaritoVisual}. Erro enviado para o Caderno e assunto agendado para D1.";
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -204,6 +213,7 @@ class QuestaoController extends Controller
                 'comentario'        => $questao->comentario,
                 'vezes_resolvidas'  => $questao->vezes_resolvidas,
                 'vezes_acertadas'   => $questao->vezes_acertadas,
+                'erro_anterior_superado' => $erroAnteriorSuperado,
                 'respondida_hoje'   => $questao->ultima_resposta_em?->isToday() ?? false,
                 'estado_label'      => $conhecimentoAtualizado->estado_dominio->label(),
                 'intervalo_dias'    => $conhecimentoAtualizado->intervalo_dias,
@@ -224,6 +234,7 @@ class QuestaoController extends Controller
                 'marcada'    => $marcada,
                 'gabarito'   => $gabarito,
                 'comentario' => $questao->comentario,
+                'erro_anterior_superado' => $erroAnteriorSuperado,
                 'mensagem'   => $mensagem,
             ]);
     }

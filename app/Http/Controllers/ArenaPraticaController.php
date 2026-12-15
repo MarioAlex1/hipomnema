@@ -137,6 +137,7 @@ class ArenaPraticaController extends Controller
         $confianca = $dados['confianca'] ?? 'certeza';
         $revisaoSinalizada = false;
         $erroCriado = null;
+        $erroAnteriorSuperado = false;
 
         DB::transaction(function () use (
             $questao,
@@ -146,7 +147,8 @@ class ArenaPraticaController extends Controller
             $dados,
             $motor,
             &$revisaoSinalizada,
-            &$erroCriado
+            &$erroCriado,
+            &$erroAnteriorSuperado
         ): void {
             $questao->vezes_resolvidas++;
             $questao->ultima_resposta_em = now();
@@ -164,9 +166,16 @@ class ArenaPraticaController extends Controller
 
             if ($acertou) {
                 $conhecimento->total_acertos++;
+                if ($confianca === 'certeza') {
+                    $erroAnteriorSuperado = RegistroErro::where('questao_id', $questao->id)
+                        ->where('superado', false)
+                        ->update(['superado' => true]) > 0;
+                }
                 if ($confianca === 'duvida') {
                     $motor->registrarAcertoComDuvida($conhecimento);
                     $revisaoSinalizada = true;
+                } elseif ($erroAnteriorSuperado) {
+                    $motor->registrarRecuperacaoDeQuestao($conhecimento);
                 } else {
                     if ($conhecimento->estado_dominio === EstadoDominio::NAO_INICIADO) {
                         $conhecimento->estado_dominio = EstadoDominio::ESTUDADO;
@@ -204,7 +213,9 @@ class ArenaPraticaController extends Controller
         } elseif ($revisaoSinalizada) {
             $mensagem = "Acertou ({$gabaritoVisual}), mas como marcou 'Na dúvida / Chute', o intervalo foi limitado a D{$conhecimentoAtualizado->intervalo_dias} e sinalizado para revisão.";
         } else {
-            $mensagem = "Acertou com certeza! Gabarito {$gabaritoVisual} confirmado.";
+            $mensagem = $erroAnteriorSuperado
+                ? "Acertou com certeza! Gabarito {$gabaritoVisual} confirmado. Erro anterior marcado como superado e revisão reagendada para D{$conhecimentoAtualizado->intervalo_dias}."
+                : "Acertou com certeza! Gabarito {$gabaritoVisual} confirmado.";
         }
 
         if ($request->expectsJson()) {
@@ -216,6 +227,7 @@ class ArenaPraticaController extends Controller
                 'gabarito_visual'    => $gabaritoVisual,
                 'confianca'          => $confianca,
                 'revisao_sinalizada' => $revisaoSinalizada,
+                'erro_anterior_superado' => $erroAnteriorSuperado,
                 'comentario'         => $questao->comentario,
                 'vezes_resolvidas'   => $questao->vezes_resolvidas,
                 'vezes_acertadas'    => $questao->vezes_acertadas,
