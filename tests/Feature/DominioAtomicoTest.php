@@ -62,4 +62,28 @@ class DominioAtomicoTest extends TestCase
         $this->assertSame(1, RegistroErro::where('questao_id', $questao->id)->where('superado', false)->count());
         $this->assertSame('B', RegistroErro::where('questao_id', $questao->id)->firstOrFail()->alternativa_marcada);
     }
+
+    public function test_acerto_posterior_supera_erro_e_avanca_revisao(): void
+    {
+        $folha = \App\Models\Conhecimento::folhas()->firstOrFail();
+        $folha->update(['intervalo_dias' => 1, 'proxima_revisao' => today()->addDay()]);
+        $questao = Questao::create([
+            'conhecimento_id' => $folha->id,
+            'enunciado'       => 'Recuperar questão',
+            'alternativas'    => ['A' => '1', 'B' => '2'],
+            'gabarito'        => 'A',
+        ]);
+
+        $this->post(route('questoes.responder', $questao), ['marcada' => 'B']);
+        $this->postJson(route('questoes.responder', $questao), ['marcada' => 'A'])
+            ->assertOk()
+            ->assertJsonPath('erro_anterior_superado', true)
+            ->assertJsonPath('intervalo_dias', 3);
+
+        $this->assertDatabaseHas('registro_erros', [
+            'questao_id' => $questao->id,
+            'superado'   => true,
+        ]);
+        $this->assertSame(3, $folha->fresh()->intervalo_dias);
+    }
 }

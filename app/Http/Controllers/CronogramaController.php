@@ -74,16 +74,27 @@ class CronogramaController extends Controller
             'data_prova' => ['required', 'date'],
             'dias_margem_revisao_final' => ['required', 'integer', 'min:0', 'max:90'],
             'modo_carga' => ['nullable', 'in:dia_livre,dia_trabalho'],
+            'estrategia' => ['nullable', 'in:equilibrada,alternar_disciplinas'],
         ]);
         $objetivo->update($dados);
-        $resultado = $cronograma->redistribuirNovos($objetivo, $dados['modo_carga'] ?? session('modo_carga_diaria', 'dia_livre'));
+        $modoCarga = $dados['modo_carga'] ?? session('modo_carga_diaria', 'dia_livre');
+        $estrategia = $dados['estrategia'] ?? 'equilibrada';
+        $resultado = $estrategia === 'alternar_disciplinas'
+            ? $cronograma->redistribuirNovos($objetivo, $modoCarga)
+            : $cronograma->rebalancearAgenda($objetivo, null, $modoCarga === 'dia_trabalho' ? 2 : 4);
         return back()->with('sucesso', "Data salva. {$resultado['atualizados']} tópicos novos redistribuídos.");
     }
 
     public function redistribuir(Request $request, CronogramaService $cronograma): RedirectResponse
     {
         $objetivo = Objetivo::where('ativo', true)->firstOrFail();
-        $resultado = $cronograma->redistribuirNovos($objetivo, session('modo_carga_diaria', 'dia_livre'));
+        $modoCarga = session('modo_carga_diaria', 'dia_livre');
+        $estrategia = $request->validate([
+            'estrategia' => ['nullable', 'in:equilibrada,alternar_disciplinas'],
+        ])['estrategia'] ?? 'equilibrada';
+        $resultado = $estrategia === 'alternar_disciplinas'
+            ? $cronograma->redistribuirNovos($objetivo, $modoCarga)
+            : $cronograma->rebalancearAgenda($objetivo, null, $modoCarga === 'dia_trabalho' ? 2 : 4);
         return back()->with('sucesso', "{$resultado['atualizados']} tópicos novos redistribuídos até {$resultado['fim']}.");
     }
 }
