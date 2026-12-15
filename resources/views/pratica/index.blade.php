@@ -6,10 +6,10 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                    Arena de Prática &amp; Simulados Intercalados
+                    Praticar Questões
                 </h1>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Treine discriminação de padrões entre subtemas e calibre sua confiança metacognitiva.
+                    Resolva questões em uma sessão de treino. Filtre por banca, ano, assunto e dificuldade; use o modo intercalado para misturar assuntos.
                 </p>
             </div>
 
@@ -19,12 +19,18 @@
                     0 respondidas · 0 acertos
                 </span>
             </div>
+
+            <a href="{{ route('questoes.index') }}"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 transition">
+                <i data-lucide="library" class="w-3.5 h-3.5"></i>
+                <span>Gerenciar acervo</span>
+            </a>
         </div>
 
         <!-- Filtros da Arena -->
         <form action="{{ route('pratica.index') }}" method="GET"
             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                 <div>
                     <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Banca</label>
                     <select name="banca_id"
@@ -70,7 +76,23 @@
                     </select>
                 </div>
 
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Dificuldade mínima</label>
+                    <select name="dificuldade_minima"
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
+                        <option value="">Todas</option>
+                        @foreach (\App\Enums\DificuldadeQuestao::cases() as $dificuldade)
+                            <option value="{{ $dificuldade->value }}" @selected($filtros['dificuldade_minima'] === $dificuldade->value)>{{ $dificuldade->label() }} ou mais</option>
+                        @endforeach
+                    </select>
+                </div>
+
                 <div class="flex flex-col justify-end gap-2">
+                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-1">
+                        <input type="checkbox" name="semelhantes" value="1" @checked($filtros['semelhantes'])
+                            class="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500">
+                        <span>Priorizar semelhantes</span>
+                    </label>
                     <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-1">
                         <input type="checkbox" name="intercalado" value="1" @checked($filtros['intercalado'])
                             class="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500">
@@ -84,11 +106,18 @@
             </div>
         </form>
 
-        <!-- Lista de Questões -->
-        <div class="space-y-4">
+        <!-- Sessão: uma questão por vez -->
+        <div id="arena-sessao" class="space-y-4">
+            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span id="arena-progresso">Questão 1 de {{ $questoes->count() }}</span>
+                <span>Responda para liberar a próxima</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div id="arena-progresso-barra" class="h-full bg-blue-600 transition-all" style="width: {{ $questoes->isNotEmpty() ? 100 / $questoes->count() : 0 }}%"></div>
+            </div>
             @forelse ($questoes as $indiceQ => $questao)
                 <article id="arena-questao-{{ $questao->id }}"
-                    class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
+                    data-arena-index="{{ $indiceQ }}" class="{{ $indiceQ > 0 ? 'hidden' : '' }} bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 sm:p-7 shadow-sm space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-semibold text-slate-800 dark:text-slate-200">
@@ -137,6 +166,10 @@
                         </div>
 
                         <div id="arena-feedback-{{ $questao->id }}" class="hidden rounded-xl p-4 text-xs space-y-2"></div>
+                        <button type="button" data-arena-next="{{ $questao->id }}" onclick="avancarArena({{ $indiceQ }})"
+                            class="hidden w-full sm:w-auto sm:ml-auto px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">
+                            {{ $loop->last ? 'Concluir sessão' : 'Próxima questão' }} →
+                        </button>
 
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                             <!-- Calibração Metacognitiva -->
@@ -258,8 +291,29 @@
             document.getElementById('arena-placar').textContent = `${arenaRespondidas} respondidas · ${arenaAcertos} acertos`;
 
             btn.disabled = false;
-            btn.textContent = 'Responder novamente';
+            btn.classList.add('hidden');
+            const nextBtn = form.querySelector('[data-arena-next]');
+            if (nextBtn) nextBtn.classList.remove('hidden');
+            form.querySelectorAll('input, select').forEach(campo => campo.disabled = true);
             return false;
+        }
+
+        function avancarArena(indiceAtual) {
+            const artigos = [...document.querySelectorAll('[data-arena-index]')];
+            const atual = artigos[indiceAtual];
+            const proximo = artigos[indiceAtual + 1];
+            if (proximo) {
+                atual.classList.add('hidden');
+                proximo.classList.remove('hidden');
+                document.getElementById('arena-progresso').textContent = `Questão ${indiceAtual + 2} de ${artigos.length}`;
+                document.getElementById('arena-progresso-barra').style.width = `${((indiceAtual + 2) / artigos.length) * 100}%`;
+                proximo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                return;
+            }
+
+            document.getElementById('arena-progresso').textContent = 'Sessão concluída';
+            document.getElementById('arena-progresso-barra').style.width = '100%';
+            atual.innerHTML = `<div class="py-10 text-center space-y-3"><h2 class="text-xl font-bold">Sessão concluída</h2><p class="text-sm text-slate-500">${arenaRespondidas} respondidas · ${arenaAcertos} acertos</p><a href="${location.pathname + location.search}" class="inline-flex px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold">Recomeçar sessão</a></div>`;
         }
 
         function escapeHtmlArena(str) {

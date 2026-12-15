@@ -222,7 +222,7 @@
                     <span class="flex items-center gap-2.5">
                         <i data-lucide="shuffle"
                             class="w-4 h-4 shrink-0 {{ $isPratica ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
-                        <span>Arena de Prática</span>
+                        <span>Praticar Questões</span>
                     </span>
                 </a>
 
@@ -231,7 +231,7 @@
                     <span class="flex items-center gap-2.5">
                         <i data-lucide="circle-help"
                             class="w-4 h-4 shrink-0 {{ $isQuestoes ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
-                        <span>Banco de Questões</span>
+                        <span>Gerenciar Questões</span>
                     </span>
                 </a>
 

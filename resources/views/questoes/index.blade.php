@@ -4,7 +4,10 @@
 <div class="space-y-6">
     <!-- Cabeçalho -->
     <div class="flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Banco de Questões</h1>
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Gerenciar Questões</h1>
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Cadastre, importe e organize seu acervo por tópico e banca.</p>
+        </div>
 
         <div class="flex flex-wrap items-center gap-2 text-xs">
             <button type="button" onclick="abrirModalQuestao('modal-importar-json')"
@@ -17,6 +20,11 @@
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                 <span>Nova Questão</span>
             </button>
+            <a href="{{ route('pratica.index') }}"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-sm">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                <span>Ir praticar</span>
+            </a>
         </div>
     </div>
 
@@ -88,43 +96,28 @@
                     </div>
                 @endif
 
-                <form action="{{ route('questoes.responder', $questao) }}" method="POST"
-                    onsubmit="return responderQuestaoBancoAjax(event, {{ $questao->id }})" class="space-y-3">
-                    @csrf
-                    <input type="hidden" name="mapa_visual" value="{{ json_encode(collect($questao->alternativas_exibicao ?? [])->mapWithKeys(fn ($item) => [$item['chave'] => $item['visual']])->all()) }}">
-                    <div class="space-y-2">
-                        @foreach ($questao->alternativas_exibicao ?? [] as $alternativa)
-                            @php $letraUpper = $alternativa['chave']; @endphp
-                            <label data-banco-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}" data-visual="{{ $alternativa['visual'] }}"
-                                class="banco-alternativa-label flex items-start gap-3 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition">
-                                <input type="radio" name="marcada" value="{{ $letraUpper }}" required class="mt-0.5 text-blue-600 focus:ring-blue-500">
-                                <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                                    {{ $alternativa['visual'] }}
-                                </span>
-                                <span class="text-sm text-slate-800 dark:text-slate-200">{{ $alternativa['texto'] }}</span>
-                            </label>
+                <details class="group rounded-lg border border-slate-200 dark:border-slate-800">
+                    <summary class="cursor-pointer list-none px-3 py-2.5 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <span>Pré-visualizar alternativas e gabarito</span>
+                        <span class="transition group-open:rotate-180" aria-hidden="true">⌄</span>
+                    </summary>
+                    <div class="px-3 pb-3 space-y-2">
+                        @foreach ($questao->alternativas as $letra => $texto)
+                            <p class="text-xs {{ strtoupper($letra) === strtoupper($questao->gabarito) ? 'font-semibold text-emerald-700 dark:text-emerald-300' : 'text-slate-600 dark:text-slate-300' }}">
+                        <span class="font-mono">{{ $letra }}.</span> {{ $texto }}
+                                @if (strtoupper($letra) === strtoupper($questao->gabarito)) <span class="ml-1">· gabarito</span> @endif
+                            </p>
                         @endforeach
                     </div>
+                </details>
 
-                    <div id="banco-questao-feedback-{{ $questao->id }}" class="hidden rounded-xl p-4 text-xs space-y-2"></div>
-
-                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                        <div class="flex items-center gap-2 text-xs">
-                            <span class="text-slate-500 dark:text-slate-400">Se errar, classificar como:</span>
-                            <select name="causa_raiz"
-                                class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-1.5 text-xs focus:border-blue-500 outline-none">
-                                @foreach ($causasErro ?? [] as $causa)
-                                    <option value="{{ $causa->value }}">{{ $causa->label() }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        <button type="submit" id="btn-banco-responder-{{ $questao->id }}"
-                            class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
-                            Responder Questão
-                        </button>
-                    </div>
-                </form>
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <span class="text-xs text-slate-500 dark:text-slate-400">{{ $questao->vezes_resolvidas }} resoluções · {{ $questao->vezes_acertadas }} acertos</span>
+                    <a href="{{ route('pratica.index', array_filter(['disciplina_id' => $questao->conhecimento_id, 'banca_id' => $questao->banca_id, 'ano' => $questao->ano])) }}"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i> Montar sessão com estes filtros
+                    </a>
+                </div>
             </article>
         @empty
             <div class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-10 text-center shadow-sm">
