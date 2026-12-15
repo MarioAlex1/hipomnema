@@ -546,7 +546,7 @@
                                     </label>
                                 </div>
                                 <input type="number" name="minutos_liquidos" id="input-minutos-sessao"
-                                    value="{{ $minutosUrl ?? 25 }}" min="1" max="{{ $grupoId && $subtemaIndice !== null ? $minutosSubtema : 600 }}" required
+                                    value="0" min="0" max="{{ $grupoId && $subtemaIndice !== null ? $minutosSubtema : 600 }}" required
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs font-mono font-bold focus:border-blue-500 outline-none">
                             </div>
                         </div>
@@ -590,7 +590,7 @@
                             <input type="hidden" name="total_questoes" value="0">
                             <input type="hidden" name="acertos" value="0">
                             <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Minutos de contexto
-                                <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="{{ $minutosContexto }}" min="1" max="{{ $minutosContexto }}" required
+                                <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="0" min="0" max="{{ $minutosContexto }}" required
                                     class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-mono font-bold">
                             </label>
                             <button type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white py-2.5 text-xs font-bold">Concluir contexto e aprofundar</button>
@@ -763,17 +763,15 @@
                 accumulated_seconds: segundosRestaurados,
                 last_tick_timestamp: Date.now(),
                 status: 'paused',
-                modo: MINUTOS_URL ? 'url' : (rawSavedTimer.modo || 'livre'),
-                alvoSeg: MINUTOS_URL ? MINUTOS_URL * 60 : (rawSavedTimer.alvoSeg || null)
+                modo: rawSavedTimer.modo || (MINUTOS_URL ? 'url' : 'livre'),
+                alvoSeg: rawSavedTimer.alvoSeg || (MINUTOS_URL ? MINUTOS_URL * 60 : null)
             };
 
             if (foiInterrompida) {
                 sessaoInterrompida = true;
             }
 
-            if (segundosRestaurados > 0) {
-                if (inputMinutosSessao) inputMinutosSessao.value = String(Math.floor(segundosRestaurados / 60));
-            }
+            if (inputMinutosSessao) inputMinutosSessao.value = String(Math.floor(segundosRestaurados / 60));
             persistirEstadoTimer();
         } else {
             timerState = {
@@ -974,6 +972,7 @@
             minutosEditadosManualmente = false;
             localStorage.removeItem(STORAGE_KEY);
             removerSessaoInterrompida();
+            if (inputMinutosSessao) inputMinutosSessao.value = '0';
             atualizarTelaTimer();
         }
 
