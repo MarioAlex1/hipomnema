@@ -64,9 +64,12 @@ class ArenaPraticaController extends Controller
             $query->withCount(['erros as erros_abertos_count' => fn ($q) => $q->where('superado', false)])
                 ->orderBy('vezes_resolvidas')
                 ->orderBy('erros_abertos_count')
-                ->orderByRaw("CASE dificuldade WHEN 'DIFICIL' THEN 2 WHEN 'MEDIO' THEN 1 ELSE 0 END DESC");
+                ->orderByRaw("CASE dificuldade WHEN 'DIFICIL' THEN 2 WHEN 'MEDIO' THEN 1 ELSE 0 END DESC")
+                ->orderByDesc('id');
+        } else {
+            $query->latest();
         }
-        $questoes = $query->latest()->limit(60)->get();
+        $questoes = $query->limit(60)->get();
         $questoes->each(fn (Questao $questao) => $questao->setAttribute('alternativas_exibicao', $questao->alternativasEmbaralhadas()));
 
         if ($intercalado && $questoes->count() > 1) {
