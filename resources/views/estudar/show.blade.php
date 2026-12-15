@@ -958,6 +958,18 @@
             atualizarTelaTimer();
         }
 
+        window.addEventListener('keydown', evento => {
+            if (evento.key.toLowerCase() !== 'p' || evento.ctrlKey || evento.altKey || evento.metaKey) return;
+            const alvo = evento.target;
+            if (alvo instanceof HTMLElement && (
+                alvo.isContentEditable
+                || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(alvo.tagName)
+            )) return;
+            evento.preventDefault();
+            if (alertaInatividadeAberto) fecharAlertaInatividade();
+            toggleTimer();
+        });
+
         function resetarTimer() {
             alertaMetaTocado = false;
             sessaoInterrompida = false;
