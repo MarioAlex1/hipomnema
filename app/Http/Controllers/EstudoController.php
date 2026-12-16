@@ -68,13 +68,6 @@ class EstudoController extends Controller
             : ($minutosUrl ?? $minutosRestantes);
         $subtemaIndice = $subtemasGrupo->search(fn (Conhecimento $item) => $item->id === $conhecimento->id);
 
-        if ($ehContexto && $blocoCiclo && $minutosRestantes === 0) {
-            return redirect()->route('estudar.show', [
-                'conhecimento' => $blocoCiclo->conhecimento_id,
-                'ciclo_bloco_id' => $blocoCiclo->id,
-            ])->with('info', 'O contexto deste tema já foi concluído. Continue pelo subtema.');
-        }
-
         $modoUrl = $request->string('modo')->toString();
         $tipoQuery = $request->string('tipo')->toString();
 
@@ -91,7 +84,7 @@ class EstudoController extends Controller
         return view('estudar.show', [
             'conhecimento'     => $conhecimento,
             'blocoCiclo'       => $blocoCiclo,
-            'minutosUrl'       => $ehContexto && $blocoCiclo ? $minutosContexto : $minutosUrl,
+            'minutosUrl'       => $ehContexto ? ($minutosUrl ?? $minutosContexto) : ($minutosUrl ?? ($minutosRestantes > 0 ? $minutosRestantes : null)),
             'minutosRestantes' => $minutosRestantes,
             'minutosContexto'  => $minutosContexto,
             'grupoId'           => $grupoId,

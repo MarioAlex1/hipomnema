@@ -173,17 +173,19 @@ class CicloService
         return $atual->id;
     }
 
-    public function registrarMinutos(CicloBloco $bloco, int $minutos): void
+    public function registrarMinutos(CicloBloco $bloco, int $minutos, bool $concluirBloco = false): void
     {
-        if ($minutos <= 0) {
+        if ($minutos <= 0 && ! $concluirBloco) {
             return;
         }
 
-        DB::transaction(function () use ($bloco, $minutos): void {
+        DB::transaction(function () use ($bloco, $minutos, $concluirBloco): void {
             $blocoAtualizado = CicloBloco::lockForUpdate()->findOrFail($bloco->id);
-            $blocoAtualizado->minutos_feitos += $minutos;
+            if ($minutos > 0) {
+                $blocoAtualizado->minutos_feitos += $minutos;
+            }
 
-            if ($blocoAtualizado->minutos_feitos >= $blocoAtualizado->minutos_meta) {
+            if ($concluirBloco || $blocoAtualizado->minutos_feitos >= $blocoAtualizado->minutos_meta) {
                 $blocoAtualizado->concluido_na_volta = true;
             }
 

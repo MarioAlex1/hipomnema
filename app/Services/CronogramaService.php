@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\EstadoDominio;
+use App\Models\Configuracao;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
@@ -14,6 +15,87 @@ use Illuminate\Support\Facades\DB;
 
 class CronogramaService
 {
+    public const MODO_NOVO_E_REVISAO = 'novo_e_revisao';
+    public const MODO_SOMENTE_REVISAO = 'somente_revisao';
+
+    /**
+     * Retorna o mapa de rotina semanal (0 = Domingo ... 6 = Sábado).
+     *
+     * @return array<int, string>
+     */
+    public function rotinaSemanal(): array
+    {
+        $padrao = array_fill(0, 7, self::MODO_NOVO_E_REVISAO);
+        $raw = Configuracao::valor('rotina_semanal');
+        if (! $raw) {
+            return $padrao;
+        }
+
+        $decodificado = json_decode($raw, true);
+        if (! is_array($decodificado)) {
+            return $padrao;
+        }
+
+        foreach (range(0, 6) as $dia) {
+            $modo = $decodificado[$dia] ?? $decodificado[(string) $dia] ?? null;
+            if (in_array($modo, [self::MODO_NOVO_E_REVISAO, self::MODO_SOMENTE_REVISAO], true)) {
+                $padrao[$dia] = $modo;
+            }
+        }
+
+        return $padrao;
+    }
+
+    /**
+     * Salva a rotina semanal flexível nas configurações.
+     *
+     * @param array<int|string, string> $dias
+     * @return array<int, string>
+     */
+    public function salvarRotinaSemanal(array $dias): array
+    {
+        $rotina = $this->rotinaSemanal();
+
+        foreach (range(0, 6) as $dia) {
+            $modo = $dias[$dia] ?? $dias[(string) $dia] ?? null;
+            if (in_array($modo, [self::MODO_NOVO_E_REVISAO, self::MODO_SOMENTE_REVISAO], true)) {
+                $rotina[$dia] = $modo;
+            }
+        }
+
+        Configuracao::definir('rotina_semanal', json_encode($rotina, JSON_THROW_ON_ERROR));
+
+        return $rotina;
+    }
+
+    public function diaPermiteConteudoNovo(Carbon $data, ?array $rotina = null): bool
+    {
+        $rotina ??= $this->rotinaSemanal();
+
+        return ($rotina[$data->dayOfWeek] ?? self::MODO_NOVO_E_REVISAO) === self::MODO_NOVO_E_REVISAO;
+    }
+
+    /**
+     * @return array<int, Carbon>
+     */
+    private function datasElegiveisParaNovoConteudo(Carbon $inicio, Carbon $fim): array
+    {
+        $rotina = $this->rotinaSemanal();
+        $elegiveis = [];
+        $todas = [];
+
+        $cursor = $inicio->copy()->startOfDay();
+        $limite = $fim->copy()->startOfDay();
+        while ($cursor->lte($limite)) {
+            $todas[] = $cursor->copy();
+            if ($this->diaPermiteConteudoNovo($cursor, $rotina)) {
+                $elegiveis[] = $cursor->copy();
+            }
+            $cursor->addDay();
+        }
+
+        return $elegiveis !== [] ? $elegiveis : $todas;
+    }
     /**
      * Redistribui somente folhas D0 ainda não iniciadas.
      *
@@ -42,14 +124,15 @@ class CronogramaService
             return ['atualizados' => 0, 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
         }
 
-        $dias = max(1, $inicio->diffInDays($fim) + 1);
+        $datasElegiveis = $this->datasElegiveisParaNovoConteudo($inicio, $fim);
+        $dias = max(1, count($datasElegiveis));
         $capacidadeIdeal = max(1, (int) ceil($itens->count() / $dias));
         $limite = max(1, min(20, max($limitePorDia, $capacidadeIdeal)));
 
-        DB::transaction(function () use ($itens, $inicio, $dias, $limite): void {
+        DB::transaction(function () use ($itens, $datasElegiveis, $dias, $limite): void {
             foreach ($itens->values() as $posicao => $item) {
                 $dia = min($dias - 1, intdiv($posicao, $limite));
-                $item->updateQuietly(['data_planejada' => $inicio->copy()->addDays($dia)]);
+                $item->updateQuietly(['data_planejada' => $datasElegiveis[$dia]->copy()]);
             }
         });
 
@@ -107,12 +190,13 @@ class CronogramaService
             $indice++;
         }
 
-        $dias = max(1, $inicio->diffInDays($fim) + 1);
+        $datasElegiveis = $this->datasElegiveisParaNovoConteudo($inicio, $fim);
+        $dias = max(1, count($datasElegiveis));
         $limite = $modoCarga === 'dia_trabalho' ? 2 : 4;
-        DB::transaction(function () use ($fila, $inicio, $dias, $limite): void {
+        DB::transaction(function () use ($fila, $datasElegiveis, $dias, $limite): void {
             foreach ($fila as $posicao => $item) {
                 $dia = min($dias - 1, intdiv($posicao, $limite));
-                $item->data_planejada = $inicio->copy()->addDays($dia);
+                $item->data_planejada = $datasElegiveis[$dia]->copy();
                 $item->save();
             }
         });

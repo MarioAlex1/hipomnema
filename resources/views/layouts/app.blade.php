@@ -32,6 +32,10 @@
             } else {
                 document.documentElement.classList.remove('dark');
             }
+
+            if (localStorage.getItem('hipomnema_sidebar') === 'compacto') {
+                document.documentElement.classList.add('sidebar-is-collapsed', 'sidebar-no-transition');
+            }
         })();
     </script>
     <style>
@@ -40,12 +44,24 @@
                 transition: width 180ms ease, transform 200ms ease;
             }
 
+            html.sidebar-no-transition #app-sidebar {
+                transition: none !important;
+            }
+
+            html.sidebar-is-collapsed #app-sidebar,
             #app-sidebar.sidebar-collapsed {
                 width: 4.75rem !important;
                 padding-left: .75rem;
                 padding-right: .75rem;
             }
 
+            html.sidebar-is-collapsed #app-sidebar #sidebar-brand-name,
+            html.sidebar-is-collapsed #app-sidebar #sidebar-objective-card,
+            html.sidebar-is-collapsed #app-sidebar #sidebar-theme-button,
+            html.sidebar-is-collapsed #app-sidebar nav a > span:first-child > span,
+            html.sidebar-is-collapsed #app-sidebar nav a > span:not(:first-child),
+            html.sidebar-is-collapsed #app-sidebar .sidebar-nav-label,
+            html.sidebar-is-collapsed #app-sidebar .sidebar-collapse-label,
             #app-sidebar.sidebar-collapsed #sidebar-brand-name,
             #app-sidebar.sidebar-collapsed #sidebar-objective-card,
             #app-sidebar.sidebar-collapsed #sidebar-theme-button,
@@ -56,14 +72,17 @@
                 display: none;
             }
 
+            html.sidebar-is-collapsed #app-sidebar > div:first-child > div:first-child,
             #app-sidebar.sidebar-collapsed > div:first-child > div:first-child {
                 justify-content: center;
             }
 
+            html.sidebar-is-collapsed #app-sidebar > div:first-child,
             #app-sidebar.sidebar-collapsed > div:first-child {
                 gap: 1rem;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav,
             #app-sidebar.sidebar-collapsed nav {
                 display: flex;
                 flex-direction: column;
@@ -71,6 +90,7 @@
                 gap: .5rem;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav a,
             #app-sidebar.sidebar-collapsed nav a {
                 width: 2.75rem;
                 height: 2.75rem;
@@ -81,18 +101,22 @@
                 border-radius: .85rem;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav a > span:first-child,
             #app-sidebar.sidebar-collapsed nav a > span:first-child {
                 gap: 0;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav a > i,
             #app-sidebar.sidebar-collapsed nav a > i {
                 margin: 0;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav a:hover,
             #app-sidebar.sidebar-collapsed nav a:hover {
                 transform: translateY(-1px);
             }
 
+            html.sidebar-is-collapsed #app-sidebar #sidebar-collapse-button,
             #app-sidebar.sidebar-collapsed #sidebar-collapse-button {
                 width: 2.75rem;
                 height: 2.75rem;
@@ -264,9 +288,13 @@
     <main class="flex-1 min-w-0 p-5 sm:p-6 md:p-8">
         <div class="max-w-6xl mx-auto">
             @if (session('sucesso') && !request()->routeIs('estudar.show'))
-                <div
-                    class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300 text-sm">
-                    {{ session('sucesso') }}
+                <div id="flash-sucesso"
+                    class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300 text-sm flex items-center justify-between gap-3 transition-opacity duration-300">
+                    <span>{{ session('sucesso') }}</span>
+                    <button type="button" onclick="fecharFlashSucesso()" aria-label="Fechar aviso"
+                        class="text-emerald-600 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-emerald-100 shrink-0 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
                 </div>
             @endif
 
@@ -310,6 +338,7 @@
             const icone = document.getElementById('sidebar-collapse-icon');
             if (!sidebar) return;
 
+            document.documentElement.classList.toggle('sidebar-is-collapsed', compacto);
             sidebar.classList.toggle('sidebar-collapsed', compacto);
             localStorage.setItem('hipomnema_sidebar', compacto ? 'compacto' : 'expandido');
             if (botao) {
@@ -332,6 +361,20 @@
         }
 
         aplicarEstadoSidebar(localStorage.getItem('hipomnema_sidebar') === 'compacto');
+        requestAnimationFrame(() => {
+            document.documentElement.classList.remove('sidebar-no-transition');
+        });
+
+        function fecharFlashSucesso() {
+            const el = document.getElementById('flash-sucesso');
+            if (!el) return;
+            el.classList.add('opacity-0');
+            setTimeout(() => el.remove(), 300);
+        }
+
+        if (document.getElementById('flash-sucesso')) {
+            setTimeout(fecharFlashSucesso, 4000);
+        }
 
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {

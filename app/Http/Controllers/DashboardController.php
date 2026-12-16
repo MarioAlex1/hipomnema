@@ -13,6 +13,7 @@ use App\Models\Objetivo;
 use App\Models\RegistroErro;
 use App\Models\SessaoPratica;
 use App\Services\CicloService;
+use App\Services\CronogramaService;
 use App\Services\DiagnosticoService;
 use App\Services\MotorRevisaoService;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request, DiagnosticoService $diagnostico, CicloService $ciclo): View
+    public function index(Request $request, DiagnosticoService $diagnostico, CicloService $ciclo, CronogramaService $cronograma): View
     {
         $modoQuery = $request->string('modo_carga')->toString();
         if (in_array($modoQuery, ['dia_livre', 'dia_trabalho'], true)) {
@@ -72,7 +73,8 @@ class DashboardController extends Controller
             $revisoesPendentes = $partes[0]->concat($partes[1])->values();
         }
 
-        $metasHoje = ($objetivo && $modoCarga !== 'dia_trabalho')
+        $hojeSomenteRevisao = ! $cronograma->diaPermiteConteudoNovo(today());
+        $metasHoje = ($objetivo && $modoCarga !== 'dia_trabalho' && ! $hojeSomenteRevisao)
             ? $objetivo->itens()
                 ->with('conhecimento.pai')
                 ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
@@ -119,6 +121,7 @@ class DashboardController extends Controller
             ->pluck('total', 'proxima_revisao')
             ->mapWithKeys(fn ($qtd, $dt) => [Carbon::parse((string) $dt)->toDateString() => (int) $qtd]);
 
+        $rotinaSemanal = $cronograma->rotinaSemanal();
         $semanaDias = [];
         for ($i = -2; $i <= 4; $i++) {
             $data = $hoje->copy()->addDays($i);
@@ -138,16 +141,17 @@ class DashboardController extends Controller
             $concluidosDia = $itensDia->count() - $pendentesDia;
 
             $semanaDias[] = [
-                'rotulo'       => $rotuloDia,
-                'data_fmt'     => $data->format('d/m'),
-                'is_hoje'      => $i === 0,
-                'is_passado'   => $i < 0,
-                'is_futuro'    => $i > 0,
-                'minutos'      => (int) ($minutosPorDia[$chave] ?? 0),
-                'pendentes'    => $pendentesDia,
-                'concluidos'   => $concluidosDia,
-                'total_dia'    => $itensDia->count(),
-                'revisoes_dia' => $i === 0
+                'rotulo'          => $rotuloDia,
+                'data_fmt'        => $data->format('d/m'),
+                'is_hoje'         => $i === 0,
+                'is_passado'      => $i < 0,
+                'is_futuro'       => $i > 0,
+                'somente_revisao' => ! $cronograma->diaPermiteConteudoNovo($data, $rotinaSemanal),
+                'minutos'         => (int) ($minutosPorDia[$chave] ?? 0),
+                'pendentes'       => $pendentesDia,
+                'concluidos'      => $concluidosDia,
+                'total_dia'       => $itensDia->count(),
+                'revisoes_dia'    => $i === 0
                     ? (int) $resumo['revisoes_hoje']
                     : (int) ($revisoesPorDia[$chave] ?? 0),
             ];
@@ -190,6 +194,7 @@ class DashboardController extends Controller
             'totalTopicos'      => $totalTopicos,
             'revisoesPendentes' => $revisoesPendentes,
             'metasHoje'         => $metasHoje,
+            'hojeSomenteRevisao' => $hojeSomenteRevisao,
             'modoCarga'         => $modoCarga,
             'limiteRevisoes'    => $limiteRevisoes,
             'diasParaZerar'     => $diasParaZerar,

@@ -32,6 +32,22 @@ class QuestaoController extends Controller
             $query->where('banca_id', $request->integer('banca_id'));
         }
 
+        if ($request->filled('ano')) {
+            $query->where('ano', $request->integer('ano'));
+        }
+
+        if ($request->filled('dificuldade')) {
+            $query->where('dificuldade', $request->string('dificuldade')->toString());
+        }
+
+        if ($request->filled('busca')) {
+            $termo = '%' . mb_strtolower(trim($request->string('busca')->toString())) . '%';
+            $query->where(function ($q) use ($termo): void {
+                $q->whereRaw('LOWER(enunciado) LIKE ?', [$termo])
+                    ->orWhereRaw("LOWER(COALESCE(comentario, '')) LIKE ?", [$termo]);
+            });
+        }
+
         if ($request->string('status')->toString() === 'nao_resolvidas') {
             $query->where('vezes_resolvidas', 0);
         } elseif ($request->string('status')->toString() === 'erradas') {
@@ -40,7 +56,12 @@ class QuestaoController extends Controller
 
         $questoes = $query->paginate(15);
         $questoes->getCollection()->each(fn (Questao $questao) => $questao->setAttribute('alternativas_exibicao', $questao->alternativasEmbaralhadas()));
-        return view('questoes.index', compact('questoes'));
+
+        $anosDisponiveis = Questao::whereNotNull('ano')->distinct()->orderByDesc('ano')->pluck('ano');
+        $dificuldades = DificuldadeQuestao::cases();
+        $causasErro = CausaErro::cases();
+
+        return view('questoes.index', compact('questoes', 'anosDisponiveis', 'dificuldades', 'causasErro'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -78,6 +99,48 @@ class QuestaoController extends Controller
         Questao::create($dados);
 
         return back()->with('sucesso', 'Questão cadastrada no banco!');
+    }
+
+    public function update(Request $request, Questao $questao): RedirectResponse
+    {
+        $dados = $request->validate([
+            'conhecimento_id'   => ['required', 'exists:conhecimentos,id'],
+            'banca_id'          => ['nullable', 'exists:bancas,id'],
+            'ano'               => ['nullable', 'integer', 'min:1990', 'max:2030'],
+            'orgao'             => ['nullable', 'string', 'max:120'],
+            'enunciado'         => ['required', 'string'],
+            'alternativas'      => ['required', 'array', 'min:2'],
+            'gabarito'          => ['required', 'string', 'max:5'],
+            'comentario'        => ['nullable', 'string'],
+            'dificuldade'       => ['nullable', Rule::enum(DificuldadeQuestao::class)],
+            'causa_erro_padrao' => ['nullable', Rule::enum(CausaErro::class)],
+            'imagem_arquivo'    => ['nullable', 'image', 'max:4096'],
+            'imagem_base64'     => ['nullable', 'string'],
+        ]);
+
+        $dados['alternativas'] = array_filter(
+            $dados['alternativas'],
+            fn ($texto) => filled($texto)
+        );
+        $dados['gabarito'] = strtoupper(trim($dados['gabarito']));
+
+        if ($request->hasFile('imagem_arquivo')) {
+            if ($questao->imagem_path) {
+                Storage::disk('public')->delete($questao->imagem_path);
+            }
+            $dados['imagem_path'] = $request->file('imagem_arquivo')->store('questoes', 'public');
+        } elseif (! empty($dados['imagem_base64']) && str_starts_with($dados['imagem_base64'], 'data:image/')) {
+            if ($questao->imagem_path) {
+                Storage::disk('public')->delete($questao->imagem_path);
+            }
+            $dados['imagem_path'] = $this->salvarBase64($dados['imagem_base64']);
+        }
+
+        unset($dados['imagem_arquivo'], $dados['imagem_base64']);
+
+        $questao->update($dados);
+
+        return back()->with('sucesso', 'Questão atualizada com sucesso!');
     }
 
     public function importarJson(Request $request): RedirectResponse

@@ -29,6 +29,16 @@
                     <i data-lucide="play" class="w-3.5 h-3.5"></i>
                     <span>Entrar na Sala de Estudo</span>
                 </a>
+                <a href="{{ route('flashcards.revisar', ['conhecimento_id' => $conhecimento->id]) }}"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
+                    <i data-lucide="layers" class="w-3.5 h-3.5 text-amber-500"></i>
+                    <span>Revisar Flashcards ({{ $conhecimento->flashcards->count() }})</span>
+                </a>
+                <a href="{{ route('pratica.index', ['disciplina_id' => $conhecimento->id]) }}"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
+                    <i data-lucide="circle-help" class="w-3.5 h-3.5 text-emerald-500"></i>
+                    <span>Praticar Questões do Tópico ({{ $conhecimento->questoes->count() }})</span>
+                </a>
                 <button type="button" onclick="abrirModalImportarPacote({{ $conhecimento->id }})"
                     class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
                     <i data-lucide="package-plus" class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400"></i>
@@ -69,9 +79,17 @@
                 class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
                 <h2 class="font-semibold text-sm text-slate-900 dark:text-slate-100">Resumo &amp; Materiais Salvos</h2>
                 @if (filled($conhecimento->resumo))
-                    <p class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed line-clamp-6">
-                        {{ $conhecimento->resumo }}
-                    </p>
+                    <div class="space-y-1.5">
+                        <p id="detalhe-resumo-texto" class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed line-clamp-6">
+                            {{ $conhecimento->resumo }}
+                        </p>
+                        @if (mb_strlen($conhecimento->resumo) > 280 || substr_count($conhecimento->resumo, "\n") > 5)
+                            <button type="button" id="btn-toggle-resumo" onclick="alternarResumoCompleto()"
+                                class="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400">
+                                Mostrar tudo
+                            </button>
+                        @endif
+                    </div>
                 @endif
                 @if (!empty($conhecimento->links_estudo))
                     <div class="flex flex-wrap gap-2 pt-1">
@@ -138,4 +156,14 @@
     </div>
 
     @include('partials.modal-importar-pacote')
+
+    <script>
+        function alternarResumoCompleto() {
+            const p = document.getElementById('detalhe-resumo-texto');
+            const btn = document.getElementById('btn-toggle-resumo');
+            if (!p || !btn) return;
+            const recolhido = p.classList.toggle('line-clamp-6');
+            btn.textContent = recolhido ? 'Mostrar tudo' : 'Recolher';
+        }
+    </script>
 @endsection

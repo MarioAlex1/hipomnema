@@ -21,6 +21,7 @@ Route::post('/dashboard/adiar', [DashboardController::class, 'adiar'])->name('da
 Route::post('/configuracoes/nome', [ConfiguracaoController::class, 'salvarNome'])->name('configuracoes.nome');
 Route::get('/cronograma', [CronogramaController::class, 'index'])->name('cronograma.index');
 Route::patch('/cronograma/objetivo', [CronogramaController::class, 'atualizarObjetivo'])->name('cronograma.objetivo.update');
+Route::patch('/cronograma/rotina', [CronogramaController::class, 'atualizarRotina'])->name('cronograma.rotina.update');
 Route::post('/cronograma/redistribuir', [CronogramaController::class, 'redistribuir'])->name('cronograma.redistribuir');
 
 Route::get('/pratica', [ArenaPraticaController::class, 'index'])->name('pratica.index');
@@ -39,10 +40,13 @@ Route::post('/ciclo/{bloco}/pular', [CicloController::class, 'pular'])->name('ci
 Route::get('/erros', [ErroController::class, 'index'])->name('erros.index');
 Route::post('/erros', [ErroController::class, 'store'])->name('erros.store');
 Route::patch('/erros/{erro}/superar', [ErroController::class, 'superar'])->name('erros.superar');
+Route::patch('/erros/{erro}/causa', [ErroController::class, 'atualizarCausa'])->name('erros.causa.update');
+Route::patch('/erros/{erro}', [ErroController::class, 'update'])->name('erros.update');
 
 Route::get('/conhecimentos', [ConhecimentoController::class, 'index'])->name('conhecimentos.index');
 Route::get('/conhecimentos/{conhecimento}', [ConhecimentoController::class, 'show'])->name('conhecimentos.show');
 Route::post('/conhecimentos', [ConhecimentoController::class, 'store'])->name('conhecimentos.store');
+Route::patch('/conhecimentos/{conhecimento}/mover', [ConhecimentoController::class, 'mover'])->name('conhecimentos.mover');
 Route::post('/conhecimentos/importar-pacote', [ConhecimentoController::class, 'importarPacote'])->name('conhecimentos.importar-pacote');
 
 Route::get('/flashcards/revisar', [FlashcardController::class, 'revisar'])->name('flashcards.revisar');
@@ -53,6 +57,7 @@ Route::post('/flashcards/{flashcard}/responder', [FlashcardController::class, 'r
 
 Route::get('/questoes', [QuestaoController::class, 'index'])->name('questoes.index');
 Route::post('/questoes', [QuestaoController::class, 'store'])->name('questoes.store');
+Route::put('/questoes/{questao}', [QuestaoController::class, 'update'])->name('questoes.update');
 Route::post('/questoes/importar-json', [QuestaoController::class, 'importarJson'])->name('questoes.importar');
 Route::post('/questoes/{questao}/responder', [QuestaoController::class, 'responder'])->name('questoes.responder');
 

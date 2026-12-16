@@ -37,6 +37,8 @@
                     'proxima_revisao' => $proxAgg,
                     'cards'           => $cardsAgg,
                     'questoes'        => $agg['total_questoes'],
+                    'url_sala'        => route('estudar.show', ['conhecimento' => $no->id]),
+                    'url_detalhe'     => route('conhecimentos.show', $no),
                     'filhos'          => $filhosPayload,
                 ];
             } else {
@@ -66,14 +68,10 @@
                     'peso'            => $itemEdital?->peso,
                     'data_planejada'  => $itemEdital?->data_planejada?->format('d/m'),
                     'sessoes'         => $no->sessoes->map(fn ($s) => [
-                        'data'      => $s->data_pratica?->format('d/m'),
-                        'tipo'      => match ($s->tipo) {
-                            'TEORIA'        => 'Teoria',
-                            'REVISAO_ATIVA' => 'Revisão ativa',
-                            'QUESTOES'      => 'Questões',
-                            default         => $s->tipo,
-                        },
-                        'resultado' => $s->total_questoes > 0
+                        'data'         => $s->data_pratica?->format('d/m'),
+                        'tipo'         => $s->tipo?->label() ?? 'Sessão',
+                        'tipo_classes' => $s->tipo?->badgeClasses() ?? 'bg-slate-100 text-slate-600 border border-slate-200',
+                        'resultado'    => $s->total_questoes > 0
                             ? "{$s->acertos}/{$s->total_questoes}"
                             : ($s->minutos_liquidos > 0 ? $s->minutos_liquidos . ' min' : '—'),
                     ])->values()->all(),
@@ -116,7 +114,7 @@
                 <button type="button" onclick="alternarTodosNos()"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
                     <i data-lucide="fold-horizontal" class="w-3.5 h-3.5"></i>
-                    <span id="texto-expandir-tudo">Recolher tudo</span>
+                    <span id="texto-expandir-tudo">Expandir tudo</span>
                 </button>
                 <button type="button" onclick="abrirModalImportarPacote()"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
@@ -147,12 +145,12 @@
         <div class="flex flex-wrap items-center gap-3">
             <div class="relative flex-1 min-w-[220px]">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input type="text" id="arvore-busca" oninput="filtrarArvore()"
+                <input type="text" id="arvore-busca" oninput="filtrarArvore()" autocomplete="off"
                     placeholder="Buscar conhecimento..."
                     class="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 pl-10 pr-4 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none shadow-sm">
             </div>
 
-            <select id="arvore-filtro-estado" onchange="filtrarArvore()"
+            <select id="arvore-filtro-estado" onchange="filtrarArvore()" autocomplete="off"
                 class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-blue-500 outline-none shadow-sm">
                 <option value="">Estado de domínio</option>
                 <option value="REVISAR" @selected($filtro === 'revisar')>Revisar hoje</option>
@@ -192,23 +190,37 @@
                 <!-- VISÃO 2: MAPEAMENTO DO EDITAL -->
                 <div id="visao-edital"
                     class="hidden bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="flex items-center justify-between px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        <span id="edital-contador">{{ $itensEdital->count() }} de {{ $itensEdital->count() }} itens</span>
+                        <span>Clique em Peso ou Planejado para ordenar</span>
+                    </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="border-b border-slate-200/80 dark:border-slate-800 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500">
                                     <th class="py-3 pl-5 pr-3 font-semibold">Item do Edital</th>
                                     <th class="py-3 px-3 font-semibold">Estado</th>
-                                    <th class="py-3 px-3 font-semibold text-right">Peso</th>
-                                    <th class="py-3 pl-3 pr-5 font-semibold text-right">Planejado</th>
+                                    <th class="py-3 px-3 font-semibold text-right">
+                                        <button type="button" onclick="ordenarEdital('peso')" class="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 transition">
+                                            <span>Peso</span><span id="edital-sort-peso" class="text-[9px]">↕</span>
+                                        </button>
+                                    </th>
+                                    <th class="py-3 pl-3 pr-5 font-semibold text-right">
+                                        <button type="button" onclick="ordenarEdital('planejado')" class="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 transition">
+                                            <span>Planejado</span><span id="edital-sort-planejado" class="text-[9px]">↕</span>
+                                        </button>
+                                    </th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                            <tbody id="edital-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
                                 @forelse ($itensEdital as $item)
                                     @php $topico = $item->conhecimento; @endphp
                                     @if ($topico)
                                         <tr data-edital-row="{{ $topico->id }}"
                                             data-busca="{{ mb_strtolower($topico->titulo . ' ' . ($topico->pai?->titulo ?? '') . ' ' . ($item->texto_edital ?? '')) }}"
                                             data-estado="{{ $topico->estado_dominio->value }}"
+                                            data-peso="{{ (int) $item->peso }}"
+                                            data-planejado="{{ $item->data_planejada?->format('Y-m-d') ?? '9999-12-31' }}"
                                             onclick="selecionarTopico({{ $topico->id }})"
                                             class="edital-row cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
                                             <td class="py-3 pl-5 pr-3">
@@ -321,23 +333,59 @@
         const AREAS_DATA = @json($areasPayload);
         const TOPICOS_MAP = @json($topicosMap);
         const NOS_MAP = @json($nosMap);
+        const PAIS_DISPONIVEIS = @json($paisDisponiveis);
+        const CSRF_TOKEN = @json(csrf_token());
+        const ARVORE_STORAGE_KEY = 'hipomnema_arvore_nos_abertos_v1';
         let topicoSelecionadoId = @json($primeiroTopicoId);
         const todosIdsAgrupadores = new Set();
+        const idsNivel1 = new Set();
         (function coletarAgrupadores(lista) {
             for (const no of lista) {
                 if (no.has_children) {
                     todosIdsAgrupadores.add(Number(no.id));
+                    if (Number(no.nivel) === 1) {
+                        idsNivel1.add(Number(no.id));
+                    }
                     coletarAgrupadores(no.filhos || []);
                 }
             }
         })(AREAS_DATA);
-        // A árvore começa totalmente expandida para tornar a atomicidade evidente.
-        let nosAbertos = new Set(todosIdsAgrupadores);
+
+        function carregarNosAbertos() {
+            try {
+                const salvo = localStorage.getItem(ARVORE_STORAGE_KEY);
+                if (salvo !== null) {
+                    const ids = JSON.parse(salvo);
+                    if (Array.isArray(ids)) {
+                        return new Set(ids.map(Number).filter(id => todosIdsAgrupadores.has(id)));
+                    }
+                }
+            } catch (e) {}
+            // Inicia expandida até o Nível 2 (Área → Disciplina), mantendo subníveis recolhidos.
+            return new Set(idsNivel1);
+        }
+
+        function salvarNosAbertos() {
+            try {
+                localStorage.setItem(ARVORE_STORAGE_KEY, JSON.stringify(Array.from(nosAbertos)));
+            } catch (e) {}
+        }
+
+        function atualizarTextoExpandirTudo() {
+            const el = document.getElementById('texto-expandir-tudo');
+            if (!el) return;
+            const todosAbertos = todosIdsAgrupadores.size > 0 && nosAbertos.size === todosIdsAgrupadores.size;
+            el.textContent = todosAbertos ? 'Recolher tudo' : 'Expandir tudo';
+        }
+
+        let nosAbertos = carregarNosAbertos();
+        atualizarTextoExpandirTudo();
 
         function alternarTodosNos() {
-            const todosAbertos = nosAbertos.size === todosIdsAgrupadores.size;
+            const todosAbertos = todosIdsAgrupadores.size > 0 && nosAbertos.size === todosIdsAgrupadores.size;
             nosAbertos = todosAbertos ? new Set() : new Set(todosIdsAgrupadores);
-            document.getElementById('texto-expandir-tudo').textContent = todosAbertos ? 'Expandir tudo' : 'Recolher tudo';
+            salvarNosAbertos();
+            atualizarTextoExpandirTudo();
             renderizarArvore();
         }
 
@@ -347,7 +395,10 @@
             } else {
                 nosAbertos.add(noId);
             }
+            salvarNosAbertos();
+            atualizarTextoExpandirTudo();
             renderizarArvore();
+            renderizarDetalhe(noId);
         }
 
         function selecionarTopico(topicoId) {
@@ -357,6 +408,8 @@
                 nosAbertos.add(Number(cursor.parent_id));
                 cursor = NOS_MAP[cursor.parent_id];
             }
+            salvarNosAbertos();
+            atualizarTextoExpandirTudo();
             renderizarArvore();
             renderizarDetalhe(topicoId);
 
@@ -376,14 +429,18 @@
             filtrarTabelaEdital();
         }
 
+        function normalizarBusca(str) {
+            return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        }
+
         function filtrarTabelaEdital() {
-            const termo = (document.getElementById('arvore-busca')?.value || '').trim().toLowerCase();
+            const termo = normalizarBusca(document.getElementById('arvore-busca')?.value).trim();
             const estadoFiltro = document.getElementById('arvore-filtro-estado')?.value || '';
             const rows = document.querySelectorAll('.edital-row');
             let visiveis = 0;
 
             rows.forEach(tr => {
-                const matchTexto = !termo || tr.dataset.busca.includes(termo);
+                const matchTexto = !termo || normalizarBusca(tr.dataset.busca).includes(termo);
                 const topico = TOPICOS_MAP[Number(tr.dataset.editalRow)];
                 const matchEstado = !estadoFiltro ||
                     (estadoFiltro === 'REVISAR' ? Boolean(topico?.revisao_vencida) : tr.dataset.estado === estadoFiltro);
@@ -397,14 +454,49 @@
             if (vazio) {
                 vazio.classList.toggle('hidden', rows.length === 0 || visiveis > 0);
             }
+            const contador = document.getElementById('edital-contador');
+            if (contador) {
+                contador.textContent = `${visiveis} de ${rows.length} ${rows.length === 1 ? 'item' : 'itens'}`;
+            }
+        }
+
+        let editalSortState = { campo: null, asc: true };
+
+        function ordenarEdital(campo) {
+            const tbody = document.getElementById('edital-tbody');
+            if (!tbody) return;
+            if (editalSortState.campo === campo) {
+                editalSortState.asc = !editalSortState.asc;
+            } else {
+                editalSortState.campo = campo;
+                editalSortState.asc = campo === 'planejado';
+            }
+
+            const rows = [...tbody.querySelectorAll('.edital-row')];
+            const vazio = document.getElementById('edital-vazio');
+            rows.sort((a, b) => {
+                const valA = campo === 'peso' ? Number(a.dataset.peso || 0) : (a.dataset.planejado || '9999-12-31');
+                const valB = campo === 'peso' ? Number(b.dataset.peso || 0) : (b.dataset.planejado || '9999-12-31');
+                if (valA < valB) return editalSortState.asc ? -1 : 1;
+                if (valA > valB) return editalSortState.asc ? 1 : -1;
+                return 0;
+            });
+
+            rows.forEach(r => tbody.appendChild(r));
+            if (vazio) tbody.appendChild(vazio);
+
+            const indPeso = document.getElementById('edital-sort-peso');
+            const indPlan = document.getElementById('edital-sort-planejado');
+            if (indPeso) indPeso.textContent = campo === 'peso' ? (editalSortState.asc ? '↑' : '↓') : '↕';
+            if (indPlan) indPlan.textContent = campo === 'planejado' ? (editalSortState.asc ? '↑' : '↓') : '↕';
         }
 
         function filtrarNoRecursivo(no, termo, estadoFiltro) {
             if (!no.has_children) {
                 const matchTexto = !termo ||
-                    no.titulo.toLowerCase().includes(termo) ||
-                    no.caminho.toLowerCase().includes(termo) ||
-                    (no.texto_edital && no.texto_edital.toLowerCase().includes(termo));
+                    normalizarBusca(no.titulo).includes(termo) ||
+                    normalizarBusca(no.caminho).includes(termo) ||
+                    (no.texto_edital && normalizarBusca(no.texto_edital).includes(termo));
                 const matchEstado = !estadoFiltro ||
                     (estadoFiltro === 'REVISAR' ? no.revisao_vencida : no.estado_value === estadoFiltro);
                 return (matchTexto && matchEstado) ? { ...no, filhosFiltrados: [] } : null;
@@ -416,7 +508,7 @@
                 if (res) filhosFiltrados.push(res);
             }
 
-            const selfMatch = !estadoFiltro && (!termo || no.titulo.toLowerCase().includes(termo));
+            const selfMatch = !estadoFiltro && (!termo || normalizarBusca(no.titulo).includes(termo));
             if (filhosFiltrados.length > 0 || (no.filhos.length === 0 && selfMatch)) {
                 return { ...no, filhosFiltrados };
             }
@@ -432,11 +524,13 @@
                     <tr onclick="toggleNo(${no.id})"
                         class="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition ${no.nivel === 1 ? 'bg-slate-50/40 dark:bg-slate-900/60' : ''}">
                         <td style="padding-left: ${padPl}px" class="py-3 pr-3 font-semibold text-slate-900 dark:text-slate-100">
-                            <span class="inline-flex items-center gap-2">
-                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
-                                <span>${esc(no.titulo)}</span>
-                                <span class="text-[10px] font-mono font-normal px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Agrupador · ${no.total_folhas} subtemas</span>
-                            </span>
+                            <div class="flex items-start gap-2 min-w-0">
+                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                                    <span class="min-w-0 break-words">${esc(no.titulo)}</span>
+                                    <span class="shrink-0 whitespace-nowrap text-[10px] font-mono font-normal px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Agrupador · ${no.total_folhas} subtemas</span>
+                                </div>
+                            </div>
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
                             <div class="flex items-center gap-2 min-w-[140px]">
@@ -471,7 +565,10 @@
                             : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
                     }">
                     <td style="padding-left: ${padPl + 16}px" class="py-2.5 pr-3 text-slate-700 dark:text-slate-200 border-l-2 border-l-slate-200 dark:border-l-slate-700 ${selecionado ? 'font-semibold text-slate-900 dark:text-white' : ''}">
-                        <span class="inline-flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>${esc(no.titulo)}</span>
+                        <span class="flex items-start gap-2 min-w-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0 mt-1.5"></span>
+                            <span class="min-w-0 break-words">${esc(no.titulo)}</span>
+                        </span>
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
                         <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${no.estado_classes}">
@@ -486,7 +583,7 @@
         }
 
         function renderizarArvore(opcoes = {}) {
-            const termo = (document.getElementById('arvore-busca')?.value || '').trim().toLowerCase();
+            const termo = normalizarBusca(document.getElementById('arvore-busca')?.value).trim();
             const estadoFiltro = document.getElementById('arvore-filtro-estado')?.value || '';
             const filtrando = Boolean(termo || estadoFiltro);
             const tbody = document.getElementById('arvore-tbody');
@@ -531,12 +628,56 @@
             if (window.lucide) lucide.createIcons();
         }
 
+        function coletarIdsBloqueadosMover(no) {
+            const bloqueados = new Set([Number(no.id)]);
+            const pilha = [...(no.filhos || [])];
+            while (pilha.length > 0) {
+                const atual = pilha.pop();
+                bloqueados.add(Number(atual.id));
+                if (atual.filhos && atual.filhos.length > 0) {
+                    pilha.push(...atual.filhos);
+                }
+            }
+            return bloqueados;
+        }
+
+        function renderizarMoverPastaHtml(no) {
+            const bloqueados = coletarIdsBloqueadosMover(no);
+            const opcoes = PAIS_DISPONIVEIS
+                .filter(p => !bloqueados.has(Number(p.id)))
+                .map(p => {
+                    const indent = '— '.repeat(Math.max(0, Number(p.nivel) - 1));
+                    const selected = Number(no.parent_id) === Number(p.id) ? 'selected' : '';
+                    return `<option value="${p.id}" ${selected}>${indent}${esc(p.titulo)}</option>`;
+                })
+                .join('');
+
+            return `
+                <details class="pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                    <summary class="text-[11px] font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer select-none">
+                        Mover pasta pai...
+                    </summary>
+                    <form method="POST" action="/conhecimentos/${no.id}/mover" class="mt-2 flex items-center gap-2">
+                        <input type="hidden" name="_token" value="${esc(CSRF_TOKEN)}">
+                        <input type="hidden" name="_method" value="PATCH">
+                        <select name="parent_id" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 dark:bg-slate-950 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="" ${!no.parent_id ? 'selected' : ''}>Raiz (Nível 1)</option>
+                            ${opcoes}
+                        </select>
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-medium shrink-0 transition">
+                            Mover
+                        </button>
+                    </form>
+                </details>
+            `;
+        }
+
         function renderizarDetalhe(topicoId) {
-            const t = TOPICOS_MAP[topicoId];
+            const no = NOS_MAP[topicoId];
             const conteudo = document.getElementById('detalhe-conteudo');
             const vazio = document.getElementById('detalhe-vazio');
 
-            if (!t) {
+            if (!no) {
                 conteudo.classList.add('hidden');
                 vazio.classList.remove('hidden');
                 return;
@@ -544,6 +685,67 @@
 
             vazio.classList.add('hidden');
             conteudo.classList.remove('hidden');
+
+            if (no.has_children) {
+                conteudo.innerHTML = `
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400">Agrupador · Nível ${no.nivel}</span>
+                            <button type="button" onclick="limparSelecao()" title="Fechar painel" aria-label="Fechar painel"
+                                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                            ${esc(no.titulo)}
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${no.total_folhas} subtemas atômicos</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-xs font-mono">
+                            <span class="text-slate-500 dark:text-slate-400">Estudados</span>
+                            <span class="font-semibold text-slate-800 dark:text-slate-200">${no.estudados}/${no.total_folhas} (${no.pct_estudados}%)</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+                            <div style="width: ${no.pct_dominados}%" class="bg-emerald-500 h-full"></div>
+                            <div style="width: ${Math.max(0, no.pct_estudados - no.pct_dominados)}%" class="bg-sky-400 h-full"></div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 pt-2 text-center">
+                            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2">
+                                <span class="block text-[10px] text-slate-400">Dominados</span>
+                                <span class="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">${no.pct_dominados}%</span>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2">
+                                <span class="block text-[10px] text-slate-400">Questões</span>
+                                <span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">${no.questoes}</span>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2">
+                                <span class="block text-[10px] text-slate-400">Flashcards</span>
+                                <span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">${no.cards}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 space-y-2">
+                        <a href="${no.url_sala}"
+                            class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
+                            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                            <span>Estudar tema geral (Contexto)</span>
+                        </a>
+                        <div class="flex items-center justify-between text-[11px] pt-0.5">
+                            <a href="${no.url_detalhe}" class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
+                                Ver histórico completo
+                            </a>
+                        </div>
+                        ${renderizarMoverPastaHtml(no)}
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            const t = TOPICOS_MAP[topicoId] || no;
 
             const editalHtml = t.texto_edital ? `
                 <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-3 space-y-1">
@@ -575,7 +777,10 @@
                     <div class="space-y-1.5 text-xs">
                         ${t.sessoes.map(s => `
                             <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
-                                <span class="truncate"><span class="font-mono text-slate-400">${esc(s.data)}</span> · ${esc(s.tipo)}</span>
+                                <span class="flex items-center gap-1.5 min-w-0">
+                                    <span class="font-mono text-slate-400 shrink-0">${esc(s.data)}</span>
+                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium truncate ${esc(s.tipo_classes || '')}">${esc(s.tipo)}</span>
+                                </span>
                                 <span class="font-mono text-slate-700 dark:text-slate-200 shrink-0">${esc(s.resultado)}</span>
                             </div>
                         `).join('')}
@@ -587,16 +792,10 @@
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[11px] text-slate-400 dark:text-slate-500 truncate">${esc(t.area_titulo)}</span>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <a href="${t.url_detalhe}" title="Abrir página completa"
-                                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
-                                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
-                            </a>
-                            <button type="button" onclick="limparSelecao()" title="Fechar painel" aria-label="Fechar painel"
-                                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
-                                <i data-lucide="x" class="w-4 h-4"></i>
-                            </button>
-                        </div>
+                        <button type="button" onclick="limparSelecao()" title="Fechar painel" aria-label="Fechar painel"
+                            class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition shrink-0">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
                     </div>
                     <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
                         ${esc(t.titulo)}
@@ -611,6 +810,11 @@
                 <div class="space-y-1">
                     <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">Resumo</span>
                     <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line line-clamp-5">${t.resumo ? esc(t.resumo) : '<span class="text-slate-400 italic">Nenhum resumo cadastrado ainda.</span>'}</p>
+                    ${t.resumo && (t.resumo.length > 240 || t.resumo.split('\n').length > 5) ? `
+                        <a href="${t.url_sala}" class="inline-block text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 pt-0.5">
+                            Ler completo na Sala →
+                        </a>
+                    ` : ''}
                 </div>
 
                 ${editalHtml}
@@ -624,17 +828,12 @@
                         <span>Entrar na Sala</span>
                     </a>
                     <div class="flex items-center justify-between text-[11px] pt-0.5">
-                        <button type="button" onclick="abrirModalImportarPacote(${t.id})"
-                            class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
-                            Importar JSON
-                        </button>
-                        ${t.cards > 0 ? `
-                            <a href="${t.url_flashcards}"
-                                class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
-                                Flashcards (${t.cards})
-                            </a>
-                        ` : ''}
+                        <a href="${t.url_detalhe}"
+                            class="font-medium text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 transition">
+                            Ver histórico completo
+                        </a>
                     </div>
+                    ${renderizarMoverPastaHtml(no)}
                 </div>
             `;
 

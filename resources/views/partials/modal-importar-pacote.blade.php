@@ -24,10 +24,16 @@
             @csrf
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">
                         Tópico de destino
                     </label>
+                    <div class="relative">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                        <input type="text" id="pacote-filtro-topico" oninput="filtrarTopicoPacote()"
+                            placeholder="Filtrar tópico de destino..."
+                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pl-8 pr-3 py-1.5 text-xs focus:border-blue-500 outline-none">
+                    </div>
                     <select name="conhecimento_id" id="pacote-conhecimento-id" required
                         class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">
                         <option value="" disabled selected>Selecione o tópico...</option>
@@ -62,10 +68,17 @@
             </div>
 
             <div>
-                <div class="flex items-center justify-between mb-1">
-                    <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                        Payload JSON do Pacote
-                    </label>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2.5">
+                        <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                            Payload JSON do Pacote
+                        </label>
+                        <button type="button" id="btn-copiar-modelo-pacote" onclick="copiarModeloJsonPacote()"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 hover:border-blue-300 dark:hover:text-blue-400 transition">
+                            <i data-lucide="copy" class="w-3 h-3"></i>
+                            <span id="texto-copiar-modelo-pacote">Copiar modelo JSON</span>
+                        </button>
+                    </div>
                     <span id="pacote-json-status" class="text-[11px] font-mono text-slate-400"></span>
                 </div>
                 <textarea name="payload_json" id="pacote-payload-json" rows="9" required
@@ -114,9 +127,88 @@
 </div>
 
 <script>
+    let PACOTE_TOPICOS_CACHE = null;
+
+    function filtrarTopicoPacote() {
+        const select = document.getElementById('pacote-conhecimento-id');
+        if (!select) return;
+        if (!PACOTE_TOPICOS_CACHE) {
+            PACOTE_TOPICOS_CACHE = [...select.options].map(opt => ({
+                value: opt.value,
+                text: opt.textContent,
+                disabled: opt.disabled,
+                titulo: opt.dataset.titulo || '',
+                area: opt.dataset.area || '',
+            }));
+        }
+        const normalizar = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const termo = normalizar(document.getElementById('pacote-filtro-topico')?.value).trim();
+        const valorAtual = select.value;
+        const filtradas = PACOTE_TOPICOS_CACHE.filter(opt =>
+            opt.disabled || !termo || normalizar(opt.text).includes(termo)
+        );
+        select.innerHTML = '';
+        for (const opt of filtradas) {
+            const o = document.createElement('option');
+            o.value = opt.value;
+            o.textContent = opt.text;
+            o.disabled = opt.disabled;
+            if (opt.titulo) o.dataset.titulo = opt.titulo;
+            if (opt.area) o.dataset.area = opt.area;
+            if (valorAtual && opt.value === valorAtual) o.selected = true;
+            else if (!valorAtual && opt.disabled) o.selected = true;
+            select.appendChild(o);
+        }
+    }
+
+    function copiarModeloJsonPacote() {
+        const modelo = {
+            resumo: 'Pontos-chave e regras de prova...',
+            links: [
+                { titulo: 'Documentação / Aula', url: 'https://exemplo.com/aula' }
+            ],
+            flashcards: [
+                { pergunta: 'Qual a diferença entre X e Y?', resposta: 'X faz ..., Y faz ...' }
+            ],
+            questoes: [
+                {
+                    enunciado: 'Sobre o tema X, assinale a correta:',
+                    alternativas: { A: '...', B: '...', C: '...', D: '...', E: '...' },
+                    gabarito: 'A',
+                    comentario: 'A alternativa A está correta porque...',
+                    dificuldade: 'MEDIO',
+                    causa_erro_padrao: 'PEGADINHA_BANCA'
+                }
+            ]
+        };
+        const texto = JSON.stringify(modelo, null, 2);
+        const btnTexto = document.getElementById('texto-copiar-modelo-pacote');
+        const marcarCopiado = () => {
+            if (!btnTexto) return;
+            btnTexto.textContent = 'Copiado!';
+            setTimeout(() => { btnTexto.textContent = 'Copiar modelo JSON'; }, 2000);
+        };
+
+        if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(texto).then(marcarCopiado).catch(() => {});
+        } else {
+            const textarea = document.getElementById('pacote-payload-json');
+            if (textarea) {
+                textarea.value = texto;
+                validarJsonPacote();
+                marcarCopiado();
+            }
+        }
+    }
+
     function abrirModalImportarPacote(conhecimentoId = null) {
         if (typeof fecharModais === 'function') fecharModais();
         const modal = document.getElementById('modal-importar-pacote');
+        const filtro = document.getElementById('pacote-filtro-topico');
+        if (filtro) {
+            filtro.value = '';
+            filtrarTopicoPacote();
+        }
         const select = document.getElementById('pacote-conhecimento-id');
         if (conhecimentoId && select) {
             select.value = String(conhecimentoId);
@@ -152,8 +244,8 @@
             const l = Array.isArray(obj.links) ? obj.links.length : 0;
             const f = Array.isArray(obj.flashcards) ? obj.flashcards.length : 0;
             const q = Array.isArray(obj.questoes) ? obj.questoes.length : 0;
-            const r = obj.resumo ? 'sim' : 'não';
-            status.textContent = `JSON válido · resumo: ${r} · ${l} links · ${f} cards · ${q} questões`;
+            const r = typeof obj.resumo === 'string' && obj.resumo.trim().length > 0 ? 1 : 0;
+            status.textContent = `JSON válido · ${r} resumo · ${l} ${l === 1 ? 'link' : 'links'} · ${f} ${f === 1 ? 'flashcard' : 'flashcards'} · ${q} ${q === 1 ? 'questão' : 'questões'}`;
             status.className = 'text-[11px] font-mono text-emerald-600 dark:text-emerald-400';
         } catch (e) {
             status.textContent = 'JSON inválido';
