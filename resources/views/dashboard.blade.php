@@ -463,7 +463,23 @@
                                         {{ $topico->pai?->titulo ?? 'Geral' }}
                                     </span>
                                     @if(isset($saudeTopicos[$topico->id]))
-                                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 shrink-0">Saúde {{ $saudeTopicos[$topico->id]['score'] }} · {{ $saudeTopicos[$topico->id]['cobertura'] }}</span>
+                                        @php
+                                            $saudeItem = $saudeTopicos[$topico->id];
+                                            $saudeCor = match ($saudeItem['saude']) {
+                                                'Crítico' => 'bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
+                                                'Atenção' => 'bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+                                                default   => 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+                                            };
+                                        @endphp
+                                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                            <span title="Urgência da revisão (quanto maior o índice, mais prioritário): considera peso no edital, erros pendentes, revisão vencida e questões resolvidas."
+                                                class="text-[11px] font-medium px-2 py-0.5 rounded-full {{ $saudeCor }}">
+                                                Prioridade: {{ $saudeItem['saude'] }} ({{ $saudeItem['score'] }})
+                                            </span>
+                                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full {{ $saudeItem['cobertura'] === 'Confiável' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' }}">
+                                                {{ $saudeItem['cobertura'] }}
+                                            </span>
+                                        </div>
                                     @endif
                                 </div>
                                 <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
