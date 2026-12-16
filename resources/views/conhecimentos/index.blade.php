@@ -68,14 +68,10 @@
                     'peso'            => $itemEdital?->peso,
                     'data_planejada'  => $itemEdital?->data_planejada?->format('d/m'),
                     'sessoes'         => $no->sessoes->map(fn ($s) => [
-                        'data'      => $s->data_pratica?->format('d/m'),
-                        'tipo'      => match ($s->tipo) {
-                            'TEORIA'        => 'Teoria',
-                            'REVISAO_ATIVA' => 'Revisão ativa',
-                            'QUESTOES'      => 'Questões',
-                            default         => $s->tipo,
-                        },
-                        'resultado' => $s->total_questoes > 0
+                        'data'         => $s->data_pratica?->format('d/m'),
+                        'tipo'         => $s->tipo?->label() ?? 'Sessão',
+                        'tipo_classes' => $s->tipo?->badgeClasses() ?? 'bg-slate-100 text-slate-600 border border-slate-200',
+                        'resultado'    => $s->total_questoes > 0
                             ? "{$s->acertos}/{$s->total_questoes}"
                             : ($s->minutos_liquidos > 0 ? $s->minutos_liquidos . ' min' : '—'),
                     ])->values()->all(),
@@ -777,7 +773,10 @@
                     <div class="space-y-1.5 text-xs">
                         ${t.sessoes.map(s => `
                             <div class="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
-                                <span class="truncate"><span class="font-mono text-slate-400">${esc(s.data)}</span> · ${esc(s.tipo)}</span>
+                                <span class="flex items-center gap-1.5 min-w-0">
+                                    <span class="font-mono text-slate-400 shrink-0">${esc(s.data)}</span>
+                                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium truncate ${esc(s.tipo_classes || '')}">${esc(s.tipo)}</span>
+                                </span>
                                 <span class="font-mono text-slate-700 dark:text-slate-200 shrink-0">${esc(s.resultado)}</span>
                             </div>
                         `).join('')}
@@ -824,23 +823,11 @@
                         <i data-lucide="play" class="w-3.5 h-3.5"></i>
                         <span>Entrar na Sala</span>
                     </a>
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-0.5">
+                    <div class="flex items-center justify-between text-[11px] pt-0.5">
                         <a href="${t.url_detalhe}"
                             class="font-medium text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 transition">
                             Ver histórico completo
                         </a>
-                        <div class="flex items-center gap-3">
-                            <button type="button" onclick="abrirModalImportarPacote(${t.id})"
-                                class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
-                                Importar JSON
-                            </button>
-                            ${t.cards > 0 ? `
-                                <a href="${t.url_flashcards}"
-                                    class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
-                                    Flashcards (${t.cards})
-                                </a>
-                            ` : ''}
-                        </div>
                     </div>
                     ${renderizarMoverPastaHtml(no)}
                 </div>
