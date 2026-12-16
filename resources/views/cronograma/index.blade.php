@@ -1,24 +1,88 @@
 @extends('layouts.app')
 @section('content')
 <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-3"><div><h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Cronograma</h1><p class="text-xs text-slate-500">Conteúdo novo e revisão espaçada na mesma linha do tempo.</p></div><form method="GET"><select name="disciplina_id" onchange="this.form.submit()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-900"><option value="">Todas as disciplinas</option>@foreach($disciplinas as $disciplina)<option value="{{ $disciplina->id }}" @selected($disciplinaId === $disciplina->id)>{{ $disciplina->titulo }}</option>@endforeach</select></form></div>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Cronograma</h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Conteúdo novo e revisão espaçada na mesma linha do tempo.</p>
+        </div>
+        <form method="GET">
+            <select name="disciplina_id" onchange="this.form.submit()" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 px-3 py-2 text-xs font-medium focus:border-blue-500 outline-none">
+                <option value="">Todas as disciplinas</option>
+                @foreach($disciplinas as $disciplina)
+                    <option value="{{ $disciplina->id }}" @selected($disciplinaId === $disciplina->id)>{{ $disciplina->titulo }}</option>
+                @endforeach
+            </select>
+        </form>
+    </div>
     @if($objetivo)
         <form method="POST" action="{{ route('cronograma.objetivo.update') }}" class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             @csrf @method('PATCH')
-            <label class="text-xs font-semibold">Data da prova<input type="date" name="data_prova" value="{{ $objetivo->data_prova?->format('Y-m-d') }}" class="mt-1 block rounded-lg border-slate-300 text-sm dark:bg-slate-950"></label>
-            <label class="text-xs font-semibold">Margem final<input type="number" min="0" max="90" name="dias_margem_revisao_final" value="{{ $objetivo->dias_margem_revisao_final ?? 10 }}" class="mt-1 block w-28 rounded-lg border-slate-300 text-sm dark:bg-slate-950"></label>
-            <label class="text-xs font-semibold">Distribuição
-                <select name="estrategia" class="mt-1 block rounded-lg border-slate-300 text-sm dark:bg-slate-950">
+            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Data da prova
+                <input type="date" name="data_prova" value="{{ $objetivo->data_prova?->format('Y-m-d') }}"
+                    class="mt-1 block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-mono focus:border-blue-500 outline-none">
+            </label>
+            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Margem final (dias)
+                <input type="number" min="0" max="90" name="dias_margem_revisao_final" value="{{ $objetivo->dias_margem_revisao_final ?? 10 }}"
+                    class="mt-1 block w-28 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-mono focus:border-blue-500 outline-none">
+            </label>
+            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Distribuição
+                <select name="estrategia"
+                    class="mt-1 block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-medium focus:border-blue-500 outline-none">
                     <option value="equilibrada">Equilibrada por peso e ordem</option>
                     <option value="alternar_disciplinas">Alternar disciplinas</option>
                 </select>
             </label>
-            <button class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white">Salvar e redistribuir</button>
+            <button class="rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition">Salvar e redistribuir</button>
             <p class="basis-full text-xs text-slate-500 dark:text-slate-400">Reorganiza somente conteúdo novo ainda não iniciado. A estratégia equilibrada respeita a prioridade do edital; alternar disciplinas intercala as áreas.</p>
         </form>
     @endif
+
+    @php
+        $nomesDiasSemana = [0 => 'Dom', 1 => 'Seg', 2 => 'Ter', 3 => 'Qua', 4 => 'Qui', 5 => 'Sex', 6 => 'Sáb'];
+    @endphp
+    <form method="POST" action="{{ route('cronograma.rotina.update') }}" class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 space-y-3">
+        @csrf @method('PATCH')
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Rotina semanal (flexível)</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Defina quais dias incluem conteúdo novo + revisão e quais ficam só para revisão e prática. Pode alterar quando quiser.</p>
+            </div>
+            <button class="rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-blue-600 dark:hover:bg-blue-500 px-3 py-2 text-xs font-semibold text-white transition">Salvar rotina e redistribuir</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+            @foreach ($nomesDiasSemana as $diaNumero => $diaNome)
+                @php $modoDia = ($rotinaSemanal[$diaNumero] ?? 'novo_e_revisao'); @endphp
+                <label class="rounded-lg border p-2.5 text-xs space-y-1.5 {{ $modoDia === 'somente_revisao' ? 'border-amber-300 bg-amber-50/50 dark:border-amber-800/70 dark:bg-amber-950/20' : 'border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-950/50' }}">
+                    <span class="block font-semibold text-slate-800 dark:text-slate-200">{{ $diaNome }}</span>
+                    <select name="dias[{{ $diaNumero }}]" class="w-full rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200">
+                        <option value="novo_e_revisao" @selected($modoDia === 'novo_e_revisao')>Novo + Revisão</option>
+                        <option value="somente_revisao" @selected($modoDia === 'somente_revisao')>Só revisão e prática</option>
+                    </select>
+                </label>
+            @endforeach
+        </div>
+    </form>
+
     @if($atrasadas->isNotEmpty())<section class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900 dark:bg-rose-950/20"><h2 class="font-semibold text-rose-700 dark:text-rose-300">Revisões atrasadas ({{ $atrasadas->count() }})</h2><div class="mt-3 grid gap-2 md:grid-cols-2">@foreach($atrasadas as $entrada) @include('cronograma._item', ['entrada' => $entrada]) @endforeach</div></section>@endif
-    @foreach($porDia as $data => $entradas)<section class="space-y-2"><h2 class="font-semibold text-slate-800 dark:text-slate-200">{{ \Illuminate\Support\Carbon::parse($data)->isToday() ? 'Hoje' : (\Illuminate\Support\Carbon::parse($data)->isTomorrow() ? 'Amanhã' : \Illuminate\Support\Carbon::parse($data)->format('d/m/Y')) }}</h2><div class="grid gap-2 md:grid-cols-2">@foreach($entradas as $entrada) @include('cronograma._item', ['entrada' => $entrada]) @endforeach</div></section>@endforeach
+    @foreach($porDia as $data => $entradas)
+        @php
+            $carbonDia = \Illuminate\Support\Carbon::parse($data);
+            $ehSomenteRevisaoDia = ($rotinaSemanal[$carbonDia->dayOfWeek] ?? 'novo_e_revisao') === 'somente_revisao';
+        @endphp
+        <section class="space-y-2">
+            <div class="flex items-center gap-2">
+                <h2 class="font-semibold text-slate-800 dark:text-slate-200">{{ $carbonDia->isToday() ? 'Hoje' : ($carbonDia->isTomorrow() ? 'Amanhã' : $carbonDia->format('d/m/Y')) }}</h2>
+                @if ($ehSomenteRevisaoDia)
+                    <span class="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 text-[10px] font-semibold">Só revisão e prática</span>
+                @endif
+            </div>
+            <div class="grid gap-2 md:grid-cols-2">@foreach($entradas as $entrada) @include('cronograma._item', ['entrada' => $entrada]) @endforeach</div>
+        </section>
+    @endforeach
     @if($porDia->isEmpty() && $atrasadas->isEmpty())<p class="rounded-xl border border-slate-200 p-5 text-sm text-slate-500">Nenhum conteúdo ou revisão para os filtros selecionados.</p>@endif
 </div>
 @endsection

@@ -14,8 +14,10 @@ use Illuminate\Support\Collection;
 
 class DiagnosticoService
 {
-    public function __construct(private readonly MotorRevisaoService $motor)
-    {
+    public function __construct(
+        private readonly MotorRevisaoService $motor,
+        private readonly CronogramaService $cronograma,
+    ) {
     }
     public function resumoDashboard(?Objetivo $objetivo, ?string $modoCarga = null): array
     {
@@ -75,7 +77,7 @@ class DiagnosticoService
 
     private function novosAtivosHoje(?Objetivo $objetivo, string $modoCarga): int
     {
-        if (! $objetivo || $modoCarga === 'dia_trabalho') {
+        if (! $objetivo || $modoCarga === 'dia_trabalho' || ! $this->cronograma->diaPermiteConteudoNovo(today())) {
             return 0;
         }
 

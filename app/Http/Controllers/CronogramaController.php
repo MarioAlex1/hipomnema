@@ -17,7 +17,7 @@ use Illuminate\View\View;
 
 class CronogramaController extends Controller
 {
-    public function index(Request $request, DiagnosticoService $diagnostico): View
+    public function index(Request $request, DiagnosticoService $diagnostico, CronogramaService $cronograma): View
     {
         $objetivo = Objetivo::where('ativo', true)->first();
         $disciplinaId = $request->integer('disciplina_id') ?: null;
@@ -55,6 +55,7 @@ class CronogramaController extends Controller
             'disciplinaId' => $disciplinaId,
             'porDia' => collect($porDia)->sortKeys(),
             'atrasadas' => collect($atrasadas)->sortBy('data')->values(),
+            'rotinaSemanal' => $cronograma->rotinaSemanal(),
         ]);
     }
 
@@ -96,5 +97,29 @@ class CronogramaController extends Controller
             ? $cronograma->redistribuirNovos($objetivo, $modoCarga)
             : $cronograma->rebalancearAgenda($objetivo, null, $modoCarga === 'dia_trabalho' ? 2 : 4);
         return back()->with('sucesso', "{$resultado['atualizados']} tópicos novos redistribuídos até {$resultado['fim']}.");
+    }
+
+    public function atualizarRotina(Request $request, CronogramaService $cronograma): RedirectResponse
+    {
+        $dados = $request->validate([
+            'dias'       => ['required', 'array'],
+            'dias.*'     => ['required', 'in:novo_e_revisao,somente_revisao'],
+            'estrategia' => ['nullable', 'in:equilibrada,alternar_disciplinas'],
+        ]);
+
+        $cronograma->salvarRotinaSemanal($dados['dias']);
+
+        $objetivo = Objetivo::where('ativo', true)->first();
+        if (! $objetivo) {
+            return back()->with('sucesso', 'Rotina semanal atualizada.');
+        }
+
+        $modoCarga = session('modo_carga_diaria', 'dia_livre');
+        $estrategia = $dados['estrategia'] ?? 'equilibrada';
+        $resultado = $estrategia === 'alternar_disciplinas'
+            ? $cronograma->redistribuirNovos($objetivo, $modoCarga)
+            : $cronograma->rebalancearAgenda($objetivo, null, $modoCarga === 'dia_trabalho' ? 2 : 4);
+
+        return back()->with('sucesso', "Rotina semanal salva! {$resultado['atualizados']} tópicos novos redistribuídos.");
     }
 }
