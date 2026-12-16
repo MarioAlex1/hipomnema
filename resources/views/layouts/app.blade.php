@@ -205,6 +205,7 @@
                     $isQuestoes = request()->routeIs('questoes.*');
                     $isPratica = request()->routeIs('pratica.*');
                     $isErros = request()->routeIs('erros.*');
+                    $isCronograma = request()->routeIs('cronograma.*');
                 @endphp
                 <a href="{{ route('dashboard') }}"
                     class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isDashboard ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
@@ -271,7 +272,14 @@
                             class="text-[11px] font-mono font-medium bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30 px-2 py-0.5 rounded-full shrink-0">{{ $resumo['erros_pendentes'] }}</span>
                     @endif
                 </a>
-                <a href="{{ route('cronograma.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm" title="Cronograma"><i data-lucide="calendar-days" class="w-4 h-4"></i><span class="sidebar-nav-label">Cronograma</span></a>
+                <a href="{{ route('cronograma.index') }}"
+                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isCronograma ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="calendar-days"
+                            class="w-4 h-4 shrink-0 {{ $isCronograma ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                        <span>Cronograma</span>
+                    </span>
+                </a>
             </nav>
         </div>
 
