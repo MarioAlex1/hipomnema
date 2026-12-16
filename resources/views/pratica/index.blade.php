@@ -69,102 +69,102 @@
 
         <!-- Filtros da Arena (recolhível) -->
         <form action="{{ route('pratica.index') }}" method="GET"
-            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
+            class="card-surface rounded-xl p-4 space-y-3">
             <div class="flex items-center justify-between gap-2">
                 <button type="button" id="btn-toggle-filtros-arena" onclick="toggleFiltrosArena()"
-                    class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition">
-                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-400"></i>
+                    class="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] theme-transition">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-[var(--text-muted)]"></i>
                     <span>{{ $filtrosAtivosCount > 0 ? "Filtros ativos ({$filtrosAtivosCount})" : 'Filtros do simulado' }}</span>
-                    <span id="texto-toggle-filtros-arena" class="text-[11px] font-normal text-slate-400">
+                    <span id="texto-toggle-filtros-arena" class="text-[11px] font-normal text-[var(--text-muted)]">
                         {{ $filtrosRecolhidosInicial ? '· Mostrar' : '· Recolher' }}
                     </span>
                 </button>
                 @if ($filtrosAtivosCount > 0)
-                    <a href="{{ route('pratica.index') }}" class="text-[11px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                    <a href="{{ route('pratica.index') }}" class="text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] theme-transition">
                         Limpar filtros
                     </a>
                 @endif
             </div>
 
-            <div id="arena-filtros-body" class="{{ $filtrosRecolhidosInicial ? 'hidden' : '' }} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-1">
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Banca</label>
-                    <select name="banca_id"
-                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
-                        <option value="">Todas as bancas</option>
-                        @foreach ($bancas as $banca)
-                            <option value="{{ $banca->id }}" @selected($filtros['banca_id'] === $banca->id)>{{ $banca->nome }}</option>
-                        @endforeach
-                    </select>
+            <div id="arena-filtros-body" class="{{ $filtrosRecolhidosInicial ? 'hidden' : '' }} space-y-3 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Banca</label>
+                        <select name="banca_id"
+                            class="input-token w-full rounded-lg px-3 py-2 text-xs">
+                            <option value="">Todas as bancas</option>
+                            @foreach ($bancas as $banca)
+                                <option value="{{ $banca->id }}" @selected($filtros['banca_id'] === $banca->id)>{{ $banca->nome }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Ano</label>
+                        <select name="ano"
+                            class="input-token w-full rounded-lg px-3 py-2 text-xs">
+                            <option value="">Todos os anos</option>
+                            @foreach ($anos as $ano)
+                                <option value="{{ $ano }}" @selected($filtros['ano'] === (int) $ano)>{{ $ano }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Disciplina / Nó Pai</label>
+                        <select name="disciplina_id"
+                            class="input-token w-full rounded-lg px-3 py-2 text-xs">
+                            <option value="">Toda a árvore</option>
+                            @foreach ($disciplinasOpcoes as $opt)
+                                <option value="{{ $opt['id'] }}" @selected($filtros['disciplina_id'] === $opt['id'])>
+                                    {{ str_repeat('— ', $opt['nivel'] - 1) }}{{ $opt['titulo'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Status</label>
+                        <select name="status"
+                            class="input-token w-full rounded-lg px-3 py-2 text-xs">
+                            <option value="todas" @selected($filtros['status'] === 'todas')>Todas</option>
+                            <option value="ineditas" @selected($filtros['status'] === 'ineditas')>Inéditas</option>
+                            <option value="erradas" @selected($filtros['status'] === 'erradas')>Erradas</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">Dificuldade mínima</label>
+                        <select name="dificuldade_minima"
+                            class="input-token w-full rounded-lg px-3 py-2 text-xs">
+                            <option value="">Todas</option>
+                            @foreach (\App\Enums\DificuldadeQuestao::cases() as $dificuldade)
+                                <option value="{{ $dificuldade->value }}" @selected($filtros['dificuldade_minima'] === $dificuldade->value)>{{ $dificuldade->label() }} ou mais</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
 
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Ano</label>
-                    <select name="ano"
-                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
-                        <option value="">Todos os anos</option>
-                        @foreach ($anos as $ano)
-                            <option value="{{ $ano }}" @selected($filtros['ano'] === (int) $ano)>{{ $ano }}</option>
-                        @endforeach
-                    </select>
-                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)]">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <label title="Prioriza questões parecidas com as que você errou recentemente neste tema"
+                            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] hover:bg-[var(--bg-surface-hover)] has-[:checked]:border-[var(--accent-primary)] has-[:checked]:bg-[var(--accent-bg)] text-xs font-medium text-[var(--text-primary)] cursor-pointer select-none theme-transition">
+                            <input type="checkbox" name="semelhantes" value="1" @checked($filtros['semelhantes'])
+                                class="w-3.5 h-3.5 rounded accent-[var(--accent-primary)] shrink-0 cursor-pointer">
+                            <span>Priorizar semelhantes</span>
+                        </label>
+                        <label title="Alterna questões entre diferentes subtemas para treinar discriminação de padrões"
+                            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] hover:bg-[var(--bg-surface-hover)] has-[:checked]:border-[var(--accent-primary)] has-[:checked]:bg-[var(--accent-bg)] text-xs font-medium text-[var(--text-primary)] cursor-pointer select-none theme-transition">
+                            <input type="checkbox" name="intercalado" value="1" @checked($filtros['intercalado'])
+                                class="w-3.5 h-3.5 rounded accent-[var(--accent-primary)] shrink-0 cursor-pointer">
+                            <span>Modo Intercalado</span>
+                        </label>
+                    </div>
 
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Disciplina / Nó Pai</label>
-                    <select name="disciplina_id"
-                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
-                        <option value="">Toda a árvore</option>
-                        @foreach ($disciplinasOpcoes as $opt)
-                            <option value="{{ $opt['id'] }}" @selected($filtros['disciplina_id'] === $opt['id'])>
-                                {{ str_repeat('— ', $opt['nivel'] - 1) }}{{ $opt['titulo'] }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Status</label>
-                    <select name="status"
-                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
-                        <option value="todas" @selected($filtros['status'] === 'todas')>Todas</option>
-                        <option value="ineditas" @selected($filtros['status'] === 'ineditas')>Inéditas</option>
-                        <option value="erradas" @selected($filtros['status'] === 'erradas')>Erradas</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Dificuldade mínima</label>
-                    <select name="dificuldade_minima"
-                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-500 outline-none">
-                        <option value="">Todas</option>
-                        @foreach (\App\Enums\DificuldadeQuestao::cases() as $dificuldade)
-                            <option value="{{ $dificuldade->value }}" @selected($filtros['dificuldade_minima'] === $dificuldade->value)>{{ $dificuldade->label() }} ou mais</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="flex flex-col justify-end gap-2">
-                    <label title="Prioriza questões parecidas com as que você errou recentemente neste tema"
-                        class="flex items-start gap-2.5 p-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50 dark:has-[:checked]:bg-blue-950/30 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none transition">
-                        <input type="checkbox" name="semelhantes" value="1" @checked($filtros['semelhantes'])
-                            class="mt-0.5 w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-blue-600 shrink-0 cursor-pointer">
-                        <span class="min-w-0">
-                            Priorizar semelhantes
-                            <span class="block text-[10px] font-normal text-slate-400">Foca padrões parecidos com erros</span>
-                        </span>
-                    </label>
-                    <label title="Alterna questões entre diferentes subtemas para treinar discriminação de padrões"
-                        class="flex items-start gap-2.5 p-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50 dark:has-[:checked]:bg-blue-950/30 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none transition">
-                        <input type="checkbox" name="intercalado" value="1" @checked($filtros['intercalado'])
-                            class="mt-0.5 w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-blue-600 shrink-0 cursor-pointer">
-                        <span class="min-w-0">
-                            Modo Intercalado
-                            <span class="block text-[10px] font-normal text-slate-400">Mistura subtemas na fila</span>
-                        </span>
-                    </label>
                     <button type="submit"
-                        class="w-full py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
-                        Filtrar Simulado
+                        class="btn-primary-token inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-lg text-xs font-semibold shadow-sm shrink-0">
+                        <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+                        <span>Filtrar Simulado</span>
                     </button>
                 </div>
             </div>

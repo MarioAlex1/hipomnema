@@ -792,6 +792,7 @@
             localStorage.setItem(INTERRUPTED_SESSIONS_KEY, JSON.stringify(sessoes));
         }
 
+        const MODO_STORAGE_KEY = 'hipomnema_timer_modo_' + CONHECIMENTO_ID;
         const temSessaoSalva = rawSavedTimer
             && Number(rawSavedTimer.conhecimento_id) === CONHECIMENTO_ID
             && ((Number(rawSavedTimer.accumulated_seconds) || 0) > 0 || rawSavedTimer.status === 'running');
@@ -818,13 +819,19 @@
             if (inputMinutosSessao) inputMinutosSessao.value = String(Math.floor(segundosRestaurados / 60));
             persistirEstadoTimer();
         } else {
+            const modoPreferido = localStorage.getItem(MODO_STORAGE_KEY);
+            const selectModoEl = document.getElementById('timer-modo');
+            const modoInicial = (modoPreferido && selectModoEl && [...selectModoEl.options].some(o => o.value === modoPreferido))
+                ? modoPreferido
+                : (MINUTOS_URL ? 'url' : 'livre');
+
             timerState = {
                 conhecimento_id: CONHECIMENTO_ID,
                 accumulated_seconds: 0,
                 last_tick_timestamp: autoStartEnabled ? Date.now() : null,
                 status: autoStartEnabled ? 'running' : 'paused',
-                modo: MINUTOS_URL ? 'url' : 'livre',
-                alvoSeg: MINUTOS_URL ? MINUTOS_URL * 60 : null
+                modo: modoInicial,
+                alvoSeg: modoInicial === 'url' && MINUTOS_URL ? MINUTOS_URL * 60 : null
             };
             if (autoStartEnabled) {
                 persistirEstadoTimer();
@@ -1046,6 +1053,7 @@
             if (timerState.modo === 'url' && MINUTOS_URL) {
                 timerState.alvoSeg = MINUTOS_URL * 60;
             }
+            localStorage.setItem(MODO_STORAGE_KEY, timerState.modo);
             persistirEstadoTimer();
             atualizarTelaTimer();
         }
