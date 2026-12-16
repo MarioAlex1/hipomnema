@@ -6,14 +6,21 @@
             <h1 class="text-2xl font-bold text-slate-900 dark:text-slate-100">Cronograma</h1>
             <p class="text-xs text-slate-500 dark:text-slate-400">Conteúdo novo e revisão espaçada na mesma linha do tempo.</p>
         </div>
-        <form method="GET">
-            <select name="disciplina_id" onchange="this.form.submit()" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 px-3 py-2 text-xs font-medium focus:border-blue-500 outline-none">
-                <option value="">Todas as disciplinas</option>
-                @foreach($disciplinas as $disciplina)
-                    <option value="{{ $disciplina->id }}" @selected($disciplinaId === $disciplina->id)>{{ $disciplina->titulo }}</option>
-                @endforeach
-            </select>
-        </form>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="alternarTodosBlocosCronograma()"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
+                <i data-lucide="fold-horizontal" class="w-3.5 h-3.5"></i>
+                <span id="cronograma-toggle-all-label">Recolher tudo</span>
+            </button>
+            <form method="GET">
+                <select name="disciplina_id" onchange="this.form.submit()" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 px-3 py-2 text-xs font-medium focus:border-blue-500 outline-none">
+                    <option value="">Todas as disciplinas</option>
+                    @foreach($disciplinas as $disciplina)
+                        <option value="{{ $disciplina->id }}" @selected($disciplinaId === $disciplina->id)>{{ $disciplina->titulo }}</option>
+                    @endforeach
+                </select>
+            </form>
+        </div>
     </div>
     @if($objetivo)
         <form method="POST" action="{{ route('cronograma.objetivo.update') }}" class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -78,7 +85,20 @@
         </div>
     </form>
 
-    @if($atrasadas->isNotEmpty())<section class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900 dark:bg-rose-950/20"><h2 class="font-semibold text-rose-700 dark:text-rose-300">Revisões atrasadas ({{ $atrasadas->count() }})</h2><div class="mt-3 grid gap-2 md:grid-cols-2">@foreach($atrasadas as $entrada) @include('cronograma._item', ['entrada' => $entrada, 'mostrarData' => true]) @endforeach</div></section>@endif
+    @if($atrasadas->isNotEmpty())
+        <section class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900 dark:bg-rose-950/20" data-cronograma-sec="atrasadas">
+            <button type="button" onclick="toggleBlocoCronograma('atrasadas')"
+                class="w-full flex items-center justify-between gap-2 text-left">
+                <h2 class="font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-2">
+                    <i data-lucide="chevron-down" data-cronograma-chevron="atrasadas" class="w-4 h-4 shrink-0 transition-transform duration-150"></i>
+                    <span>Revisões atrasadas ({{ $atrasadas->count() }})</span>
+                </h2>
+            </button>
+            <div data-cronograma-body="atrasadas" class="mt-3 grid gap-2 md:grid-cols-2">
+                @foreach($atrasadas as $entrada) @include('cronograma._item', ['entrada' => $entrada, 'mostrarData' => true]) @endforeach
+            </div>
+        </section>
+    @endif
     @foreach($porDia as $data => $entradas)
         @php
             $carbonDia = \Illuminate\Support\Carbon::parse($data);
@@ -89,17 +109,97 @@
                 : ($carbonDia->isTomorrow()
                     ? "Amanhã · {$diaSemanaAbrev} ({$carbonDia->format('d/m')})"
                     : "{$diaSemanaAbrev} · {$carbonDia->format('d/m/Y')}");
+            $chaveDia = "dia-{$data}";
         @endphp
-        <section class="space-y-2">
-            <div class="flex items-center gap-2">
-                <h2 class="font-semibold text-slate-800 dark:text-slate-200">{{ $tituloDia }}</h2>
-                @if ($ehSomenteRevisaoDia)
-                    <span class="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 text-[10px] font-semibold">Só revisão e prática</span>
-                @endif
+        <section class="space-y-2 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/50 p-3.5" data-cronograma-sec="{{ $chaveDia }}">
+            <button type="button" onclick="toggleBlocoCronograma('{{ $chaveDia }}')"
+                class="w-full flex items-center justify-between gap-2 text-left">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <i data-lucide="chevron-down" data-cronograma-chevron="{{ $chaveDia }}" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150"></i>
+                    <h2 class="font-semibold text-slate-800 dark:text-slate-200">{{ $tituloDia }}</h2>
+                    <span class="rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 text-[10px] font-mono">{{ count($entradas) }}</span>
+                    @if ($ehSomenteRevisaoDia)
+                        <span class="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 text-[10px] font-semibold">Só revisão e prática</span>
+                    @endif
+                </div>
+            </button>
+            <div data-cronograma-body="{{ $chaveDia }}" class="grid gap-2 md:grid-cols-2">
+                @foreach($entradas as $entrada) @include('cronograma._item', ['entrada' => $entrada, 'mostrarData' => false]) @endforeach
             </div>
-            <div class="grid gap-2 md:grid-cols-2">@foreach($entradas as $entrada) @include('cronograma._item', ['entrada' => $entrada, 'mostrarData' => false]) @endforeach</div>
         </section>
     @endforeach
     @if($porDia->isEmpty() && $atrasadas->isEmpty())<p class="rounded-xl border border-slate-200 p-5 text-sm text-slate-500">Nenhum conteúdo ou revisão para os filtros selecionados.</p>@endif
 </div>
+
+<script>
+    const CRONOGRAMA_STORAGE_KEY = 'hipomnema_cronograma_recolhidos_v1';
+
+    function carregarRecolhidosCronograma() {
+        try {
+            const raw = localStorage.getItem(CRONOGRAMA_STORAGE_KEY);
+            if (raw !== null) {
+                const arr = JSON.parse(raw);
+                if (Array.isArray(arr)) return new Set(arr.map(String));
+            }
+        } catch (e) {}
+        return new Set();
+    }
+
+    function salvarRecolhidosCronograma(set) {
+        try {
+            localStorage.setItem(CRONOGRAMA_STORAGE_KEY, JSON.stringify(Array.from(set)));
+        } catch (e) {}
+    }
+
+    const cronogramaRecolhidos = carregarRecolhidosCronograma();
+
+    function aplicarEstadoCronograma() {
+        const secoes = document.querySelectorAll('[data-cronograma-sec]');
+        let total = 0;
+        let recolhidosVisiveis = 0;
+
+        secoes.forEach(sec => {
+            const chave = sec.dataset.cronogramaSec;
+            total++;
+            const recolhido = cronogramaRecolhidos.has(chave);
+            if (recolhido) recolhidosVisiveis++;
+
+            const body = sec.querySelector(`[data-cronograma-body="${chave}"]`);
+            const chevron = sec.querySelector(`[data-cronograma-chevron="${chave}"]`);
+
+            if (body) body.classList.toggle('hidden', recolhido);
+            if (chevron) chevron.classList.toggle('-rotate-90', recolhido);
+        });
+
+        const labelAll = document.getElementById('cronograma-toggle-all-label');
+        if (labelAll) {
+            labelAll.textContent = total > 0 && recolhidosVisiveis === total ? 'Expandir tudo' : 'Recolher tudo';
+        }
+    }
+
+    function toggleBlocoCronograma(chave) {
+        if (cronogramaRecolhidos.has(chave)) {
+            cronogramaRecolhidos.delete(chave);
+        } else {
+            cronogramaRecolhidos.add(chave);
+        }
+        salvarRecolhidosCronograma(cronogramaRecolhidos);
+        aplicarEstadoCronograma();
+    }
+
+    function alternarTodosBlocosCronograma() {
+        const secoes = Array.from(document.querySelectorAll('[data-cronograma-sec]')).map(el => el.dataset.cronogramaSec);
+        const todosRecolhidos = secoes.length > 0 && secoes.every(chave => cronogramaRecolhidos.has(chave));
+
+        if (todosRecolhidos) {
+            secoes.forEach(chave => cronogramaRecolhidos.delete(chave));
+        } else {
+            secoes.forEach(chave => cronogramaRecolhidos.add(chave));
+        }
+        salvarRecolhidosCronograma(cronogramaRecolhidos);
+        aplicarEstadoCronograma();
+    }
+
+    aplicarEstadoCronograma();
+</script>
 @endsection
