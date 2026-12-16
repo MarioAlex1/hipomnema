@@ -14,12 +14,28 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <div class="flex items-center gap-2.5 bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs font-mono shadow-sm">
+                <div class="flex flex-wrap items-center gap-2 bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-mono shadow-sm">
+                    <select id="arena-timer-modo" onchange="alterarModoTimerArena()" aria-label="Modo do cronômetro"
+                        class="bg-transparent font-sans text-[11px] font-medium text-slate-600 dark:text-slate-300 outline-none cursor-pointer">
+                        <option value="livre">Livre</option>
+                        <option value="inverso">Prova (inverso)</option>
+                    </select>
+                    <select id="arena-timer-limite" onchange="alterarLimiteTimerArena()" aria-label="Tempo limite da prova"
+                        class="hidden bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-md px-1.5 py-0.5 font-sans text-[11px] text-slate-700 dark:text-slate-200 outline-none">
+                        @php $padraoConcursoMin = max(1, $questoes->count() * 3); @endphp
+                        <option value="{{ $padraoConcursoMin }}">Padrão ({{ $padraoConcursoMin }}m · 3m/q)</option>
+                        <option value="30">30 min</option>
+                        <option value="60">1h (60m)</option>
+                        <option value="180">3h (180m)</option>
+                        <option value="240">4h (240m)</option>
+                        <option value="270">4h30 (270m)</option>
+                        <option value="300">5h (300m)</option>
+                    </select>
                     <span id="arena-timer-display" class="font-semibold text-blue-600 dark:text-blue-400 tabular-nums">00:00</span>
                     <span id="arena-timer-media" class="text-[11px] text-slate-400 dark:text-slate-500 hidden"></span>
                     <button type="button" id="btn-arena-timer-toggle" onclick="toggleArenaTimer()"
                         class="px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-sans font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
-                        Pausar
+                        Iniciar
                     </button>
                 </div>
 
@@ -129,19 +145,19 @@
 
                 <div class="flex flex-col justify-end gap-2">
                     <label title="Prioriza questões parecidas com as que você errou recentemente neste tema"
-                        class="inline-flex items-start gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-0.5">
+                        class="flex items-start gap-2.5 p-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50 dark:has-[:checked]:bg-blue-950/30 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none transition">
                         <input type="checkbox" name="semelhantes" value="1" @checked($filtros['semelhantes'])
-                            class="mt-0.5 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500">
-                        <span>
+                            class="mt-0.5 w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-blue-600 shrink-0 cursor-pointer">
+                        <span class="min-w-0">
                             Priorizar semelhantes
                             <span class="block text-[10px] font-normal text-slate-400">Foca padrões parecidos com erros</span>
                         </span>
                     </label>
                     <label title="Alterna questões entre diferentes subtemas para treinar discriminação de padrões"
-                        class="inline-flex items-start gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-0.5">
+                        class="flex items-start gap-2.5 p-2 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50 dark:has-[:checked]:bg-blue-950/30 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none transition">
                         <input type="checkbox" name="intercalado" value="1" @checked($filtros['intercalado'])
-                            class="mt-0.5 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500">
-                        <span>
+                            class="mt-0.5 w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-blue-600 shrink-0 cursor-pointer">
+                        <span class="min-w-0">
                             Modo Intercalado
                             <span class="block text-[10px] font-normal text-slate-400">Mistura subtemas na fila</span>
                         </span>
@@ -273,18 +289,41 @@
         let arenaRespondidas = 0;
         let arenaAcertos = 0;
         let arenaSegundos = 0;
-        let arenaTimerRodando = @json($questoes->isNotEmpty());
+        let arenaTimerRodando = false;
+        let arenaTimerModo = 'livre';
+        let arenaLimiteSegundos = {{ max(1, $questoes->count() * 3) * 60 }};
 
         function formatarDuracaoArena(seg) {
-            const m = Math.floor(seg / 60);
-            const s = seg % 60;
+            const total = Math.max(0, seg);
+            const h = Math.floor(total / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            const s = total % 60;
+            if (h > 0) {
+                return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            }
             return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
         }
 
         function atualizarTimerArena() {
             const disp = document.getElementById('arena-timer-display');
             const media = document.getElementById('arena-timer-media');
-            if (disp) disp.textContent = formatarDuracaoArena(arenaSegundos);
+            const btn = document.getElementById('btn-arena-timer-toggle');
+
+            if (disp) {
+                if (arenaTimerModo === 'inverso') {
+                    const restante = Math.max(0, arenaLimiteSegundos - arenaSegundos);
+                    disp.textContent = formatarDuracaoArena(restante);
+                    disp.className = 'font-semibold tabular-nums ' + (
+                        restante === 0
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : (restante <= 300 ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400')
+                    );
+                } else {
+                    disp.textContent = formatarDuracaoArena(arenaSegundos);
+                    disp.className = 'font-semibold text-blue-600 dark:text-blue-400 tabular-nums';
+                }
+            }
+
             if (media) {
                 if (arenaRespondidas > 0) {
                     const med = Math.round(arenaSegundos / arenaRespondidas);
@@ -296,17 +335,56 @@
                     media.classList.add('hidden');
                 }
             }
+
+            if (btn) {
+                if (arenaTimerModo === 'inverso' && arenaSegundos >= arenaLimiteSegundos) {
+                    btn.textContent = 'Reiniciar';
+                } else {
+                    btn.textContent = arenaTimerRodando ? 'Pausar' : (arenaSegundos > 0 ? 'Retomar' : 'Iniciar');
+                }
+            }
+        }
+
+        function alterarModoTimerArena() {
+            const modoEl = document.getElementById('arena-timer-modo');
+            const limiteEl = document.getElementById('arena-timer-limite');
+            if (!modoEl || !limiteEl) return;
+
+            arenaTimerModo = modoEl.value;
+            limiteEl.classList.toggle('hidden', arenaTimerModo !== 'inverso');
+            arenaTimerRodando = false;
+            arenaSegundos = 0;
+            arenaLimiteSegundos = (Number(limiteEl.value) || 1) * 60;
+            atualizarTimerArena();
+        }
+
+        function alterarLimiteTimerArena() {
+            const limiteEl = document.getElementById('arena-timer-limite');
+            if (!limiteEl) return;
+            arenaTimerRodando = false;
+            arenaSegundos = 0;
+            arenaLimiteSegundos = (Number(limiteEl.value) || 1) * 60;
+            atualizarTimerArena();
         }
 
         function toggleArenaTimer() {
+            if (arenaTimerModo === 'inverso' && arenaSegundos >= arenaLimiteSegundos) {
+                arenaSegundos = 0;
+                arenaTimerRodando = true;
+                atualizarTimerArena();
+                return;
+            }
             arenaTimerRodando = !arenaTimerRodando;
-            const btn = document.getElementById('btn-arena-timer-toggle');
-            if (btn) btn.textContent = arenaTimerRodando ? 'Pausar' : 'Retomar';
+            atualizarTimerArena();
         }
 
         setInterval(() => {
             if (!arenaTimerRodando) return;
             arenaSegundos++;
+            if (arenaTimerModo === 'inverso' && arenaSegundos >= arenaLimiteSegundos) {
+                arenaSegundos = arenaLimiteSegundos;
+                arenaTimerRodando = false;
+            }
             atualizarTimerArena();
         }, 1000);
 

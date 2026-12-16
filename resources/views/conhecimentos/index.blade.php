@@ -429,14 +429,18 @@
             filtrarTabelaEdital();
         }
 
+        function normalizarBusca(str) {
+            return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        }
+
         function filtrarTabelaEdital() {
-            const termo = (document.getElementById('arvore-busca')?.value || '').trim().toLowerCase();
+            const termo = normalizarBusca(document.getElementById('arvore-busca')?.value).trim();
             const estadoFiltro = document.getElementById('arvore-filtro-estado')?.value || '';
             const rows = document.querySelectorAll('.edital-row');
             let visiveis = 0;
 
             rows.forEach(tr => {
-                const matchTexto = !termo || tr.dataset.busca.includes(termo);
+                const matchTexto = !termo || normalizarBusca(tr.dataset.busca).includes(termo);
                 const topico = TOPICOS_MAP[Number(tr.dataset.editalRow)];
                 const matchEstado = !estadoFiltro ||
                     (estadoFiltro === 'REVISAR' ? Boolean(topico?.revisao_vencida) : tr.dataset.estado === estadoFiltro);
@@ -490,9 +494,9 @@
         function filtrarNoRecursivo(no, termo, estadoFiltro) {
             if (!no.has_children) {
                 const matchTexto = !termo ||
-                    no.titulo.toLowerCase().includes(termo) ||
-                    no.caminho.toLowerCase().includes(termo) ||
-                    (no.texto_edital && no.texto_edital.toLowerCase().includes(termo));
+                    normalizarBusca(no.titulo).includes(termo) ||
+                    normalizarBusca(no.caminho).includes(termo) ||
+                    (no.texto_edital && normalizarBusca(no.texto_edital).includes(termo));
                 const matchEstado = !estadoFiltro ||
                     (estadoFiltro === 'REVISAR' ? no.revisao_vencida : no.estado_value === estadoFiltro);
                 return (matchTexto && matchEstado) ? { ...no, filhosFiltrados: [] } : null;
@@ -504,7 +508,7 @@
                 if (res) filhosFiltrados.push(res);
             }
 
-            const selfMatch = !estadoFiltro && (!termo || no.titulo.toLowerCase().includes(termo));
+            const selfMatch = !estadoFiltro && (!termo || normalizarBusca(no.titulo).includes(termo));
             if (filhosFiltrados.length > 0 || (no.filhos.length === 0 && selfMatch)) {
                 return { ...no, filhosFiltrados };
             }
@@ -579,7 +583,7 @@
         }
 
         function renderizarArvore(opcoes = {}) {
-            const termo = (document.getElementById('arvore-busca')?.value || '').trim().toLowerCase();
+            const termo = normalizarBusca(document.getElementById('arvore-busca')?.value).trim();
             const estadoFiltro = document.getElementById('arvore-filtro-estado')?.value || '';
             const filtrando = Boolean(termo || estadoFiltro);
             const tbody = document.getElementById('arvore-tbody');

@@ -167,10 +167,11 @@
                 disabled: opt.disabled,
             }));
         }
-        const termo = (document.getElementById(inputId)?.value || '').trim().toLowerCase();
+        const normalizar = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const termo = normalizar(document.getElementById(inputId)?.value).trim();
         const valorAtual = select.value;
         const todas = RAPIDOS_OPCOES_CACHE[selectId];
-        const filtradas = todas.filter(opt => opt.disabled || !termo || opt.text.toLowerCase().includes(termo));
+        const filtradas = todas.filter(opt => opt.disabled || !termo || normalizar(opt.text).includes(termo));
 
         select.innerHTML = '';
         for (const opt of filtradas) {

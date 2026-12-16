@@ -141,10 +141,11 @@
                 area: opt.dataset.area || '',
             }));
         }
-        const termo = (document.getElementById('pacote-filtro-topico')?.value || '').trim().toLowerCase();
+        const normalizar = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const termo = normalizar(document.getElementById('pacote-filtro-topico')?.value).trim();
         const valorAtual = select.value;
         const filtradas = PACOTE_TOPICOS_CACHE.filter(opt =>
-            opt.disabled || !termo || opt.text.toLowerCase().includes(termo)
+            opt.disabled || !termo || normalizar(opt.text).includes(termo)
         );
         select.innerHTML = '';
         for (const opt of filtradas) {

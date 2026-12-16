@@ -41,6 +41,7 @@ Route::get('/erros', [ErroController::class, 'index'])->name('erros.index');
 Route::post('/erros', [ErroController::class, 'store'])->name('erros.store');
 Route::patch('/erros/{erro}/superar', [ErroController::class, 'superar'])->name('erros.superar');
 Route::patch('/erros/{erro}/causa', [ErroController::class, 'atualizarCausa'])->name('erros.causa.update');
+Route::patch('/erros/{erro}', [ErroController::class, 'update'])->name('erros.update');
 
 Route::get('/conhecimentos', [ConhecimentoController::class, 'index'])->name('conhecimentos.index');
 Route::get('/conhecimentos/{conhecimento}', [ConhecimentoController::class, 'show'])->name('conhecimentos.show');
@@ -56,6 +57,7 @@ Route::post('/flashcards/{flashcard}/responder', [FlashcardController::class, 'r
 
 Route::get('/questoes', [QuestaoController::class, 'index'])->name('questoes.index');
 Route::post('/questoes', [QuestaoController::class, 'store'])->name('questoes.store');
+Route::put('/questoes/{questao}', [QuestaoController::class, 'update'])->name('questoes.update');
 Route::post('/questoes/importar-json', [QuestaoController::class, 'importarJson'])->name('questoes.importar');
 Route::post('/questoes/{questao}/responder', [QuestaoController::class, 'responder'])->name('questoes.responder');
 
