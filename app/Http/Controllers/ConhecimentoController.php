@@ -110,6 +110,37 @@ class ConhecimentoController extends Controller
         return back()->with('sucesso', 'Tópico adicionado à árvore de conhecimentos.');
     }
 
+    public function mover(Request $request, Conhecimento $conhecimento): RedirectResponse
+    {
+        $dados = $request->validate([
+            'parent_id' => ['nullable', 'integer', 'exists:conhecimentos,id'],
+        ]);
+
+        $novoPaiId = isset($dados['parent_id']) ? (int) $dados['parent_id'] : null;
+
+        if ($novoPaiId === $conhecimento->id) {
+            return back()->withErrors(['parent_id' => 'Um item não pode ser pai de si mesmo.']);
+        }
+
+        if ($novoPaiId !== null) {
+            $cursor = Conhecimento::select('id', 'parent_id')->find($novoPaiId);
+            $visitados = [];
+            while ($cursor !== null && ! isset($visitados[$cursor->id])) {
+                if ($cursor->id === $conhecimento->id) {
+                    return back()->withErrors(['parent_id' => 'Não é possível mover uma pasta para dentro de um subitem dela mesma.']);
+                }
+                $visitados[$cursor->id] = true;
+                $cursor = $cursor->parent_id
+                    ? Conhecimento::select('id', 'parent_id')->find($cursor->parent_id)
+                    : null;
+            }
+        }
+
+        $conhecimento->update(['parent_id' => $novoPaiId]);
+
+        return back()->with('sucesso', 'Localização atualizada na árvore de conhecimentos.');
+    }
+
     public function importarPacote(Request $request): RedirectResponse
     {
         $dados = $request->validate([

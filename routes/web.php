@@ -45,6 +45,7 @@ Route::patch('/erros/{erro}/causa', [ErroController::class, 'atualizarCausa'])->
 Route::get('/conhecimentos', [ConhecimentoController::class, 'index'])->name('conhecimentos.index');
 Route::get('/conhecimentos/{conhecimento}', [ConhecimentoController::class, 'show'])->name('conhecimentos.show');
 Route::post('/conhecimentos', [ConhecimentoController::class, 'store'])->name('conhecimentos.store');
+Route::patch('/conhecimentos/{conhecimento}/mover', [ConhecimentoController::class, 'mover'])->name('conhecimentos.mover');
 Route::post('/conhecimentos/importar-pacote', [ConhecimentoController::class, 'importarPacote'])->name('conhecimentos.importar-pacote');
 
 Route::get('/flashcards/revisar', [FlashcardController::class, 'revisar'])->name('flashcards.revisar');

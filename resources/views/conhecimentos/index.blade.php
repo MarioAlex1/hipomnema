@@ -337,6 +337,9 @@
         const AREAS_DATA = @json($areasPayload);
         const TOPICOS_MAP = @json($topicosMap);
         const NOS_MAP = @json($nosMap);
+        const PAIS_DISPONIVEIS = @json($paisDisponiveis);
+        const CSRF_TOKEN = @json(csrf_token());
+        const ARVORE_STORAGE_KEY = 'hipomnema_arvore_nos_abertos_v1';
         let topicoSelecionadoId = @json($primeiroTopicoId);
         const todosIdsAgrupadores = new Set();
         const idsNivel1 = new Set();
@@ -351,13 +354,42 @@
                 }
             }
         })(AREAS_DATA);
-        // Inicia expandida até o Nível 2 (Área → Disciplina), mantendo subníveis recolhidos.
-        let nosAbertos = new Set(idsNivel1);
+
+        function carregarNosAbertos() {
+            try {
+                const salvo = localStorage.getItem(ARVORE_STORAGE_KEY);
+                if (salvo !== null) {
+                    const ids = JSON.parse(salvo);
+                    if (Array.isArray(ids)) {
+                        return new Set(ids.map(Number).filter(id => todosIdsAgrupadores.has(id)));
+                    }
+                }
+            } catch (e) {}
+            // Inicia expandida até o Nível 2 (Área → Disciplina), mantendo subníveis recolhidos.
+            return new Set(idsNivel1);
+        }
+
+        function salvarNosAbertos() {
+            try {
+                localStorage.setItem(ARVORE_STORAGE_KEY, JSON.stringify(Array.from(nosAbertos)));
+            } catch (e) {}
+        }
+
+        function atualizarTextoExpandirTudo() {
+            const el = document.getElementById('texto-expandir-tudo');
+            if (!el) return;
+            const todosAbertos = todosIdsAgrupadores.size > 0 && nosAbertos.size === todosIdsAgrupadores.size;
+            el.textContent = todosAbertos ? 'Recolher tudo' : 'Expandir tudo';
+        }
+
+        let nosAbertos = carregarNosAbertos();
+        atualizarTextoExpandirTudo();
 
         function alternarTodosNos() {
-            const todosAbertos = nosAbertos.size === todosIdsAgrupadores.size;
+            const todosAbertos = todosIdsAgrupadores.size > 0 && nosAbertos.size === todosIdsAgrupadores.size;
             nosAbertos = todosAbertos ? new Set() : new Set(todosIdsAgrupadores);
-            document.getElementById('texto-expandir-tudo').textContent = todosAbertos ? 'Expandir tudo' : 'Recolher tudo';
+            salvarNosAbertos();
+            atualizarTextoExpandirTudo();
             renderizarArvore();
         }
 
@@ -367,6 +399,8 @@
             } else {
                 nosAbertos.add(noId);
             }
+            salvarNosAbertos();
+            atualizarTextoExpandirTudo();
             renderizarArvore();
             renderizarDetalhe(noId);
         }
@@ -378,6 +412,8 @@
                 nosAbertos.add(Number(cursor.parent_id));
                 cursor = NOS_MAP[cursor.parent_id];
             }
+            salvarNosAbertos();
+            atualizarTextoExpandirTudo();
             renderizarArvore();
             renderizarDetalhe(topicoId);
 
@@ -592,6 +628,50 @@
             if (window.lucide) lucide.createIcons();
         }
 
+        function coletarIdsBloqueadosMover(no) {
+            const bloqueados = new Set([Number(no.id)]);
+            const pilha = [...(no.filhos || [])];
+            while (pilha.length > 0) {
+                const atual = pilha.pop();
+                bloqueados.add(Number(atual.id));
+                if (atual.filhos && atual.filhos.length > 0) {
+                    pilha.push(...atual.filhos);
+                }
+            }
+            return bloqueados;
+        }
+
+        function renderizarMoverPastaHtml(no) {
+            const bloqueados = coletarIdsBloqueadosMover(no);
+            const opcoes = PAIS_DISPONIVEIS
+                .filter(p => !bloqueados.has(Number(p.id)))
+                .map(p => {
+                    const indent = '— '.repeat(Math.max(0, Number(p.nivel) - 1));
+                    const selected = Number(no.parent_id) === Number(p.id) ? 'selected' : '';
+                    return `<option value="${p.id}" ${selected}>${indent}${esc(p.titulo)}</option>`;
+                })
+                .join('');
+
+            return `
+                <details class="pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                    <summary class="text-[11px] font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer select-none">
+                        Mover pasta pai...
+                    </summary>
+                    <form method="POST" action="/conhecimentos/${no.id}/mover" class="mt-2 flex items-center gap-2">
+                        <input type="hidden" name="_token" value="${esc(CSRF_TOKEN)}">
+                        <input type="hidden" name="_method" value="PATCH">
+                        <select name="parent_id" class="flex-1 min-w-0 bg-slate-50 border border-slate-200 dark:bg-slate-950 dark:border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="" ${!no.parent_id ? 'selected' : ''}>Raiz (Nível 1)</option>
+                            ${opcoes}
+                        </select>
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs font-medium shrink-0 transition">
+                            Mover
+                        </button>
+                    </form>
+                </details>
+            `;
+        }
+
         function renderizarDetalhe(topicoId) {
             const no = NOS_MAP[topicoId];
             const conteudo = document.getElementById('detalhe-conteudo');
@@ -658,6 +738,7 @@
                                 Ver histórico completo
                             </a>
                         </div>
+                        ${renderizarMoverPastaHtml(no)}
                     </div>
                 `;
                 if (window.lucide) lucide.createIcons();
@@ -761,6 +842,7 @@
                             ` : ''}
                         </div>
                     </div>
+                    ${renderizarMoverPastaHtml(no)}
                 </div>
             `;
 

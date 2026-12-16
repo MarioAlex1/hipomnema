@@ -210,8 +210,17 @@ class BoaViagemCetredeSeeder extends Seeder
             $ordem = 1;
 
             foreach ($edital as $area => $topicos) {
+                $parentRaizId = null;
+                if (str_starts_with($area, 'Específicos — ')) {
+                    $pastaEspecifica = Conhecimento::firstOrCreate(
+                        ['titulo' => 'Específica de TI', 'parent_id' => null],
+                        ['estado_dominio' => EstadoDominio::NAO_INICIADO]
+                    );
+                    $parentRaizId = $pastaEspecifica->id;
+                }
+
                 $raiz = Conhecimento::firstOrCreate(
-                    ['titulo' => $area, 'parent_id' => null],
+                    ['titulo' => $area, 'parent_id' => $parentRaizId],
                     ['estado_dominio' => EstadoDominio::NAO_INICIADO]
                 );
 
