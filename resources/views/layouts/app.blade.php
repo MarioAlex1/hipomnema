@@ -288,9 +288,13 @@
     <main class="flex-1 min-w-0 p-5 sm:p-6 md:p-8">
         <div class="max-w-6xl mx-auto">
             @if (session('sucesso') && !request()->routeIs('estudar.show'))
-                <div
-                    class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300 text-sm">
-                    {{ session('sucesso') }}
+                <div id="flash-sucesso"
+                    class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300 text-sm flex items-center justify-between gap-3 transition-opacity duration-300">
+                    <span>{{ session('sucesso') }}</span>
+                    <button type="button" onclick="fecharFlashSucesso()" aria-label="Fechar aviso"
+                        class="text-emerald-600 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-emerald-100 shrink-0 transition">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
                 </div>
             @endif
 
@@ -360,6 +364,17 @@
         requestAnimationFrame(() => {
             document.documentElement.classList.remove('sidebar-no-transition');
         });
+
+        function fecharFlashSucesso() {
+            const el = document.getElementById('flash-sucesso');
+            if (!el) return;
+            el.classList.add('opacity-0');
+            setTimeout(() => el.remove(), 300);
+        }
+
+        if (document.getElementById('flash-sucesso')) {
+            setTimeout(fecharFlashSucesso, 4000);
+        }
 
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
