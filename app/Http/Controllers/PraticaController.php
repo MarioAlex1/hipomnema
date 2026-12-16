@@ -29,10 +29,12 @@ class PraticaController extends Controller
             'grupo_id'         => ['nullable', 'integer', 'exists:conhecimentos,id'],
             'subtema_indice'   => ['nullable', 'integer', 'min:0'],
             'subtemas_total'   => ['nullable', 'integer', 'min:1'],
+            'acao_apos_concluir' => ['nullable', 'in:proximo,permanecer'],
         ]);
 
         $dados['data_pratica'] ??= today()->toDateString();
         $contexto = (bool) ($dados['contexto'] ?? false);
+        $acaoAposConcluir = $dados['acao_apos_concluir'] ?? 'proximo';
         $blocoIdRegistrado = null;
         $conhecimentoId = (int) $dados['conhecimento_id'];
         $grupoId = $dados['grupo_id'] ?? null;
@@ -43,7 +45,7 @@ class PraticaController extends Controller
             $blocoIdRegistrado = $blocoId ? (int) $blocoId : null;
             unset($dados['ciclo_bloco_id']);
             unset($dados['contexto']);
-            unset($dados['grupo_id'], $dados['subtema_indice'], $dados['subtemas_total']);
+            unset($dados['grupo_id'], $dados['subtema_indice'], $dados['subtemas_total'], $dados['acao_apos_concluir']);
 
             $sessao = SessaoPratica::create($dados);
             $motor->processarSessao($sessao);
@@ -56,29 +58,33 @@ class PraticaController extends Controller
             }
         });
 
-        if ($contexto && $blocoIdRegistrado) {
-            $bloco = CicloBloco::with('conhecimento')->find($blocoIdRegistrado);
-            if ($bloco?->conhecimento_id) {
-                $restante = max(0, (int) $bloco->minutos_meta - (int) $bloco->minutos_feitos);
-                $grupo = \App\Models\Conhecimento::find($conhecimentoId);
-                $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
-                $minutosPorSubtema = $subtemas->count() > 0
+        if ($acaoAposConcluir !== 'permanecer' && $contexto) {
+            $bloco = $blocoIdRegistrado ? CicloBloco::with('conhecimento')->find($blocoIdRegistrado) : null;
+            $grupo = \App\Models\Conhecimento::find($conhecimentoId);
+            $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
+            $primeiro = $subtemas->first();
+
+            if ($primeiro || $bloco?->conhecimento_id) {
+                $restante = $bloco
+                    ? max(0, (int) $bloco->minutos_meta - (int) $bloco->minutos_feitos)
+                    : 0;
+                $minutosPorSubtema = $bloco && $subtemas->count() > 0
                     ? max(1, intdiv(max(1, $restante), $subtemas->count()))
-                    : $restante;
-                $primeiro = $subtemas->first();
+                    : null;
+
                 return redirect()->route('estudar.show', array_filter([
-                    'conhecimento' => $primeiro?->id ?? $bloco->conhecimento_id,
-                    'ciclo_bloco_id' => $bloco->id,
-                    'minutos' => $minutosPorSubtema > 0 ? $minutosPorSubtema : null,
+                    'conhecimento' => $primeiro?->id ?? $bloco?->conhecimento_id,
+                    'ciclo_bloco_id' => $bloco?->id,
+                    'minutos' => $minutosPorSubtema,
                     'modo' => 'estudo',
                     'grupo_id' => $conhecimentoId,
                     'subtema_indice' => 0,
-                    'subtemas_total' => $subtemas->count(),
-                ]))->with('sucesso', 'Contexto concluído. Agora aprofunde o subtema.');
+                    'subtemas_total' => $subtemas->count() ?: null,
+                ], fn ($v) => $v !== null))->with('sucesso', 'Contexto concluído. Agora aprofunde o subtema.');
             }
         }
 
-        if (! $contexto && $grupoId !== null && $subtemaIndice !== null) {
+        if ($acaoAposConcluir !== 'permanecer' && ! $contexto && $grupoId !== null && $subtemaIndice !== null) {
             $grupo = \App\Models\Conhecimento::find($grupoId);
             $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
             $proximo = $subtemas->get(((int) $subtemaIndice) + 1);
