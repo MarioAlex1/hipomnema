@@ -10,6 +10,28 @@
     <link
         href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/tokens.css') }}">
+    <script>
+        (function() {
+            const STORAGE_KEY = 'hipomnema_theme';
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                const resolved = (saved === 'light' || saved === 'dark')
+                    ? saved
+                    : (prefersDark ? 'dark' : 'light');
+
+                const root = document.documentElement;
+                root.setAttribute('data-theme', resolved);
+                root.style.colorScheme = resolved;
+                root.classList.toggle('dark', resolved === 'dark');
+
+                if (localStorage.getItem('hipomnema_sidebar') === 'compacto') {
+                    root.classList.add('sidebar-is-collapsed', 'sidebar-no-transition');
+                }
+            } catch (_) {}
+        })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -23,20 +45,6 @@
                 },
             },
         };
-
-        (function() {
-            const saved = localStorage.getItem('hipomnema_theme');
-            const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (saved === 'dark' || (!saved && prefersDark)) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
-
-            if (localStorage.getItem('hipomnema_sidebar') === 'compacto') {
-                document.documentElement.classList.add('sidebar-is-collapsed', 'sidebar-no-transition');
-            }
-        })();
     </script>
     <style>
         @media (min-width: 768px) {
@@ -129,26 +137,31 @@
 </head>
 
 <body
-    class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col md:flex-row antialiased transition-colors duration-150">
+    class="bg-[var(--bg-base)] text-[var(--text-primary)] min-h-screen flex flex-col md:flex-row antialiased theme-transition">
 
     <!-- Barra superior mobile -->
     <header
-        class="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200 dark:bg-slate-900 dark:border-slate-800 sticky top-0 z-30">
+        class="md:hidden flex items-center justify-between px-4 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-subtle)] sticky top-0 z-30 theme-transition">
         <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm">
+            <div class="w-8 h-8 rounded-lg bg-[var(--accent-primary)] flex items-center justify-center text-[var(--text-on-accent)] shadow-sm">
                 <i data-lucide="brain-circuit" class="w-4 h-4"></i>
             </div>
-            <span class="font-bold text-base tracking-tight text-slate-900 dark:text-slate-100">Hipomnema</span>
+            <span class="font-bold text-base tracking-tight text-[var(--text-primary)]">Hipomnema</span>
         </div>
         <div class="flex items-center gap-2">
-            <button type="button" onclick="alternarTema()" title="Alternar modo claro/escuro"
+            <button type="button" data-theme-toggle title="Alternar modo claro/escuro"
                 aria-label="Alternar modo claro/escuro"
-                class="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition">
-                <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
-                <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
+                class="p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] theme-transition">
+                <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4"/>
+                    <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
+                </svg>
+                <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                </svg>
             </button>
             <button type="button" onclick="toggleMobileSidebar()" aria-label="Abrir menu"
-                class="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition">
+                class="p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] theme-transition">
                 <i data-lucide="menu" class="w-4 h-4"></i>
             </button>
         </div>
@@ -156,42 +169,47 @@
 
     <!-- Backdrop mobile -->
     <div id="sidebar-backdrop" onclick="toggleMobileSidebar()"
-        class="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-30 hidden md:hidden"></div>
+        class="fixed inset-0 bg-black/50 backdrop-blur-sm z-30 hidden md:hidden"></div>
 
     <!-- Sidebar esquerda -->
     <aside id="app-sidebar"
-        class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 dark:bg-slate-900 dark:border-slate-800 flex flex-col justify-between gap-4 p-4 shrink-0 overflow-y-auto transform -translate-x-full md:translate-x-0 md:sticky md:top-0 md:h-screen transition-transform duration-200 ease-out">
+        class="fixed inset-y-0 left-0 z-40 w-64 bg-[var(--bg-surface)] border-r border-[var(--border-subtle)] flex flex-col justify-between gap-4 p-4 shrink-0 overflow-y-auto transform -translate-x-full md:translate-x-0 md:sticky md:top-0 md:h-screen transition-transform duration-200 ease-out theme-transition">
         <div class="space-y-5">
             <!-- Marca + Botão de Tema -->
-            <div class="flex items-center justify-between px-1">
-                <div class="flex items-center gap-2.5">
+            <div class="flex items-center justify-between gap-2 px-1">
+                <div class="flex items-center gap-2.5 min-w-0">
                     <div
-                        class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-sm shrink-0">
+                        class="w-9 h-9 rounded-xl bg-[var(--accent-primary)] flex items-center justify-center text-[var(--text-on-accent)] shadow-sm shrink-0">
                         <i data-lucide="brain-circuit" class="w-5 h-5"></i>
                     </div>
-                    <span id="sidebar-brand-name" class="font-bold text-base tracking-tight text-slate-900 dark:text-slate-100">Hipomnema</span>
+                    <span id="sidebar-brand-name" class="font-bold text-base tracking-tight text-[var(--text-primary)]">Hipomnema</span>
                 </div>
-                <button id="sidebar-theme-button" type="button" onclick="alternarTema()" title="Alternar modo claro/escuro"
-                        aria-label="Alternar modo claro/escuro"
-                        class="p-2 rounded-lg border border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800 transition">
-                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
-                        <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
+                <button id="sidebar-theme-button" type="button" data-theme-toggle title="Alternar modo claro/escuro"
+                    aria-label="Alternar modo claro/escuro"
+                    class="p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] shrink-0 theme-transition">
+                    <svg class="w-4 h-4 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
+                    </svg>
+                    <svg class="w-4 h-4 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                    </svg>
                 </button>
             </div>
 
             <!-- Card Objetivo Ativo -->
             <div id="sidebar-objective-card"
-                class="bg-slate-50/90 border border-slate-200/90 dark:bg-slate-950/60 dark:border-slate-800 rounded-xl p-3 space-y-1">
+                class="bg-[var(--bg-base)] border border-[var(--border-subtle)] rounded-xl p-3 space-y-1 theme-transition">
                 <div class="flex items-center justify-between">
                     <span
-                        class="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-semibold">Objetivo
+                        class="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-semibold">Objetivo
                         ativo</span>
-                    <i data-lucide="target" class="w-3.5 h-3.5 text-blue-500/80 dark:text-blue-400/80"></i>
+                    <i data-lucide="target" class="w-3.5 h-3.5 text-[var(--accent-primary)]"></i>
                 </div>
-                <p class="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug line-clamp-2">
+                <p class="text-xs font-semibold text-[var(--text-primary)] leading-snug line-clamp-2">
                     {{ $objetivo?->titulo ?? 'Nenhum objetivo ativo' }}
                 </p>
-                <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                <p class="text-[11px] font-mono text-[var(--text-secondary)]">
                     {{ $objetivo?->banca?->nome ?? 'Geral' }} · Prova: {{ $objetivo?->data_prova?->format('d/m/Y') ?? '—' }}
                 </p>
             </div>
@@ -205,79 +223,93 @@
                     $isQuestoes = request()->routeIs('questoes.*');
                     $isPratica = request()->routeIs('pratica.*');
                     $isErros = request()->routeIs('erros.*');
+                    $isCronograma = request()->routeIs('cronograma.*');
+                @endphp
+                @php
+                    $navActive = 'bg-[var(--bg-elevated)] text-[var(--text-primary)] font-medium border border-[var(--border-subtle)] shadow-sm dark:bg-[var(--accent-bg)] dark:text-[var(--accent-primary)] dark:border-[var(--accent-border)] dark:shadow-none';
+                    $navIdle = 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]';
+                    $iconActive = 'text-[var(--accent-primary)]';
+                    $iconIdle = 'text-[var(--text-muted)]';
                 @endphp
                 <a href="{{ route('dashboard') }}"
-                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isDashboard ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
+                    class="flex items-center justify-between px-3 py-2 rounded-lg theme-transition {{ $isDashboard ? $navActive : $navIdle }}">
                     <span class="flex items-center gap-2.5">
                         <i data-lucide="sun"
-                            class="w-4 h-4 shrink-0 {{ $isDashboard ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                            class="w-4 h-4 shrink-0 {{ $isDashboard ? $iconActive : $iconIdle }}"></i>
                         <span>Hoje</span>
                     </span>
                     @if (($resumo['tarefas_hoje'] ?? 0) > 0)
                         <span
-                            class="text-[11px] font-mono font-medium bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30 px-2 py-0.5 rounded-full">{{ $resumo['tarefas_hoje'] }}</span>
+                            class="text-[11px] font-mono font-medium bg-[var(--status-warning-bg)] text-[var(--status-warning)] border border-[var(--status-warning-border)] px-2 py-0.5 rounded-full">{{ $resumo['tarefas_hoje'] }}</span>
                     @endif
                 </a>
 
                 <a href="{{ route('conhecimentos.index') }}"
-                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isConhecimentos ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
+                    class="flex items-center justify-between px-3 py-2 rounded-lg theme-transition {{ $isConhecimentos ? $navActive : $navIdle }}">
                     <span class="flex items-center gap-2.5">
                         <i data-lucide="network"
-                            class="w-4 h-4 shrink-0 {{ $isConhecimentos ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                            class="w-4 h-4 shrink-0 {{ $isConhecimentos ? $iconActive : $iconIdle }}"></i>
                         <span>Árvore &amp; Edital</span>
                     </span>
                 </a>
 
                 <a href="{{ route('flashcards.revisar') }}"
-                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isFlashcards ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
+                    class="flex items-center justify-between px-3 py-2 rounded-lg theme-transition {{ $isFlashcards ? $navActive : $navIdle }}">
                     <span class="flex items-center gap-2.5">
                         <i data-lucide="layers"
-                            class="w-4 h-4 shrink-0 {{ $isFlashcards ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                            class="w-4 h-4 shrink-0 {{ $isFlashcards ? $iconActive : $iconIdle }}"></i>
                         <span>Flashcards</span>
                     </span>
                     @if (($resumo['flashcards_hoje'] ?? 0) > 0)
                         <span
-                            class="text-[11px] font-mono font-medium bg-blue-50 text-blue-700 border border-blue-200/80 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/30 px-2 py-0.5 rounded-full">{{ $resumo['flashcards_hoje'] }}</span>
+                            class="text-[11px] font-mono font-medium bg-[var(--accent-bg)] text-[var(--accent-primary)] border border-[var(--accent-border)] px-2 py-0.5 rounded-full">{{ $resumo['flashcards_hoje'] }}</span>
                     @endif
                 </a>
 
                 <a href="{{ route('pratica.index') }}"
-                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isPratica ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
+                    class="flex items-center justify-between px-3 py-2 rounded-lg theme-transition {{ $isPratica ? $navActive : $navIdle }}">
                     <span class="flex items-center gap-2.5">
                         <i data-lucide="shuffle"
-                            class="w-4 h-4 shrink-0 {{ $isPratica ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                            class="w-4 h-4 shrink-0 {{ $isPratica ? $iconActive : $iconIdle }}"></i>
                         <span>Praticar Questões</span>
                     </span>
                 </a>
 
                 <a href="{{ route('questoes.index') }}"
-                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isQuestoes ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
+                    class="flex items-center justify-between px-3 py-2 rounded-lg theme-transition {{ $isQuestoes ? $navActive : $navIdle }}">
                     <span class="flex items-center gap-2.5">
                         <i data-lucide="circle-help"
-                            class="w-4 h-4 shrink-0 {{ $isQuestoes ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                            class="w-4 h-4 shrink-0 {{ $isQuestoes ? $iconActive : $iconIdle }}"></i>
                         <span>Gerenciar Questões</span>
                     </span>
                 </a>
 
                 <a href="{{ route('erros.index') }}"
-                    class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ $isErros ? 'bg-white text-slate-900 font-medium border border-slate-200/90 shadow-sm dark:bg-blue-600/15 dark:text-blue-400 dark:border-blue-500/25 dark:shadow-none' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200' }}">
+                    class="flex items-center justify-between px-3 py-2 rounded-lg theme-transition {{ $isErros ? $navActive : $navIdle }}">
                     <span class="flex items-center gap-2.5">
                         <i data-lucide="circle-x"
-                            class="w-4 h-4 shrink-0 {{ $isErros ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}"></i>
+                            class="w-4 h-4 shrink-0 {{ $isErros ? $iconActive : $iconIdle }}"></i>
                         <span>Caderno de Erros</span>
                     </span>
                     @if (($resumo['erros_pendentes'] ?? 0) > 0)
                         <span
-                            class="text-[11px] font-mono font-medium bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/30 px-2 py-0.5 rounded-full shrink-0">{{ $resumo['erros_pendentes'] }}</span>
+                            class="text-[11px] font-mono font-medium bg-[var(--status-error-bg)] text-[var(--status-error)] border border-[var(--status-error-border)] px-2 py-0.5 rounded-full shrink-0">{{ $resumo['erros_pendentes'] }}</span>
                     @endif
                 </a>
-                <a href="{{ route('cronograma.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm" title="Cronograma"><i data-lucide="calendar-days" class="w-4 h-4"></i><span class="sidebar-nav-label">Cronograma</span></a>
+                <a href="{{ route('cronograma.index') }}"
+                    class="flex items-center justify-between px-3 py-2 rounded-lg theme-transition {{ $isCronograma ? $navActive : $navIdle }}">
+                    <span class="flex items-center gap-2.5">
+                        <i data-lucide="calendar-days"
+                            class="w-4 h-4 shrink-0 {{ $isCronograma ? $iconActive : $iconIdle }}"></i>
+                        <span>Cronograma</span>
+                    </span>
+                </a>
             </nav>
         </div>
 
-        <div class="hidden md:block pt-3 border-t border-slate-200 dark:border-slate-800">
+        <div class="hidden md:block pt-3 border-t border-[var(--border-subtle)]">
             <button id="sidebar-collapse-button" type="button" onclick="alternarSidebar()" title="Comprimir menu" aria-label="Comprimir menu"
-                class="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:bg-slate-800 transition text-xs font-medium">
+                class="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] theme-transition text-xs font-medium">
                 <i id="sidebar-collapse-icon" data-lucide="panel-left-close" class="w-4 h-4 shrink-0"></i>
                 <span class="sidebar-collapse-label">Comprimir menu</span>
             </button>
@@ -289,10 +321,10 @@
         <div class="max-w-6xl mx-auto">
             @if (session('sucesso') && !request()->routeIs('estudar.show'))
                 <div id="flash-sucesso"
-                    class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300 text-sm flex items-center justify-between gap-3 transition-opacity duration-300">
+                    class="mb-5 p-3.5 rounded-xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--status-success)] text-sm flex items-center justify-between gap-3 transition-opacity duration-300">
                     <span>{{ session('sucesso') }}</span>
                     <button type="button" onclick="fecharFlashSucesso()" aria-label="Fechar aviso"
-                        class="text-emerald-600 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-emerald-100 shrink-0 transition">
+                        class="text-[var(--status-success)] opacity-80 hover:opacity-100 shrink-0 transition">
                         <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
                 </div>
@@ -300,7 +332,7 @@
 
             @if ($errors->any() && !request()->routeIs('estudar.show'))
                 <div
-                    class="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300 text-sm">
+                    class="mb-5 p-3.5 rounded-xl bg-[var(--status-error-bg)] border border-[var(--status-error-border)] text-[var(--status-error)] text-sm">
                     <ul class="list-disc list-inside space-y-1">
                         @foreach ($errors->all() as $erro)
                             <li>{{ $erro }}</li>
@@ -314,15 +346,10 @@
     </main>
 
     <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="{{ asset('js/theme.js') }}"></script>
     <script>
         if (window.lucide) {
             lucide.createIcons();
-        }
-
-        function alternarTema() {
-            const html = document.documentElement;
-            html.classList.toggle('dark');
-            localStorage.setItem('hipomnema_theme', html.classList.contains('dark') ? 'dark' : 'light');
         }
 
         function toggleMobileSidebar() {

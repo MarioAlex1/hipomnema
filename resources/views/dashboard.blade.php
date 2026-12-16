@@ -24,34 +24,34 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2.5">
                     <div>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 capitalize">
+                        <p class="text-xs text-[var(--text-secondary)] capitalize">
                             {{ now()->locale('pt_BR')->translatedFormat('l, d \d\e F') }}
                         </p>
                         <div class="flex items-center gap-2 mt-0.5">
-                            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                            <h1 class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                                 {{ $saudacao }}, {{ $nomeEstudante ?? 'estudante' }}
                             </h1>
                             <button type="button" onclick="abrirModalNome()"
                                 title="{{ $nomeEstudante ? 'Editar nome' : 'Definir meu nome' }}"
                                 aria-label="{{ $nomeEstudante ? 'Editar nome' : 'Definir meu nome' }}"
-                                class="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200/80 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
+                                class="inline-flex items-center justify-center p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">
                                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div class="inline-flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                <div class="card-surface inline-flex flex-wrap items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs text-[var(--text-secondary)]">
                     <a href="{{ route('cronograma.index') }}"
                         title="Alterar a data da prova no Cronograma recalcula a agenda"
-                        class="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-blue-400 transition">
-                        <span>Prova em <strong class="font-mono text-slate-900 dark:text-amber-400">{{ $resumo['dias_para_prova'] ?? '-' }}d</strong>@if ($objetivo?->data_prova) <span class="font-mono text-slate-400">({{ $objetivo->data_prova->format('d/m') }})</span>@endif</span>
+                        class="inline-flex items-center gap-1 hover:text-[var(--accent-primary)] theme-transition">
+                        <span>Prova em <strong class="font-mono text-[var(--text-primary)] dark:text-[var(--status-warning)]">{{ $resumo['dias_para_prova'] ?? '-' }}d</strong>@if ($objetivo?->data_prova) <span class="font-mono text-[var(--text-muted)]">({{ $objetivo->data_prova->format('d/m') }})</span>@endif</span>
                     </a>
-                    <span class="text-slate-300 dark:text-slate-700">·</span>
-                    <span>Hoje <strong class="font-mono text-emerald-600 dark:text-emerald-400">{{ $resumo['minutos_hoje'] }} min</strong></span>
+                    <span class="text-[var(--border-strong)]">·</span>
+                    <span>Hoje <strong class="font-mono text-[var(--status-success)]">{{ $resumo['minutos_hoje'] }} min</strong></span>
                     @if (($sequenciaDias ?? 0) > 0)
-                        <span class="text-slate-300 dark:text-slate-700">·</span>
-                        <span><strong class="font-mono text-blue-600 dark:text-blue-400">{{ $sequenciaDias }}d</strong> seguidos</span>
+                        <span class="text-[var(--border-strong)]">·</span>
+                        <span><strong class="font-mono text-[var(--accent-primary)]">{{ $sequenciaDias }}d</strong> seguidos</span>
                     @endif
                 </div>
             </div>
@@ -59,29 +59,29 @@
             <!-- Linha de controle: Seletor de Modo de Carga Diária -->
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <form action="{{ route('dashboard.modo-carga') }}" method="POST"
-                    class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
+                    class="inline-flex items-center p-0.5 rounded-xl bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)]">
                     @csrf
                     <button type="submit" name="modo_carga" value="dia_livre"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition {{ ($modoCarga ?? 'dia_livre') === 'dia_livre' ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}">
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold theme-transition {{ ($modoCarga ?? 'dia_livre') === 'dia_livre' ? 'bg-[var(--bg-surface)] text-[var(--accent-primary)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]' }}">
                         Ritmo Intenso (Manhã + Tarde)
                     </button>
                     <button type="submit" name="modo_carga" value="dia_trabalho"
-                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}">
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold theme-transition {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'bg-[var(--bg-surface)] text-[var(--status-warning)] shadow-sm' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]' }}">
                         Dia de Trabalho (Reduzido)
                     </button>
                 </form>
             </div>
         </div>
 
-        <section id="sessoes-interrompidas" class="hidden rounded-2xl border border-amber-200 bg-amber-50/80 p-4 shadow-sm dark:border-amber-800/60 dark:bg-amber-950/25">
+        <section id="sessoes-interrompidas" class="hidden rounded-2xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 shadow-sm">
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex items-start gap-3 min-w-0">
-                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+                    <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning)]">
                         <i data-lucide="pause-circle" class="h-4 w-4"></i>
                     </span>
                     <div class="min-w-0">
-                        <p class="text-sm font-semibold text-amber-900 dark:text-amber-200">Sessão em andamento</p>
-                        <p class="text-xs text-amber-800/80 dark:text-amber-300/80">Você pode continuar de onde parou.</p>
+                        <p class="text-sm font-semibold text-[var(--text-primary)]">Sessão em andamento</p>
+                        <p class="text-xs text-[var(--text-secondary)]">Você pode continuar de onde parou.</p>
                     </div>
                 </div>
                 <div id="sessoes-interrompidas-lista" class="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[260px]"></div>
@@ -90,19 +90,19 @@
 
         <!-- Linha do tempo da semana (noção de dias e hoje) -->
         <section
-            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-5 py-4 shadow-sm space-y-3">
+            class="card-surface rounded-xl px-5 py-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">Ritmo da semana</span>
+                <span class="text-sm font-semibold text-[var(--text-primary)]">Ritmo da semana</span>
                 <div class="flex flex-wrap items-center gap-3">
                     @if (($atrasadosTotal ?? 0) > 0)
-                        <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
+                        <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--status-error-bg)] text-[var(--status-error)] border border-[var(--status-error-border)]">
                             {{ $atrasadosTotal }} {{ $atrasadosTotal === 1 ? 'tópico atrasado' : 'tópicos atrasados' }} no cronograma
                         </span>
                     @else
-                        <span class="text-xs text-slate-400 dark:text-slate-500">Cronograma em dia</span>
+                        <span class="text-xs text-[var(--text-muted)]">Cronograma em dia</span>
                     @endif
                     <a href="{{ route('cronograma.index') }}"
-                        class="text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition">
+                        class="text-xs font-medium text-[var(--accent-primary)] hover:text-[var(--accent-hover)] theme-transition">
                         Ver agenda completa →
                     </a>
                 </div>
@@ -111,12 +111,12 @@
             <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
                 @foreach ($semanaDias ?? [] as $dia)
                     <div
-                        class="rounded-xl px-3 py-2.5 border transition {{ $dia['is_hoje'] ? 'border-2 border-blue-500 bg-blue-50/50 dark:bg-blue-950/25 dark:border-blue-500/80' : 'border-slate-200/80 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-950/40' }}">
+                        class="rounded-xl px-3 py-2.5 border theme-transition {{ $dia['is_hoje'] ? 'border-2 border-[var(--accent-primary)] bg-[var(--accent-bg)]' : 'border-[var(--border-subtle)] bg-[var(--bg-base)]' }}">
                         <div class="flex items-center justify-between gap-1">
-                            <span class="text-[11px] font-semibold {{ $dia['is_hoje'] ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400' }}">
+                            <span class="text-[11px] font-semibold {{ $dia['is_hoje'] ? 'text-[var(--accent-primary)]' : 'text-[var(--text-secondary)]' }}">
                                 {{ $dia['rotulo'] }}
                             </span>
-                            <span class="text-[11px] font-mono {{ $dia['is_hoje'] ? 'text-blue-600 dark:text-blue-300 font-semibold' : 'text-slate-400 dark:text-slate-500' }}">
+                            <span class="text-[11px] font-mono {{ $dia['is_hoje'] ? 'text-[var(--accent-primary)] font-semibold' : 'text-[var(--text-muted)]' }}">
                                 {{ $dia['data_fmt'] }}
                             </span>
                         </div>
@@ -509,12 +509,6 @@
                                     <span>Revisar</span>
                                 </a>
                                 <form action="{{ route('dashboard.adiar') }}" method="POST">@csrf<input type="hidden" name="conhecimento_id" value="{{ $topico->id }}"><button class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-amber-600 hover:border-amber-300 dark:text-slate-400 dark:hover:text-amber-400 transition" title="Deixar para depois"><i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i><span>Adiar</span></button></form>
-                                @if (($topico->flashcards_count ?? 0) > 0)
-                                    <a href="{{ route('flashcards.revisar', ['conhecimento_id' => $topico->id]) }}"
-                                        class="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-medium transition">
-                                        Cards ({{ $topico->flashcards_count }})
-                                    </a>
-                                @endif
                                 <button type="button" onclick="abrirModalPratica({{ $topico->id }}, 'REVISAO_ATIVA')"
                                     class="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition">
                                     Registrar
