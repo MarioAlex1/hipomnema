@@ -269,17 +269,17 @@
 <!-- Modal: Nova Questão (com Ctrl+V de imagem) -->
 <div id="modal-nova-questao"
     onclick="if (event.target === this) fecharModaisQuestao()"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl my-8">
-        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-            <h3 class="font-bold text-base text-slate-900 dark:text-slate-100">Nova Questão</h3>
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+    <div class="elevated-surface rounded-2xl max-w-2xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 pt-5 pb-3 shrink-0">
+            <h3 class="font-bold text-base text-[var(--text-primary)]">Nova Questão</h3>
             <button type="button" onclick="fecharModaisQuestao()" aria-label="Fechar"
-                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
+                class="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
 
-        <form action="{{ route('questoes.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+        <form action="{{ route('questoes.store') }}" method="POST" enctype="multipart/form-data" class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             @csrf
             <input type="hidden" name="imagem_base64" id="questao-imagem-base64">
 
@@ -401,17 +401,17 @@
 <!-- Modal: Editar Questão -->
 <div id="modal-editar-questao"
     onclick="if (event.target === this) fecharModaisQuestao()"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-xl my-8">
-        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-            <h3 class="font-bold text-base text-slate-900 dark:text-slate-100">Editar Questão</h3>
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+    <div class="elevated-surface rounded-2xl max-w-2xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 pt-5 pb-3 shrink-0">
+            <h3 class="font-bold text-base text-[var(--text-primary)]">Editar Questão</h3>
             <button type="button" onclick="fecharModaisQuestao()" aria-label="Fechar"
-                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
+                class="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
 
-        <form id="form-editar-questao" method="POST" enctype="multipart/form-data" class="space-y-4">
+        <form id="form-editar-questao" method="POST" enctype="multipart/form-data" class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             @csrf
             @method('PUT')
 
@@ -520,17 +520,17 @@
 <!-- Modal: Importar Questões em Lote (JSON) -->
 <div id="modal-importar-json"
     onclick="if (event.target === this) fecharModaisQuestao()"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-xl">
-        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-            <h3 class="font-bold text-base text-slate-900 dark:text-slate-100">Importar Questões em Lote (JSON)</h3>
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/55 backdrop-blur-sm p-4">
+    <div class="elevated-surface rounded-2xl max-w-xl w-full max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-6 pt-5 pb-3 shrink-0">
+            <h3 class="font-bold text-base text-[var(--text-primary)]">Importar Questões em Lote (JSON)</h3>
             <button type="button" onclick="fecharModaisQuestao()" aria-label="Fechar"
-                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
+                class="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
 
-        <form action="{{ route('questoes.importar') }}" method="POST" class="space-y-4">
+        <form action="{{ route('questoes.importar') }}" method="POST" class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             @csrf
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="space-y-1.5">
