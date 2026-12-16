@@ -249,7 +249,7 @@ class ConhecimentoController extends Controller
                         continue;
                     }
 
-                    $alternativas = array_filter($q['alternativas'], fn ($texto) => filled($texto));
+                    $alternativas = Questao::normalizarAlternativas($q['alternativas']);
                     if (count($alternativas) < 2) {
                         continue;
                     }

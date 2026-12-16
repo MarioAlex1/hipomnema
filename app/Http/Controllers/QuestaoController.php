@@ -161,7 +161,12 @@ class QuestaoController extends Controller
 
         DB::transaction(function () use ($lista, $dados, &$importadas): void {
             foreach ($lista as $item) {
-                if (empty($item['enunciado']) || empty($item['alternativas']) || empty($item['gabarito'])) {
+                if (empty($item['enunciado']) || empty($item['alternativas']) || ! is_array($item['alternativas']) || empty($item['gabarito'])) {
+                    continue;
+                }
+
+                $alternativas = Questao::normalizarAlternativas($item['alternativas']);
+                if (count($alternativas) < 2) {
                     continue;
                 }
 
@@ -171,7 +176,7 @@ class QuestaoController extends Controller
                     'ano'             => $item['ano'] ?? null,
                     'orgao'           => $item['orgao'] ?? null,
                     'enunciado'       => $item['enunciado'],
-                    'alternativas'    => $item['alternativas'],
+                    'alternativas'    => $alternativas,
                     'gabarito'        => strtoupper(trim((string) $item['gabarito'])),
                     'comentario'      => $item['comentario'] ?? null,
                     'dificuldade'     => $item['dificuldade'] ?? 'MEDIO',
