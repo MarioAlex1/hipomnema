@@ -23,36 +23,41 @@
         </div>
     </div>
     @if($objetivo)
-        <form method="POST" action="{{ route('cronograma.objetivo.update') }}" class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <form method="POST" action="{{ route('cronograma.objetivo.update') }}" class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 space-y-3">
             @csrf @method('PATCH')
-            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Data da prova
-                <input type="date" name="data_prova" value="{{ $objetivo->data_prova?->format('Y-m-d') }}"
-                    class="mt-1 block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-mono focus:border-blue-500 outline-none">
-            </label>
-            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Margem final (dias)
-                <input type="number" min="0" max="90" name="dias_margem_revisao_final" value="{{ $objetivo->dias_margem_revisao_final ?? 10 }}"
-                    class="mt-1 block w-28 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-mono focus:border-blue-500 outline-none">
-            </label>
-            <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Distribuição
-                <select name="estrategia"
-                    class="mt-1 block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-medium focus:border-blue-500 outline-none">
-                    <option value="equilibrada">Equilibrada por peso e ordem</option>
-                    <option value="alternar_disciplinas">Alternar disciplinas</option>
-                </select>
-            </label>
-            <button class="rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition">Salvar e redistribuir</button>
-            <p class="basis-full text-xs text-slate-500 dark:text-slate-400">
-                <strong>Margem final:</strong> dias finais reservados só para revisão, sem conteúdo novo. A estratégia equilibrada respeita a prioridade do edital; alternar disciplinas intercala as áreas.
-            </p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Prova e distribuição</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Defina a data da prova, a margem final só para revisões e a estratégia da agenda.</p>
+                </div>
+                <button class="rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition">Salvar prova</button>
+            </div>
+            <div class="flex flex-wrap items-end gap-3">
+                <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Data da prova
+                    <input type="date" name="data_prova" value="{{ $objetivo->data_prova?->format('Y-m-d') }}"
+                        class="mt-1 block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-mono focus:border-blue-500 outline-none">
+                </label>
+                <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Margem final (dias)
+                    <input type="number" min="0" max="90" name="dias_margem_revisao_final" value="{{ $objetivo->dias_margem_revisao_final ?? 10 }}"
+                        class="mt-1 block w-28 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-mono focus:border-blue-500 outline-none">
+                </label>
+                <label class="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Distribuição
+                    <select name="estrategia"
+                        class="mt-1 block rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-xs font-medium focus:border-blue-500 outline-none">
+                        <option value="equilibrada">Equilibrada por peso e ordem</option>
+                        <option value="alternar_disciplinas">Alternar disciplinas</option>
+                    </select>
+                </label>
+            </div>
             @php
                 $ultimoDiaNovo = $objetivo->data_prova?->copy()->subDays(max(0, (int) ($objetivo->dias_margem_revisao_final ?? 10)) + 1);
                 $naMargemFinal = $ultimoDiaNovo && today()->gt($ultimoDiaNovo);
             @endphp
             @if ($naMargemFinal)
-                <div class="basis-full rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-300">
+                <div class="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-300">
                     Você já está na margem final de revisão antes da prova ({{ $objetivo->data_prova->format('d/m/Y') }}). Conteúdos novos ficam pausados na agenda automática para priorizar revisões.
                 </div>
             @endif
@@ -69,7 +74,7 @@
                 <h2 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Rotina semanal (flexível)</h2>
                 <p class="text-xs text-slate-500 dark:text-slate-400">Defina quais dias incluem conteúdo novo + revisão e quais ficam só para revisão e prática. Pode alterar quando quiser.</p>
             </div>
-            <button class="rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-blue-600 dark:hover:bg-blue-500 px-3 py-2 text-xs font-semibold text-white transition">Salvar rotina e redistribuir</button>
+            <button class="rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 px-3.5 py-2 text-xs font-semibold text-white transition">Salvar rotina</button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             @foreach ($nomesDiasSemana as $diaNumero => $diaNome)
@@ -102,18 +107,19 @@
     @foreach($porDia as $data => $entradas)
         @php
             $carbonDia = \Illuminate\Support\Carbon::parse($data);
-            $diaSemanaAbrev = rtrim(ucfirst($carbonDia->locale('pt_BR')->minDayName), '.');
+            $nomeDiaSemana = ucfirst($carbonDia->locale('pt_BR')->dayName);
             $ehSomenteRevisaoDia = ($rotinaSemanal[$carbonDia->dayOfWeek] ?? 'novo_e_revisao') === 'somente_revisao';
             $tituloDia = $carbonDia->isToday()
-                ? "Hoje · {$diaSemanaAbrev} ({$carbonDia->format('d/m')})"
+                ? "Hoje · {$nomeDiaSemana}"
                 : ($carbonDia->isTomorrow()
-                    ? "Amanhã · {$diaSemanaAbrev} ({$carbonDia->format('d/m')})"
-                    : "{$diaSemanaAbrev} · {$carbonDia->format('d/m/Y')}");
+                    ? "Amanhã · {$nomeDiaSemana}"
+                    : $nomeDiaSemana);
+            $dataFormatada = $carbonDia->format('d/m/Y');
             $chaveDia = "dia-{$data}";
         @endphp
         <section class="space-y-2 rounded-xl border border-slate-200/80 dark:border-slate-800/80 bg-white/70 dark:bg-slate-900/50 p-3.5" data-cronograma-sec="{{ $chaveDia }}">
             <button type="button" onclick="toggleBlocoCronograma('{{ $chaveDia }}')"
-                class="w-full flex items-center justify-between gap-2 text-left">
+                class="w-full flex items-center justify-between gap-3 text-left">
                 <div class="flex flex-wrap items-center gap-2 min-w-0">
                     <i data-lucide="chevron-down" data-cronograma-chevron="{{ $chaveDia }}" class="w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150"></i>
                     <h2 class="font-semibold text-slate-800 dark:text-slate-200">{{ $tituloDia }}</h2>
@@ -122,6 +128,7 @@
                         <span class="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 text-[10px] font-semibold">Só revisão e prática</span>
                     @endif
                 </div>
+                <span class="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0">{{ $dataFormatada }}</span>
             </button>
             <div data-cronograma-body="{{ $chaveDia }}" class="grid gap-2 md:grid-cols-2">
                 @foreach($entradas as $entrada) @include('cronograma._item', ['entrada' => $entrada, 'mostrarData' => false]) @endforeach
