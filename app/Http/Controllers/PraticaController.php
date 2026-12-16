@@ -40,7 +40,25 @@ class PraticaController extends Controller
         $grupoId = $dados['grupo_id'] ?? null;
         $subtemaIndice = $dados['subtema_indice'] ?? null;
 
-        DB::transaction(function () use ($dados, $motor, $ciclo, &$blocoIdRegistrado): void {
+        $grupo = null;
+        $subtemas = collect();
+        $primeiroSubtema = null;
+        $proximoSubtema = null;
+
+        if ($acaoAposConcluir !== 'permanecer' && $contexto) {
+            $grupo = \App\Models\Conhecimento::find($conhecimentoId);
+            $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
+            $primeiroSubtema = $subtemas->first();
+        } elseif ($acaoAposConcluir !== 'permanecer' && ! $contexto && $grupoId !== null && $subtemaIndice !== null) {
+            $grupo = \App\Models\Conhecimento::find($grupoId);
+            $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
+            $proximoSubtema = $subtemas->get(((int) $subtemaIndice) + 1);
+        }
+
+        $temProximoSubtema = ($contexto && $acaoAposConcluir !== 'permanecer' && ($primeiroSubtema !== null || ! empty($dados['ciclo_bloco_id'])))
+            || (! $contexto && $acaoAposConcluir !== 'permanecer' && $proximoSubtema !== null);
+
+        DB::transaction(function () use ($dados, $motor, $ciclo, &$blocoIdRegistrado, $temProximoSubtema): void {
             $blocoId = $dados['ciclo_bloco_id'] ?? null;
             $blocoIdRegistrado = $blocoId ? (int) $blocoId : null;
             unset($dados['ciclo_bloco_id']);
@@ -53,18 +71,15 @@ class PraticaController extends Controller
             if ($blocoId) {
                 $bloco = CicloBloco::find($blocoId);
                 if ($bloco) {
-                    $ciclo->registrarMinutos($bloco, (int) $dados['minutos_liquidos']);
+                    $ciclo->registrarMinutos($bloco, (int) $dados['minutos_liquidos'], ! $temProximoSubtema);
                 }
             }
         });
 
         if ($acaoAposConcluir !== 'permanecer' && $contexto) {
             $bloco = $blocoIdRegistrado ? CicloBloco::with('conhecimento')->find($blocoIdRegistrado) : null;
-            $grupo = \App\Models\Conhecimento::find($conhecimentoId);
-            $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
-            $primeiro = $subtemas->first();
 
-            if ($primeiro || $bloco?->conhecimento_id) {
+            if ($primeiroSubtema || $bloco?->conhecimento_id) {
                 $restante = $bloco
                     ? max(0, (int) $bloco->minutos_meta - (int) $bloco->minutos_feitos)
                     : 0;
@@ -73,7 +88,7 @@ class PraticaController extends Controller
                     : null;
 
                 return redirect()->route('estudar.show', array_filter([
-                    'conhecimento' => $primeiro?->id ?? $bloco?->conhecimento_id,
+                    'conhecimento' => $primeiroSubtema?->id ?? $bloco?->conhecimento_id,
                     'ciclo_bloco_id' => $bloco?->id,
                     'minutos' => $minutosPorSubtema,
                     'modo' => 'estudo',
@@ -84,29 +99,23 @@ class PraticaController extends Controller
             }
         }
 
-        if ($acaoAposConcluir !== 'permanecer' && ! $contexto && $grupoId !== null && $subtemaIndice !== null) {
-            $grupo = \App\Models\Conhecimento::find($grupoId);
-            $subtemas = $grupo?->nosFolhaDescendentes()->sortBy('id')->values() ?? collect();
-            $proximo = $subtemas->get(((int) $subtemaIndice) + 1);
+        if ($acaoAposConcluir !== 'permanecer' && ! $contexto && $proximoSubtema) {
+            $blocoAtual = $blocoIdRegistrado ? CicloBloco::find($blocoIdRegistrado) : null;
+            $restante = $blocoAtual
+                ? max(0, (int) $blocoAtual->minutos_meta - (int) $blocoAtual->minutos_feitos)
+                : (int) $dados['minutos_liquidos'];
+            $subtemasRestantes = max(1, $subtemas->count() - ((int) $subtemaIndice + 1));
+            $minutosProximo = max(1, intdiv(max(1, $restante), $subtemasRestantes));
 
-            if ($proximo) {
-                $blocoAtual = $blocoIdRegistrado ? CicloBloco::find($blocoIdRegistrado) : null;
-                $restante = $blocoAtual
-                    ? max(0, (int) $blocoAtual->minutos_meta - (int) $blocoAtual->minutos_feitos)
-                    : (int) $dados['minutos_liquidos'];
-                $subtemasRestantes = max(1, $subtemas->count() - ((int) $subtemaIndice + 1));
-                $minutosProximo = max(1, intdiv(max(1, $restante), $subtemasRestantes));
-
-                return redirect()->route('estudar.show', [
-                    'conhecimento' => $proximo->id,
-                    'ciclo_bloco_id' => $blocoIdRegistrado,
-                    'minutos' => $minutosProximo,
-                    'modo' => 'estudo',
-                    'grupo_id' => $grupoId,
-                    'subtema_indice' => ((int) $subtemaIndice) + 1,
-                    'subtemas_total' => $subtemas->count(),
-                ])->with('sucesso', 'Subtema concluído. Continue pelo próximo subtema.');
-            }
+            return redirect()->route('estudar.show', [
+                'conhecimento' => $proximoSubtema->id,
+                'ciclo_bloco_id' => $blocoIdRegistrado,
+                'minutos' => $minutosProximo,
+                'modo' => 'estudo',
+                'grupo_id' => $grupoId,
+                'subtema_indice' => ((int) $subtemaIndice) + 1,
+                'subtemas_total' => $subtemas->count(),
+            ])->with('sucesso', 'Subtema concluído. Continue pelo próximo subtema.');
         }
 
         return back()->with('sucesso', 'Sessão registrada e revisão atualizada!');
