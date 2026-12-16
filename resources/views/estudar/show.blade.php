@@ -184,13 +184,43 @@
                             onsubmit="return salvarResumoAjax(event)" class="space-y-3">
                             @csrf
                             @method('PATCH')
-                            <textarea name="resumo" id="textarea-resumo" rows="12"
-                                placeholder="Anote aqui definições, macetes, sintaxes e regras de prova..."
-                                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 text-sm leading-relaxed font-sans focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">{{ $conhecimento->resumo }}</textarea>
 
-                            <div class="flex justify-end">
+                            <!-- Barra de formatação Markdown -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--bg-base)] border border-[var(--border-subtle)]">
+                                <div class="flex flex-wrap items-center gap-1" role="toolbar" aria-label="Formatação Markdown">
+                                    <button type="button" onclick="aplicarMarkdown('bold')" title="Negrito (Ctrl+B)"
+                                        class="px-2 py-1 rounded-md text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">B</button>
+                                    <button type="button" onclick="aplicarMarkdown('italic')" title="Itálico (Ctrl+I)"
+                                        class="px-2 py-1 rounded-md text-xs italic font-serif text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">I</button>
+                                    <button type="button" onclick="aplicarMarkdown('heading')" title="Título (### )"
+                                        class="px-2 py-1 rounded-md text-xs font-mono font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">H</button>
+                                    <button type="button" onclick="aplicarMarkdown('list')" title="Lista (- item)"
+                                        class="px-2 py-1 rounded-md text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">• Lista</button>
+                                    <button type="button" onclick="aplicarMarkdown('code')" title="Código (`código`)"
+                                        class="px-2 py-1 rounded-md text-[11px] font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">&lt;/&gt;</button>
+                                    <button type="button" onclick="aplicarMarkdown('quote')" title="Destaque / Regra (> )"
+                                        class="px-2 py-1 rounded-md text-xs font-serif text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">”</button>
+                                </div>
+
+                                <div class="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[11px] font-medium">
+                                    <button type="button" id="btn-resumo-editar" onclick="alternarModoResumo('editar')"
+                                        class="px-2.5 py-1 rounded-md bg-[var(--bg-surface-hover)] text-[var(--text-primary)] theme-transition">Editar</button>
+                                    <button type="button" id="btn-resumo-preview" onclick="alternarModoResumo('preview')"
+                                        class="px-2.5 py-1 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] theme-transition">Visualizar</button>
+                                </div>
+                            </div>
+
+                            <textarea name="resumo" id="textarea-resumo" rows="12"
+                                placeholder="Anote aqui definições, macetes, sintaxes e regras de prova... (suporta Markdown: **negrito**, *itálico*, ### título, - lista, `código`)"
+                                class="input-token w-full rounded-xl p-4 text-sm leading-relaxed font-sans">{{ $conhecimento->resumo }}</textarea>
+
+                            <div id="preview-resumo"
+                                class="hidden min-h-[260px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-primary)] p-4 text-sm leading-relaxed space-y-2"></div>
+
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] text-[var(--text-muted)] font-mono">Suporta Markdown simples · Ctrl+B / Ctrl+I</span>
                                 <button type="submit" id="btn-salvar-resumo"
-                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
+                                    class="btn-primary-token inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold shadow-sm">
                                     <span>Salvar Anotações</span>
                                 </button>
                             </div>
@@ -1088,11 +1118,149 @@
         function inserirEstruturaGuiada() {
             const textarea = document.getElementById('textarea-resumo');
             if (!textarea) return;
-            const estrutura = "Definição em 1 frase:\n\n\nComo a banca cobra:\n\n\nPegadinha / Exceção:\n";
+            alternarModoResumo('editar');
+            const estrutura = "### Definição em 1 frase\n\n\n### Como a banca cobra\n- \n\n### Pegadinha / Exceção\n> ";
             const atual = textarea.value.trim();
             textarea.value = atual === '' ? estrutura : (atual + "\n\n" + estrutura);
             textarea.focus();
         }
+
+        function aplicarMarkdown(tipo) {
+            const textarea = document.getElementById('textarea-resumo');
+            if (!textarea) return;
+            alternarModoResumo('editar');
+
+            const start = textarea.selectionStart ?? 0;
+            const end = textarea.selectionEnd ?? 0;
+            const val = textarea.value;
+            const selecionado = val.slice(start, end);
+
+            const wrappers = {
+                bold: ['**', '**', 'texto em negrito'],
+                italic: ['*', '*', 'texto em itálico'],
+                code: ['`', '`', 'código'],
+            };
+
+            let novoTexto = '';
+            let cursorStart = start;
+            let cursorEnd = end;
+
+            if (wrappers[tipo]) {
+                const [antes, depois, placeholder] = wrappers[tipo];
+                const miolo = selecionado || placeholder;
+                novoTexto = val.slice(0, start) + antes + miolo + depois + val.slice(end);
+                cursorStart = start + antes.length;
+                cursorEnd = cursorStart + miolo.length;
+            } else {
+                const prefixos = {
+                    heading: '### ',
+                    list: '- ',
+                    quote: '> ',
+                };
+                const prefixo = prefixos[tipo] || '';
+                const inicioLinha = val.lastIndexOf('\n', start - 1) + 1;
+                const fimLinhaIdx = val.indexOf('\n', end);
+                const fimLinha = fimLinhaIdx === -1 ? val.length : fimLinhaIdx;
+                const bloco = val.slice(inicioLinha, fimLinha);
+                const linhasFormatadas = bloco
+                    .split('\n')
+                    .map(linha => linha.startsWith(prefixo) ? linha.slice(prefixo.length) : prefixo + linha)
+                    .join('\n');
+
+                novoTexto = val.slice(0, inicioLinha) + linhasFormatadas + val.slice(fimLinha);
+                cursorStart = inicioLinha;
+                cursorEnd = inicioLinha + linhasFormatadas.length;
+            }
+
+            textarea.value = novoTexto;
+            textarea.focus();
+            textarea.setSelectionRange(cursorStart, cursorEnd);
+        }
+
+        function renderizarMarkdownSimples(texto) {
+            const escapar = s => String(s || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            const formatarLinhaInline = s => escapar(s)
+                .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[var(--bg-surface-hover)] font-mono text-xs">$1</code>')
+                .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-[var(--text-primary)]">$1</strong>')
+                .replace(/\*([^*]+)\*/g, '<em class="italic">$1</em>');
+
+            const linhas = String(texto || '').split('\n');
+            const html = [];
+            let emLista = false;
+
+            for (const linha of linhas) {
+                const trimmed = linha.trim();
+                if (/^[-*]\s+/.test(trimmed)) {
+                    if (!emLista) {
+                        html.push('<ul class="list-disc list-inside space-y-1 pl-1">');
+                        emLista = true;
+                    }
+                    html.push('<li>' + formatarLinhaInline(trimmed.replace(/^[-*]\s+/, '')) + '</li>');
+                    continue;
+                }
+                if (emLista) {
+                    html.push('</ul>');
+                    emLista = false;
+                }
+
+                if (trimmed === '') {
+                    html.push('<div class="h-2"></div>');
+                } else if (trimmed.startsWith('### ')) {
+                    html.push('<h4 class="text-sm font-bold text-[var(--text-primary)] pt-1">' + formatarLinhaInline(trimmed.slice(4)) + '</h4>');
+                } else if (trimmed.startsWith('## ')) {
+                    html.push('<h3 class="text-base font-bold text-[var(--text-primary)] pt-1">' + formatarLinhaInline(trimmed.slice(3)) + '</h3>');
+                } else if (trimmed.startsWith('# ')) {
+                    html.push('<h2 class="text-lg font-bold text-[var(--text-primary)] pt-1">' + formatarLinhaInline(trimmed.slice(2)) + '</h2>');
+                } else if (trimmed.startsWith('> ')) {
+                    html.push('<blockquote class="border-l-2 border-[var(--accent-primary)] pl-3 py-0.5 text-[var(--text-secondary)] bg-[var(--accent-bg)] rounded-r-md">' + formatarLinhaInline(trimmed.slice(2)) + '</blockquote>');
+                } else {
+                    html.push('<p>' + formatarLinhaInline(linha) + '</p>');
+                }
+            }
+            if (emLista) html.push('</ul>');
+            return html.join('') || '<p class="text-[var(--text-muted)] italic">Nenhuma anotação ainda.</p>';
+        }
+
+        function alternarModoResumo(modo) {
+            const textarea = document.getElementById('textarea-resumo');
+            const preview = document.getElementById('preview-resumo');
+            const btnEditar = document.getElementById('btn-resumo-editar');
+            const btnPreview = document.getElementById('btn-resumo-preview');
+            if (!textarea || !preview) return;
+
+            const isPreview = modo === 'preview';
+            if (isPreview) {
+                preview.innerHTML = renderizarMarkdownSimples(textarea.value);
+                textarea.classList.add('hidden');
+                preview.classList.remove('hidden');
+            } else {
+                preview.classList.add('hidden');
+                textarea.classList.remove('hidden');
+            }
+
+            if (btnEditar && btnPreview) {
+                btnEditar.className = isPreview
+                    ? 'px-2.5 py-1 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] theme-transition'
+                    : 'px-2.5 py-1 rounded-md bg-[var(--bg-surface-hover)] text-[var(--text-primary)] theme-transition';
+                btnPreview.className = isPreview
+                    ? 'px-2.5 py-1 rounded-md bg-[var(--bg-surface-hover)] text-[var(--text-primary)] theme-transition'
+                    : 'px-2.5 py-1 rounded-md text-[var(--text-secondary)] hover:text-[var(--text-primary)] theme-transition';
+            }
+        }
+
+        document.getElementById('textarea-resumo')?.addEventListener('keydown', function(e) {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+                e.preventDefault();
+                aplicarMarkdown('bold');
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+                e.preventDefault();
+                aplicarMarkdown('italic');
+            }
+        });
 
         // ==============================
         // 2. ABAS COM PERSISTÊNCIA
