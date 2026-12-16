@@ -145,12 +145,12 @@
         <div class="flex flex-wrap items-center gap-3">
             <div class="relative flex-1 min-w-[220px]">
                 <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                <input type="text" id="arvore-busca" oninput="filtrarArvore()"
+                <input type="text" id="arvore-busca" oninput="filtrarArvore()" autocomplete="off"
                     placeholder="Buscar conhecimento..."
                     class="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 pl-10 pr-4 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none shadow-sm">
             </div>
 
-            <select id="arvore-filtro-estado" onchange="filtrarArvore()"
+            <select id="arvore-filtro-estado" onchange="filtrarArvore()" autocomplete="off"
                 class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-blue-500 outline-none shadow-sm">
                 <option value="">Estado de domínio</option>
                 <option value="REVISAR" @selected($filtro === 'revisar')>Revisar hoje</option>
