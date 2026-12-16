@@ -97,10 +97,11 @@
         <!-- Rodapé -->
         <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-4">
-                <button type="button" onclick="sincronizarCicloAjax()"
+                <button type="button" onclick="confirmarSincronizarCicloAjax()"
+                    title="Substitui os blocos atuais pelos 4 próximos conteúdos do cronograma intercalando disciplinas"
                     class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition">
                     <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                    <span>Sincronizar 4 próximos</span>
+                    <span id="texto-sincronizar-ciclo">Sincronizar 4 próximos</span>
                 </button>
 
                 <button type="button" onclick="confirmarReiniciarVoltaCiclo()"
@@ -137,6 +138,8 @@
     let cicloStatusTimer = null;
     let reiniciarConfirmando = false;
     let reiniciarTimeout = null;
+    let sincronizarConfirmando = false;
+    let sincronizarTimeout = null;
 
     function abrirModalCiclo() {
         const modal = document.getElementById('modal-ciclo');
@@ -214,6 +217,7 @@
             opt.grupo.toLowerCase().includes(termo)
         );
 
+        const idsNoCiclo = new Set(cicloBlocosState.map(b => Number(b.conhecimento_id)));
         let html = '<option value="" disabled selected>Selecionar disciplina ou tópico...</option>';
         let grupoAtual = null;
         for (const opt of filtradas) {
@@ -223,7 +227,8 @@
                 html += `<optgroup label="${escCiclo(grupoAtual)}">`;
             }
             const sel = valorAtual && Number(opt.id) === Number(valorAtual) ? 'selected' : '';
-            html += `<option value="${opt.id}" ${sel}>${escCiclo(opt.label)}</option>`;
+            const sufixo = idsNoCiclo.has(Number(opt.id)) ? ' (no ciclo)' : '';
+            html += `<option value="${opt.id}" ${sel}>${escCiclo(opt.label)}${sufixo}</option>`;
         }
         if (grupoAtual !== null) html += '</optgroup>';
 
@@ -483,6 +488,25 @@
         return false;
     }
 
+    async function confirmarSincronizarCicloAjax() {
+        const textoEl = document.getElementById('texto-sincronizar-ciclo');
+        if (!sincronizarConfirmando) {
+            sincronizarConfirmando = true;
+            if (textoEl) textoEl.textContent = 'Confirmar sincronização? (substitui blocos atuais)';
+            clearTimeout(sincronizarTimeout);
+            sincronizarTimeout = setTimeout(() => {
+                sincronizarConfirmando = false;
+                if (textoEl) textoEl.textContent = 'Sincronizar 4 próximos';
+            }, 3500);
+            return;
+        }
+
+        clearTimeout(sincronizarTimeout);
+        sincronizarConfirmando = false;
+        if (textoEl) textoEl.textContent = 'Sincronizar 4 próximos';
+        await sincronizarCicloAjax();
+    }
+
     async function sincronizarCicloAjax() {
         mostrarStatusCiclo('Sincronizando...');
         const resp = await fetch(CICLO_URLS.sincronizar, {
@@ -498,6 +522,7 @@
             cicloBlocosState = data.blocos;
             cicloModificado = true;
             cicloEditandoId = null;
+            filtrarOpcoesAdicionarCiclo();
             renderizarBlocosCiclo();
             mostrarStatusCiclo('Sincronizado (4 blocos)');
         } else {

@@ -15,8 +15,14 @@
             @csrf
             <input type="hidden" name="ciclo_bloco_id" id="pratica-bloco-id">
 
-            <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Conhecimento</label>
+            <div class="space-y-1.5">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Conhecimento</label>
+                <div class="relative">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text" id="pratica-filtro-topico" oninput="filtrarSelectRapido('pratica-filtro-topico', 'pratica-conhecimento-id')"
+                        placeholder="Filtrar tópico ou disciplina..."
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pl-8 pr-3 py-1.5 text-xs focus:border-blue-500 outline-none">
+                </div>
                 <select name="conhecimento_id" id="pratica-conhecimento-id" required
                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">
                     <option value="" disabled selected>Selecione o tópico...</option>
@@ -89,8 +95,14 @@
 
         <form action="{{ route('erros.store') }}" method="POST" class="space-y-4">
             @csrf
-            <div>
-                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Conhecimento</label>
+            <div class="space-y-1.5">
+                <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Conhecimento</label>
+                <div class="relative">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    <input type="text" id="erro-filtro-topico" oninput="filtrarSelectRapido('erro-filtro-topico', 'erro-conhecimento-id')"
+                        placeholder="Filtrar tópico ou disciplina..."
+                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pl-8 pr-3 py-1.5 text-xs focus:border-blue-500 outline-none">
+                </div>
                 <select name="conhecimento_id" id="erro-conhecimento-id" required
                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">
                     <option value="" disabled selected>Selecione o tópico...</option>
@@ -143,8 +155,42 @@
 </div>
 
 <script>
+    const RAPIDOS_OPCOES_CACHE = {};
+
+    function filtrarSelectRapido(inputId, selectId) {
+        const select = document.getElementById(selectId);
+        if (!select) return;
+        if (!RAPIDOS_OPCOES_CACHE[selectId]) {
+            RAPIDOS_OPCOES_CACHE[selectId] = [...select.options].map(opt => ({
+                value: opt.value,
+                text: opt.textContent,
+                disabled: opt.disabled,
+            }));
+        }
+        const termo = (document.getElementById(inputId)?.value || '').trim().toLowerCase();
+        const valorAtual = select.value;
+        const todas = RAPIDOS_OPCOES_CACHE[selectId];
+        const filtradas = todas.filter(opt => opt.disabled || !termo || opt.text.toLowerCase().includes(termo));
+
+        select.innerHTML = '';
+        for (const opt of filtradas) {
+            const optionEl = document.createElement('option');
+            optionEl.value = opt.value;
+            optionEl.textContent = opt.text;
+            optionEl.disabled = opt.disabled;
+            if (valorAtual && opt.value === valorAtual) optionEl.selected = true;
+            else if (!valorAtual && opt.disabled) optionEl.selected = true;
+            select.appendChild(optionEl);
+        }
+    }
+
     function abrirModalPratica(conhecimentoId = null, tipo = 'QUESTOES', blocoId = null) {
         fecharModais();
+        const filtro = document.getElementById('pratica-filtro-topico');
+        if (filtro) {
+            filtro.value = '';
+            filtrarSelectRapido('pratica-filtro-topico', 'pratica-conhecimento-id');
+        }
         if (conhecimentoId) document.getElementById('pratica-conhecimento-id').value = conhecimentoId;
         if (tipo) document.getElementById('pratica-tipo').value = tipo;
         document.getElementById('pratica-bloco-id').value = blocoId ?? '';
@@ -157,6 +203,11 @@
 
     function abrirModalErro(conhecimentoId = null) {
         fecharModais();
+        const filtro = document.getElementById('erro-filtro-topico');
+        if (filtro) {
+            filtro.value = '';
+            filtrarSelectRapido('erro-filtro-topico', 'erro-conhecimento-id');
+        }
         if (conhecimentoId) document.getElementById('erro-conhecimento-id').value = conhecimentoId;
 
         const modal = document.getElementById('modal-erro');

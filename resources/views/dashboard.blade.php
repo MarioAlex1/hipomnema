@@ -18,55 +18,58 @@
     @endphp
 
     <div class="space-y-6">
-        <!-- Cabeçalho -->
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 capitalize">
-                    {{ now()->locale('pt_BR')->translatedFormat('l, d \d\e F') }}
-                </p>
-                <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 mt-0.5">
-                    {{ $saudacao }}, {{ $nomeEstudante ?? 'estudante' }}
-                </h1>
+        <!-- Cabeçalho em 2 linhas -->
+        <div class="space-y-3">
+            <!-- Linha superior: Saudação + Editar nome | Pílula única de status -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 capitalize">
+                            {{ now()->locale('pt_BR')->translatedFormat('l, d \d\e F') }}
+                        </p>
+                        <div class="flex items-center gap-2 mt-0.5">
+                            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                                {{ $saudacao }}, {{ $nomeEstudante ?? 'estudante' }}
+                            </h1>
+                            <button type="button" onclick="abrirModalNome()"
+                                title="{{ $nomeEstudante ? 'Editar nome' : 'Definir meu nome' }}"
+                                aria-label="{{ $nomeEstudante ? 'Editar nome' : 'Definir meu nome' }}"
+                                class="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200/80 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="inline-flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                    <a href="{{ route('cronograma.index') }}"
+                        title="Alterar a data da prova no Cronograma recalcula a agenda"
+                        class="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-blue-400 transition">
+                        <span>Prova em <strong class="font-mono text-slate-900 dark:text-amber-400">{{ $resumo['dias_para_prova'] ?? '-' }}d</strong>@if ($objetivo?->data_prova) <span class="font-mono text-slate-400">({{ $objetivo->data_prova->format('d/m') }})</span>@endif</span>
+                    </a>
+                    <span class="text-slate-300 dark:text-slate-700">·</span>
+                    <span>Hoje <strong class="font-mono text-emerald-600 dark:text-emerald-400">{{ $resumo['minutos_hoje'] }} min</strong></span>
+                    @if (($sequenciaDias ?? 0) > 0)
+                        <span class="text-slate-300 dark:text-slate-700">·</span>
+                        <span><strong class="font-mono text-blue-600 dark:text-blue-400">{{ $sequenciaDias }}d</strong> seguidos</span>
+                    @endif
+                </div>
             </div>
 
-            <button type="button" onclick="abrirModalNome()"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 text-[11px] font-semibold transition">
-                <i data-lucide="user-round-cog" class="w-3.5 h-3.5"></i>
-                {{ $nomeEstudante ? 'Editar nome' : 'Definir meu nome' }}
-            </button>
-
-            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-                @if($objetivo)
-                    <form action="{{ route('cronograma.objetivo.update') }}" method="POST" class="flex flex-wrap items-end gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900">
-                        @csrf @method('PATCH')
-                        <label class="text-[10px] font-semibold">Prova<input type="date" name="data_prova" value="{{ $objetivo->data_prova?->format('Y-m-d') }}" class="ml-1 rounded border-slate-200 px-1 py-0.5 text-[10px] dark:bg-slate-950"></label>
-                        <input type="hidden" name="dias_margem_revisao_final" value="{{ $objetivo->dias_margem_revisao_final ?? 10 }}">
-                        <button class="rounded bg-slate-100 px-1.5 py-1 text-[10px] font-semibold hover:bg-blue-50 dark:bg-slate-800">Salvar data</button>
-                    </form>
-                @endif
-                <!-- Seletor de Modo de Carga Diária -->
+            <!-- Linha de controle: Seletor de Modo de Carga Diária -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <form action="{{ route('dashboard.modo-carga') }}" method="POST"
                     class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
                     @csrf
                     <button type="submit" name="modo_carga" value="dia_livre"
-                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition {{ ($modoCarga ?? 'dia_livre') === 'dia_livre' ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}">
-                        Manhã + Tarde · Ritmo Intenso
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition {{ ($modoCarga ?? 'dia_livre') === 'dia_livre' ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-900 dark:text-blue-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}">
+                        Ritmo Intenso (Manhã + Tarde)
                     </button>
                     <button type="submit" name="modo_carga" value="dia_trabalho"
-                        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}">
-                        Dia de Trabalho · Carga Reduzida
+                        class="px-3 py-1.5 rounded-lg text-[11px] font-semibold transition {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'bg-white text-amber-600 shadow-sm dark:bg-slate-900 dark:text-amber-400' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200' }}">
+                        Dia de Trabalho (Reduzido)
                     </button>
                 </form>
-
-                <span>
-                    Prova em <strong class="font-mono text-slate-900 dark:text-amber-400">{{ $resumo['dias_para_prova'] ?? '-' }}d</strong>@if ($objetivo?->data_prova) <span class="font-mono text-slate-400">({{ $objetivo->data_prova->format('d/m') }})</span>@endif
-                </span>
-                <span class="text-slate-300 dark:text-slate-700">·</span>
-                <span>Hoje <strong class="font-mono text-emerald-600 dark:text-emerald-400">{{ $resumo['minutos_hoje'] }} min</strong></span>
-                @if (($sequenciaDias ?? 0) > 0)
-                    <span class="text-slate-300 dark:text-slate-700">·</span>
-                    <span><strong class="font-mono text-blue-600 dark:text-blue-400">{{ $sequenciaDias }}d</strong> seguidos</span>
-                @endif
             </div>
         </div>
 
@@ -90,13 +93,19 @@
             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-5 py-4 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">Ritmo da semana</span>
-                @if (($atrasadosTotal ?? 0) > 0)
-                    <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
-                        {{ $atrasadosTotal }} {{ $atrasadosTotal === 1 ? 'tópico atrasado' : 'tópicos atrasados' }} no cronograma
-                    </span>
-                @else
-                    <span class="text-xs text-slate-400 dark:text-slate-500">Cronograma em dia</span>
-                @endif
+                <div class="flex flex-wrap items-center gap-3">
+                    @if (($atrasadosTotal ?? 0) > 0)
+                        <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
+                            {{ $atrasadosTotal }} {{ $atrasadosTotal === 1 ? 'tópico atrasado' : 'tópicos atrasados' }} no cronograma
+                        </span>
+                    @else
+                        <span class="text-xs text-slate-400 dark:text-slate-500">Cronograma em dia</span>
+                    @endif
+                    <a href="{{ route('cronograma.index') }}"
+                        class="text-xs font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition">
+                        Ver agenda completa →
+                    </a>
+                </div>
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
@@ -172,41 +181,55 @@
             </div>
         </section>
 
-        <!-- Cobertura do edital -->
+        <!-- Progresso do Edital (Unificado) -->
         <section
-            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-5 py-4 shadow-sm space-y-3">
+            class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-5 py-4 shadow-sm space-y-4">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">Cobertura do edital</span>
+                <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">Progresso do Edital</span>
                 <span class="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {{ $totalTopicos }} {{ $totalTopicos === 1 ? 'tópico' : 'tópicos' }}
                 </span>
             </div>
 
-            <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex gap-0.5">
-                @foreach ($cobertura as $chave => $item)
-                    @if ($item['qtd'] > 0)
-                        <div style="width: {{ $item['largura'] }}%"
-                            class="{{ $coresCobertura[$chave] ?? 'bg-slate-300' }} h-full transition-all"
-                            title="{{ $item['label'] }}: {{ $item['qtd'] }} ({{ $item['pct'] }}%)"></div>
-                    @endif
-                @endforeach
+            <div class="grid gap-3 sm:grid-cols-3">
+                <div class="rounded-xl border border-blue-200/80 bg-blue-50/50 p-3.5 dark:border-blue-900/60 dark:bg-blue-950/20">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Tópicos iniciados</p>
+                    <p class="mt-1 text-xl font-bold font-mono text-slate-900 dark:text-slate-100">{{ $metricas['cobertura'] ?? 0 }}/{{ $totalTopicos }}</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">saíram de D0</p>
+                </div>
+                <div class="rounded-xl border border-amber-200/80 bg-amber-50/50 p-3.5 dark:border-amber-900/60 dark:bg-amber-950/20">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">Evidência real de estudo</p>
+                    <p class="mt-1 text-xl font-bold font-mono text-slate-900 dark:text-slate-100">{{ $metricas['evidencia'] ?? 0 }}</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">com interação registrada</p>
+                </div>
+                <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Domínio consolidado</p>
+                    <p class="mt-1 text-xl font-bold font-mono text-slate-900 dark:text-slate-100">{{ $metricas['dominio'] ?? 0 }}</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">consolidado ou dominado</p>
+                </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                @foreach ($cobertura as $chave => $item)
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full {{ $coresCobertura[$chave] ?? 'bg-slate-300' }} shrink-0"></span>
-                        <span>{{ $item['label'] }}</span>
-                        <strong class="font-mono font-semibold text-slate-800 dark:text-slate-200">{{ $item['pct'] }}%</strong>
-                    </span>
-                @endforeach
-            </div>
-        </section>
+            <div class="space-y-2.5">
+                <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex gap-0.5">
+                    @foreach ($cobertura as $chave => $item)
+                        @if ($item['qtd'] > 0)
+                            <div style="width: {{ $item['largura'] }}%"
+                                class="{{ $coresCobertura[$chave] ?? 'bg-slate-300' }} h-full transition-all"
+                                title="{{ $item['label'] }}: {{ $item['qtd'] }} ({{ $item['pct'] }}%)"></div>
+                        @endif
+                    @endforeach
+                </div>
 
-        <section class="grid gap-3 sm:grid-cols-3">
-            <div class="rounded-xl border border-blue-200 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/20"><p class="text-[11px] font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Cobertura do Edital</p><p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{{ $metricas['cobertura'] ?? 0 }}</p><p class="text-xs text-slate-500">tópicos iniciados</p></div>
-            <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900 dark:bg-amber-950/20"><p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">Evidência Real de Estudo</p><p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{{ $metricas['evidencia'] ?? 0 }}</p><p class="text-xs text-slate-500">com interação registrada</p></div>
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/20"><p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Domínio Consolidado</p><p class="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">{{ $metricas['dominio'] ?? 0 }}</p><p class="text-xs text-slate-500">consolidado ou dominado</p></div>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    @foreach ($cobertura as $chave => $item)
+                        <span class="inline-flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full {{ $coresCobertura[$chave] ?? 'bg-slate-300' }} shrink-0"></span>
+                            <span>{{ $item['label'] }}</span>
+                            <strong class="font-mono font-semibold text-slate-800 dark:text-slate-200">{{ $item['pct'] }}%</strong>
+                        </span>
+                    @endforeach
+                </div>
+            </div>
         </section>
 
         <!-- Ciclo de Estudos Ativo -->
@@ -295,7 +318,7 @@
                         </div>
 
                         <div class="flex flex-wrap md:flex-col items-stretch md:items-end gap-1.5 shrink-0">
-                        <a href="{{ route('estudar.show', ['conhecimento' => $blocoAtual->conhecimento?->pai?->id ?? $blocoAtual->conhecimento_id, 'ciclo_bloco_id' => $blocoAtual->id, 'minutos' => $minutosAtual, 'modo' => $modoAtual]) }}"
+                            <a href="{{ route('estudar.show', ['conhecimento' => $blocoAtual->conhecimento?->pai?->id ?? $blocoAtual->conhecimento_id, 'ciclo_bloco_id' => $blocoAtual->id, 'minutos' => $minutosAtual, 'modo' => $modoAtual]) }}"
                                 class="py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
                                 <i data-lucide="play" class="w-3.5 h-3.5"></i>
                                 <span>Entrar na Sala do Bloco</span>
@@ -303,9 +326,17 @@
                             <button type="button"
                                 onclick="abrirModalPratica({{ $blocoAtual->conhecimento_id }}, '{{ $tipoRapidoAtual }}', {{ $blocoAtual->id }})"
                                 class="py-1 px-2 text-[11px] text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition text-center">
-                                Registro rápido
+                                Registrar sessão
                             </button>
-                            <form action="{{ route('ciclo.pular', $blocoAtual) }}" method="POST" onsubmit="return confirm('Pular este bloco e colocar outro conteúdo no lugar?')">@csrf<button class="py-1 px-2 text-[11px] text-slate-400 hover:text-amber-600">Pular e substituir</button></form>
+                            <div class="w-full border-t border-slate-200/80 dark:border-slate-700/80 pt-1.5 mt-0.5 flex justify-center md:justify-end">
+                                <form action="{{ route('ciclo.pular', $blocoAtual) }}" method="POST" onsubmit="return confirm('Pular este bloco e colocar outro conteúdo no lugar?')">
+                                    @csrf
+                                    <button class="inline-flex items-center gap-1 py-1 px-2 text-[11px] text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 transition">
+                                        <i data-lucide="shuffle" class="w-3 h-3"></i>
+                                        <span>Pular e substituir</span>
+                                    </button>
+                                </form>
+                            </div>
                         </div>
                     </div>
                 @endif
@@ -317,7 +348,6 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     @foreach ($outrosCiclos as $bloco)
                         @php
-                            $isAtual = false;
                             $pct = min(100, (int) round(($bloco->minutos_feitos / max(1, $bloco->minutos_meta)) * 100));
                             $faltam = max(0, $bloco->minutos_meta - $bloco->minutos_feitos);
                             $modoBloco = ($bloco->conhecimento?->intervalo_dias ?? 0) > 0 ? 'revisao' : 'estudo';
@@ -325,10 +355,10 @@
                             $prazoBloco = ($itensCiclo ?? collect())->get($bloco->conhecimento_id)?->prazoBadge();
                         @endphp
                         <div
-                            class="flex items-start justify-between gap-3 rounded-xl px-3.5 py-3 transition {{ $isAtual ? 'bg-blue-50/40 border border-blue-300 dark:bg-blue-950/15 dark:border-blue-500/40' : 'bg-slate-50/60 border border-slate-200/80 dark:bg-slate-950/40 dark:border-slate-800' }}">
+                            class="flex items-start justify-between gap-3 rounded-xl px-3.5 py-3 transition {{ $bloco->concluido_na_volta ? 'bg-emerald-50/40 border border-emerald-200/70 dark:bg-emerald-950/15 dark:border-emerald-800/50 opacity-85' : 'bg-slate-50/60 border border-slate-200/80 dark:bg-slate-950/40 dark:border-slate-800' }}">
                             <div class="min-w-0 flex-1 space-y-1">
                                 <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-                                    <span class="font-mono font-semibold {{ $isAtual ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400 dark:text-slate-500' }}">
+                                    <span class="font-mono font-semibold text-slate-400 dark:text-slate-500">
                                         #{{ $bloco->ordem }}
                                     </span>
                                     @if ($bloco->conhecimento?->pai)
@@ -343,10 +373,6 @@
                                         <span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400 font-medium">
                                             <i data-lucide="check-circle-2" class="w-3 h-3"></i>
                                             <span>Feito</span>
-                                        </span>
-                                    @elseif ($isAtual)
-                                        <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
-                                            Atual
                                         </span>
                                     @endif
                                 </div>
@@ -393,19 +419,24 @@
                         </div>
                         @php
                             $nomeModo = ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'Dia de Trabalho' : 'Manhã + Tarde';
-                            $subtituloRevisoes = $revisoesPendentes->count() . '/' . ($limiteRevisoes ?? 8);
-                            if (($resumo['revisoes_redistribuidas'] ?? 0) > 0) {
-                                $subtituloRevisoes .= ' · ' . $resumo['revisoes_redistribuidas'] . ' ' . (($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas') . ' para os próximos dias';
-                            }
-                            $subtituloRevisoes .= ' · zera em ' . ($diasParaZerar ?? 1) . ' ' . (($diasParaZerar ?? 1) === 1 ? 'dia' : 'dias') . ' no modo ' . $nomeModo;
                         @endphp
-                        <p class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                             @if (($resumo['revisoes_hoje'] ?? 0) > 0)
-                                {{ $subtituloRevisoes }}
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    Fila: {{ $revisoesPendentes->count() }}/{{ $limiteRevisoes ?? 8 }}
+                                </span>
+                                @if (($resumo['revisoes_redistribuidas'] ?? 0) > 0)
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                                        {{ $resumo['revisoes_redistribuidas'] }} {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas' }} p/ próximos dias
+                                    </span>
+                                @endif
+                                <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    Zera em {{ $diasParaZerar ?? 1 }}d · {{ $nomeModo }}
+                                </span>
                             @else
-                                0 subtemas na fila · backlog zerado
+                                <span class="text-slate-500 dark:text-slate-400">0 subtemas na fila · backlog zerado</span>
                             @endif
-                        </p>
+                        </div>
                     </div>
 
                     @if (($resumo['revisoes_redistribuidas'] ?? 0) > 0)
@@ -426,14 +457,19 @@
                         @php $revisaoBadge = $topico->revisaoBadge(); @endphp
                         <article
                             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                            <div class="space-y-1 min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    @if(isset($saudeTopicos[$topico->id]))
-                                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Saúde {{ $saudeTopicos[$topico->id]['score'] }} · {{ $saudeTopicos[$topico->id]['cobertura'] }}</span>
-                                    @endif
+                            <div class="space-y-1.5 min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-2">
                                     <span class="text-xs text-slate-500 dark:text-slate-400 truncate">
-                                        {{ $topico->pai?->titulo }}
+                                        {{ $topico->pai?->titulo ?? 'Geral' }}
                                     </span>
+                                    @if(isset($saudeTopicos[$topico->id]))
+                                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 shrink-0">Saúde {{ $saudeTopicos[$topico->id]['score'] }} · {{ $saudeTopicos[$topico->id]['cobertura'] }}</span>
+                                    @endif
+                                </div>
+                                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                                    {{ $topico->titulo }}
+                                </h3>
+                                <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-[11px] font-medium px-2 py-0.5 rounded-full {{ $topico->estado_dominio->badgeClasses() }}">
                                         D{{ $topico->intervalo_dias }}
                                     </span>
@@ -448,9 +484,6 @@
                                         </span>
                                     @endif
                                 </div>
-                                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug">
-                                    {{ $topico->titulo }}
-                                </h3>
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -459,7 +492,7 @@
                                     <i data-lucide="play" class="w-3.5 h-3.5"></i>
                                     <span>Revisar</span>
                                 </a>
-                                <form action="{{ route('dashboard.adiar') }}" method="POST">@csrf<input type="hidden" name="conhecimento_id" value="{{ $topico->id }}"><button class="px-2 py-2 text-xs text-slate-400 hover:text-amber-600" title="Deixar para depois"><i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i></button></form>
+                                <form action="{{ route('dashboard.adiar') }}" method="POST">@csrf<input type="hidden" name="conhecimento_id" value="{{ $topico->id }}"><button class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-amber-600 hover:border-amber-300 dark:text-slate-400 dark:hover:text-amber-400 transition" title="Deixar para depois"><i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i><span>Adiar</span></button></form>
                                 @if (($topico->flashcards_count ?? 0) > 0)
                                     <a href="{{ route('flashcards.revisar', ['conhecimento_id' => $topico->id]) }}"
                                         class="px-3 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 dark:text-slate-200 dark:border-slate-700 text-xs font-medium transition">
@@ -467,8 +500,8 @@
                                     </a>
                                 @endif
                                 <button type="button" onclick="abrirModalPratica({{ $topico->id }}, 'REVISAO_ATIVA')"
-                                    class="px-2 py-2 text-xs text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition">
-                                    Registro rápido
+                                    class="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition">
+                                    Registrar
                                 </button>
                             </div>
                         </article>
@@ -485,7 +518,7 @@
             <section class="lg:col-span-5 xl:col-span-4 space-y-3">
                 <div class="flex items-center justify-between px-0.5">
                     <h2 class="font-semibold text-base text-slate-900 dark:text-slate-100">Próximos tópicos</h2>
-                    <span class="text-xs font-mono text-slate-500 dark:text-slate-400">D0</span>
+                    <span class="text-xs font-mono text-slate-500 dark:text-slate-400">Novos (D0)</span>
                 </div>
 
                 <div class="space-y-2.5">
@@ -527,9 +560,18 @@
                                     </h3>
                                 </div>
 
-                                <div class="flex gap-2"><a href="{{ route('estudar.show', ['conhecimento' => $item->conhecimento_id, 'modo' => 'estudo']) }}"
-                                    class="block text-center flex-1 py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">Entrar na Sala</a>
-                                    <form action="{{ route('dashboard.adiar') }}" method="POST">@csrf<input type="hidden" name="conhecimento_id" value="{{ $item->conhecimento_id }}"><button title="Deixar para depois" class="px-2 rounded-lg border text-slate-400 hover:text-amber-600"><i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i></button></form></div>
+                                <div class="flex gap-2">
+                                    <a href="{{ route('estudar.show', ['conhecimento' => $item->conhecimento_id, 'modo' => 'estudo']) }}"
+                                        class="block text-center flex-1 py-2 px-3 rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 dark:border-blue-500/40 dark:text-blue-400 dark:hover:bg-blue-500/15 text-xs font-semibold transition">Entrar na Sala</a>
+                                    <form action="{{ route('dashboard.adiar') }}" method="POST">
+                                        @csrf
+                                        <input type="hidden" name="conhecimento_id" value="{{ $item->conhecimento_id }}">
+                                        <button title="Deixar para depois" class="inline-flex items-center gap-1 py-2 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-amber-600 hover:border-amber-300 dark:text-slate-400 dark:hover:text-amber-400 transition">
+                                            <i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5"></i>
+                                            <span>Adiar</span>
+                                        </button>
+                                    </form>
+                                </div>
                             </article>
                         @empty
                             <div
@@ -559,8 +601,8 @@
                 sessoes = {};
             }
 
-            const itens = Object.values(sessoes).filter(sessao => sessao && sessao.url && sessao.titulo);
-            if (itens.length === 0) return;
+            const entradas = Object.entries(sessoes).filter(([, sessao]) => sessao && sessao.url && sessao.titulo);
+            if (entradas.length === 0) return;
 
             const formatarTempo = segundos => {
                 const total = Math.max(0, Number(segundos) || 0);
@@ -572,12 +614,41 @@
                 ).join(':');
             };
 
-            itens.forEach(sessao => {
+            const descartarRascunho = (chaveId, conhecimentoId, linhaEl) => {
+                try {
+                    const atuais = JSON.parse(localStorage.getItem(chave) || '{}');
+                    delete atuais[chaveId];
+                    localStorage.setItem(chave, JSON.stringify(atuais));
+                    if (conhecimentoId) {
+                        localStorage.removeItem('hipomnema_timer_' + conhecimentoId);
+                    }
+                } catch (_) {}
+                linhaEl.remove();
+                if (lista.children.length === 0) {
+                    bloco.classList.add('hidden');
+                }
+            };
+
+            entradas.forEach(([chaveId, sessao]) => {
+                const linha = document.createElement('div');
+                linha.className = 'flex items-center gap-1.5 min-w-0';
+
                 const link = document.createElement('a');
                 link.href = sessao.url;
-                link.className = 'flex min-w-0 items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs shadow-sm transition hover:border-amber-400 hover:bg-amber-50 dark:border-amber-800/60 dark:bg-slate-900 dark:hover:bg-amber-950/30';
+                link.className = 'flex flex-1 min-w-0 items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs shadow-sm transition hover:border-amber-400 hover:bg-amber-50 dark:border-amber-800/60 dark:bg-slate-900 dark:hover:bg-amber-950/30';
                 link.innerHTML = `<span class="min-w-0 truncate font-semibold text-slate-800 dark:text-slate-100">${String(sessao.titulo).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}</span><span class="shrink-0 font-mono text-amber-700 dark:text-amber-300">Continuar · ${formatarTempo(sessao.accumulated_seconds)}</span>`;
-                lista.appendChild(link);
+
+                const btnDescartar = document.createElement('button');
+                btnDescartar.type = 'button';
+                btnDescartar.title = 'Descartar rascunho';
+                btnDescartar.setAttribute('aria-label', 'Descartar rascunho');
+                btnDescartar.className = 'shrink-0 inline-flex items-center justify-center w-7 h-7 rounded-lg border border-amber-200/80 bg-white/80 text-amber-700/70 hover:text-rose-600 hover:border-rose-300 dark:border-amber-800/60 dark:bg-slate-900 dark:text-amber-300/70 dark:hover:text-rose-400 transition text-sm leading-none';
+                btnDescartar.textContent = '×';
+                btnDescartar.addEventListener('click', () => descartarRascunho(chaveId, sessao.conhecimento_id || chaveId, linha));
+
+                linha.appendChild(link);
+                linha.appendChild(btnDescartar);
+                lista.appendChild(linha);
             });
             bloco.classList.remove('hidden');
         })();

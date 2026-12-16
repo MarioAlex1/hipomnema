@@ -37,7 +37,18 @@
                 </select>
             </label>
             <button class="rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition">Salvar e redistribuir</button>
-            <p class="basis-full text-xs text-slate-500 dark:text-slate-400">Reorganiza somente conteúdo novo ainda não iniciado. A estratégia equilibrada respeita a prioridade do edital; alternar disciplinas intercala as áreas.</p>
+            <p class="basis-full text-xs text-slate-500 dark:text-slate-400">
+                <strong>Margem final:</strong> dias finais reservados só para revisão, sem conteúdo novo. A estratégia equilibrada respeita a prioridade do edital; alternar disciplinas intercala as áreas.
+            </p>
+            @php
+                $ultimoDiaNovo = $objetivo->data_prova?->copy()->subDays(max(0, (int) ($objetivo->dias_margem_revisao_final ?? 10)) + 1);
+                $naMargemFinal = $ultimoDiaNovo && today()->gt($ultimoDiaNovo);
+            @endphp
+            @if ($naMargemFinal)
+                <div class="basis-full rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-300">
+                    Você já está na margem final de revisão antes da prova ({{ $objetivo->data_prova->format('d/m/Y') }}). Conteúdos novos ficam pausados na agenda automática para priorizar revisões.
+                </div>
+            @endif
         </form>
     @endif
 
@@ -67,20 +78,26 @@
         </div>
     </form>
 
-    @if($atrasadas->isNotEmpty())<section class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900 dark:bg-rose-950/20"><h2 class="font-semibold text-rose-700 dark:text-rose-300">Revisões atrasadas ({{ $atrasadas->count() }})</h2><div class="mt-3 grid gap-2 md:grid-cols-2">@foreach($atrasadas as $entrada) @include('cronograma._item', ['entrada' => $entrada]) @endforeach</div></section>@endif
+    @if($atrasadas->isNotEmpty())<section class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 dark:border-rose-900 dark:bg-rose-950/20"><h2 class="font-semibold text-rose-700 dark:text-rose-300">Revisões atrasadas ({{ $atrasadas->count() }})</h2><div class="mt-3 grid gap-2 md:grid-cols-2">@foreach($atrasadas as $entrada) @include('cronograma._item', ['entrada' => $entrada, 'mostrarData' => true]) @endforeach</div></section>@endif
     @foreach($porDia as $data => $entradas)
         @php
             $carbonDia = \Illuminate\Support\Carbon::parse($data);
+            $diaSemanaAbrev = rtrim(ucfirst($carbonDia->locale('pt_BR')->minDayName), '.');
             $ehSomenteRevisaoDia = ($rotinaSemanal[$carbonDia->dayOfWeek] ?? 'novo_e_revisao') === 'somente_revisao';
+            $tituloDia = $carbonDia->isToday()
+                ? "Hoje · {$diaSemanaAbrev} ({$carbonDia->format('d/m')})"
+                : ($carbonDia->isTomorrow()
+                    ? "Amanhã · {$diaSemanaAbrev} ({$carbonDia->format('d/m')})"
+                    : "{$diaSemanaAbrev} · {$carbonDia->format('d/m/Y')}");
         @endphp
         <section class="space-y-2">
             <div class="flex items-center gap-2">
-                <h2 class="font-semibold text-slate-800 dark:text-slate-200">{{ $carbonDia->isToday() ? 'Hoje' : ($carbonDia->isTomorrow() ? 'Amanhã' : $carbonDia->format('d/m/Y')) }}</h2>
+                <h2 class="font-semibold text-slate-800 dark:text-slate-200">{{ $tituloDia }}</h2>
                 @if ($ehSomenteRevisaoDia)
                     <span class="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-2 py-0.5 text-[10px] font-semibold">Só revisão e prática</span>
                 @endif
             </div>
-            <div class="grid gap-2 md:grid-cols-2">@foreach($entradas as $entrada) @include('cronograma._item', ['entrada' => $entrada]) @endforeach</div>
+            <div class="grid gap-2 md:grid-cols-2">@foreach($entradas as $entrada) @include('cronograma._item', ['entrada' => $entrada, 'mostrarData' => false]) @endforeach</div>
         </section>
     @endforeach
     @if($porDia->isEmpty() && $atrasadas->isEmpty())<p class="rounded-xl border border-slate-200 p-5 text-sm text-slate-500">Nenhum conteúdo ou revisão para os filtros selecionados.</p>@endif
