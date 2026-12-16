@@ -71,119 +71,133 @@
         </section>
 
         @if ($cartaAtual)
+            @php
+                $cardsPayload = $pendentes->map(function ($card) {
+                    return [
+                        'id' => $card->id,
+                        'disciplina' => $card->conhecimento?->pai?->titulo ?? '',
+                        'topico' => $card->conhecimento?->titulo ?? 'Geral',
+                        'dominioLabel' => $card->conhecimento?->estado_dominio?->label(),
+                        'dominioClasses' => $card->conhecimento?->estado_dominio?->badgeClasses(),
+                        'intervaloDias' => $card->conhecimento?->intervalo_dias,
+                        'pergunta' => $card->pergunta,
+                        'resposta' => $card->resposta,
+                        'responderUrl' => route('flashcards.responder', $card),
+                    ];
+                })->values();
+            @endphp
+
             <!-- Status da Fila -->
-            <div class="space-y-2">
-                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div id="fc-status-wrapper" class="space-y-2">
+                <div class="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                     <span>
-                        {{ $cartaAtual->conhecimento?->pai?->titulo }} › <strong
-                            class="text-slate-700 dark:text-slate-200">{{ $cartaAtual->conhecimento?->titulo }}</strong>
+                        <span id="fc-disciplina">{{ $cartaAtual->conhecimento?->pai?->titulo }}</span>
+                        <span id="fc-sep" class="{{ $cartaAtual->conhecimento?->pai?->titulo ? '' : 'hidden' }}"> › </span>
+                        <strong id="fc-topico" class="text-[var(--text-primary)]">{{ $cartaAtual->conhecimento?->titulo }}</strong>
                     </span>
-                    <span class="font-mono">{{ $pendentes->count() }}
+                    <span id="fc-contador" class="font-mono">1/{{ $pendentes->count() }} · {{ $pendentes->count() }}
                         {{ $pendentes->count() === 1 ? 'carta restante' : 'cartas restantes' }}</span>
                 </div>
-                <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                    <div style="width: {{ max(8, (int) round(100 / max(1, $pendentes->count()))) }}%"
-                        class="h-full bg-blue-600 rounded-full"></div>
+                <div class="w-full h-1.5 bg-[var(--bg-surface-hover)] rounded-full overflow-hidden">
+                    <div id="fc-progresso" style="width: {{ max(8, (int) round(100 / max(1, $pendentes->count()))) }}%"
+                        class="h-full bg-[var(--accent-primary)] rounded-full transition-all duration-150"></div>
                 </div>
             </div>
 
             <!-- Carta Principal -->
-            <div
-                class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-8 sm:p-10 shadow-sm text-center space-y-6">
-                @if ($cartaAtual->conhecimento)
-                    <span
-                        class="inline-block text-xs font-medium px-3 py-1 rounded-full {{ $cartaAtual->conhecimento->estado_dominio->badgeClasses() }}">
-                        {{ $cartaAtual->conhecimento->estado_dominio->label() }}
-                        (D{{ $cartaAtual->conhecimento->intervalo_dias }})
+            <div id="fc-card-container"
+                class="card-surface rounded-2xl p-6 sm:p-10 text-center min-h-[360px] sm:min-h-[400px] flex flex-col justify-between gap-6">
+                <div class="min-h-[28px] flex items-center justify-center shrink-0">
+                    <span id="fc-badge"
+                        class="{{ $cartaAtual->conhecimento ? 'inline-block' : 'hidden' }} text-xs font-medium px-3 py-1 rounded-full {{ $cartaAtual->conhecimento?->estado_dominio->badgeClasses() ?? '' }}">
+                        @if ($cartaAtual->conhecimento)
+                            {{ $cartaAtual->conhecimento->estado_dominio->label() }}
+                            (D{{ $cartaAtual->conhecimento->intervalo_dias }})
+                        @endif
                     </span>
-                @endif
+                </div>
 
-                <div class="space-y-3 py-4">
+                <div class="flex-1 flex flex-col items-center justify-center space-y-3 py-2 max-h-[220px] overflow-y-auto">
                     <span
-                        class="text-[11px] font-mono uppercase tracking-widest text-slate-400 dark:text-slate-500 block">Pergunta</span>
-                    <p
-                        class="text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-100 leading-relaxed whitespace-pre-line">
+                        class="text-[11px] font-mono uppercase tracking-widest text-[var(--text-muted)] block shrink-0">Pergunta</span>
+                    <p id="fc-pergunta"
+                        class="text-xl sm:text-2xl font-semibold text-[var(--text-primary)] leading-relaxed whitespace-pre-line">
                         {{ $cartaAtual->pergunta }}
                     </p>
                 </div>
 
                 <!-- Botão Mostrar Resposta -->
-                <div id="area-mostrar-resposta">
+                <div id="area-mostrar-resposta" class="shrink-0">
                     <div class="flex flex-wrap items-center justify-center gap-3">
-                        <form action="{{ route('flashcards.voltar', $cartaAtual) }}" method="POST">
-                            @csrf
-                            @if ($conhecimentoId)
-                                <input type="hidden" name="conhecimento_id" value="{{ $conhecimentoId }}">
-                            @endif
-                            <button type="submit" @disabled(!$podeVoltar)
-                                class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-700 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
-                                <span aria-hidden="true">←</span>
-                                <span>Voltar</span>
-                            </button>
-                        </form>
-
-                        <button type="button" id="btn-mostrar-resposta" onclick="revelarResposta()"
-                            class="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-sm">
-                            <span>Mostrar Resposta</span>
-                            <kbd class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-blue-500/80 text-blue-50">Espaço</kbd>
+                        <button type="button" id="btn-fc-voltar" onclick="navegarFlashcard(-1)" @disabled($pendentes->count() <= 1)
+                            title="Carta anterior (←)"
+                            class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--bg-base)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] text-sm font-semibold theme-transition disabled:opacity-40 disabled:cursor-not-allowed">
+                            <span aria-hidden="true">←</span>
+                            <span>Voltar</span>
                         </button>
 
-                        <form action="{{ route('flashcards.pular', $cartaAtual) }}" method="POST">
-                            @csrf
-                            @if ($conhecimentoId)
-                                <input type="hidden" name="conhecimento_id" value="{{ $conhecimentoId }}">
-                            @endif
-                            <button type="submit"
-                                class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-700 text-sm font-semibold transition">
-                                <span>Próximo</span>
-                                <span aria-hidden="true">→</span>
-                            </button>
-                        </form>
+                        <button type="button" id="btn-mostrar-resposta" onclick="revelarResposta()"
+                            class="btn-primary-token inline-flex items-center gap-2.5 px-6 py-3 rounded-xl text-sm font-semibold shadow-sm">
+                            <span>Mostrar Resposta</span>
+                            <kbd class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-black/15 dark:bg-black/25">Espaço</kbd>
+                        </button>
+
+                        <button type="button" id="btn-fc-proximo" onclick="navegarFlashcard(1)" @disabled($pendentes->count() <= 1)
+                            title="Próxima carta (→)"
+                            class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[var(--bg-base)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)] text-sm font-semibold theme-transition disabled:opacity-40 disabled:cursor-not-allowed">
+                            <span>Próximo</span>
+                            <span aria-hidden="true">→</span>
+                        </button>
                     </div>
                 </div>
 
                 <!-- Verso da Carta (Oculto inicialmente) -->
-                <div id="area-resposta" class="hidden pt-6 border-t border-slate-200 dark:border-slate-800 space-y-6">
+                <div id="area-resposta" class="hidden pt-6 border-t border-[var(--border-subtle)] space-y-6 shrink-0">
                     <div class="space-y-2">
                         <span
-                            class="text-[11px] font-mono uppercase tracking-widest text-emerald-600 dark:text-emerald-400 block">Resposta</span>
-                        <p
-                            class="text-base sm:text-lg text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                            class="text-[11px] font-mono uppercase tracking-widest text-[var(--status-success)] block">Resposta</span>
+                        <p id="fc-resposta"
+                            class="text-base sm:text-lg text-[var(--text-primary)] leading-relaxed whitespace-pre-line">
                             {{ $cartaAtual->resposta }}
                         </p>
                     </div>
 
                     <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
-                        <form action="{{ route('flashcards.responder', $cartaAtual) }}" method="POST">
-                            @csrf
-                            <input type="hidden" name="acertou" value="0">
-                            <button type="submit"
-                                class="px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 dark:text-rose-300 dark:border-rose-500/30 text-sm font-semibold transition">
-                                Errei (Volta D1)
-                            </button>
-                        </form>
+                        <button type="button" id="btn-fc-errei" onclick="responderFlashcard(0)"
+                            class="px-5 py-2.5 rounded-xl bg-[var(--status-error-bg)] hover:opacity-90 text-[var(--status-error)] border border-[var(--status-error-border)] text-sm font-semibold theme-transition disabled:opacity-50">
+                            Errei (Volta D1)
+                        </button>
 
-                        <form action="{{ route('flashcards.responder', $cartaAtual) }}" method="POST">
-                            @csrf
-                            <input type="hidden" name="acertou" value="1">
-                            <button type="submit"
-                                class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition shadow-sm">
-                                Acertei (Avança)
-                            </button>
-                        </form>
+                        <button type="button" id="btn-fc-acertei" onclick="responderFlashcard(1)"
+                            class="px-5 py-2.5 rounded-xl bg-[var(--status-success)] hover:opacity-90 text-white dark:text-[#0f172a] text-sm font-semibold theme-transition shadow-sm disabled:opacity-50">
+                            Acertei (Avança)
+                        </button>
                     </div>
                 </div>
+            </div>
+
+            <!-- Fila Zerada (exibida dinamicamente ao concluir todas) -->
+            <div id="fc-fila-zerada"
+                class="hidden card-surface rounded-2xl p-10 text-center space-y-2.5">
+                <div
+                    class="w-11 h-11 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success)] flex items-center justify-center mx-auto">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                </div>
+                <h2 class="text-base font-bold text-[var(--text-primary)]">Fila de flashcards em dia!</h2>
+                <p class="text-xs text-[var(--text-secondary)]">
+                    {{ $totalCards }} {{ $totalCards === 1 ? 'carta cadastrada' : 'cartas cadastradas' }} · nenhuma pendente agora.
+                </p>
             </div>
         @else
             <!-- Fila Zerada -->
             <div
-                class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-2xl p-10 text-center shadow-sm space-y-2.5">
+                class="card-surface rounded-2xl p-10 text-center space-y-2.5">
                 <div
-                    class="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                    class="w-11 h-11 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success)] flex items-center justify-center mx-auto">
                     <i data-lucide="check-circle-2" class="w-5 h-5"></i>
                 </div>
-                <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Fila de flashcards em dia!</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">
+                <h2 class="text-base font-bold text-[var(--text-primary)]">Fila de flashcards em dia!</h2>
+                <p class="text-xs text-[var(--text-secondary)]">
                     {{ $totalCards }} {{ $totalCards === 1 ? 'carta cadastrada' : 'cartas cadastradas' }} · nenhuma pendente agora.
                 </p>
             </div>
@@ -191,6 +205,11 @@
     </div>
 
     <script>
+        const FC_CSRF = '{{ csrf_token() }}';
+        const fcCards = @json($cardsPayload ?? []);
+        let fcIndice = 0;
+        let fcEnviando = false;
+
         function toggleFormCard() {
             document.getElementById('form-novo-flashcard').classList.toggle('hidden');
         }
@@ -204,13 +223,124 @@
             }
         }
 
+        function renderizarFlashcardAtual() {
+            const statusWrapper = document.getElementById('fc-status-wrapper');
+            const cardContainer = document.getElementById('fc-card-container');
+            const filaZerada = document.getElementById('fc-fila-zerada');
+
+            if (!fcCards.length) {
+                statusWrapper?.classList.add('hidden');
+                cardContainer?.classList.add('hidden');
+                filaZerada?.classList.remove('hidden');
+                return;
+            }
+
+            if (fcIndice < 0) fcIndice = fcCards.length - 1;
+            if (fcIndice >= fcCards.length) fcIndice = 0;
+
+            const card = fcCards[fcIndice];
+            const total = fcCards.length;
+
+            const discEl = document.getElementById('fc-disciplina');
+            const sepEl = document.getElementById('fc-sep');
+            const topEl = document.getElementById('fc-topico');
+            const contEl = document.getElementById('fc-contador');
+            const progEl = document.getElementById('fc-progresso');
+            const badgeEl = document.getElementById('fc-badge');
+            const pergEl = document.getElementById('fc-pergunta');
+            const respEl = document.getElementById('fc-resposta');
+
+            if (discEl) discEl.textContent = card.disciplina || '';
+            if (sepEl) sepEl.classList.toggle('hidden', !card.disciplina);
+            if (topEl) topEl.textContent = card.topico || '';
+            if (contEl) {
+                const sufixo = total === 1 ? 'carta restante' : 'cartas restantes';
+                contEl.textContent = `${fcIndice + 1}/${total} · ${total} ${sufixo}`;
+            }
+            if (progEl) {
+                const pct = Math.max(8, Math.round(((fcIndice + 1) / total) * 100));
+                progEl.style.width = `${pct}%`;
+            }
+
+            if (badgeEl) {
+                if (card.dominioLabel) {
+                    badgeEl.className = `inline-block text-xs font-medium px-3 py-1 rounded-full ${card.dominioClasses || ''}`;
+                    badgeEl.textContent = `${card.dominioLabel} (D${card.intervaloDias ?? 1})`;
+                } else {
+                    badgeEl.className = 'hidden';
+                }
+            }
+
+            if (pergEl) pergEl.textContent = card.pergunta;
+            if (respEl) respEl.textContent = card.resposta;
+
+            document.getElementById('area-mostrar-resposta')?.classList.remove('hidden');
+            document.getElementById('area-resposta')?.classList.add('hidden');
+
+            const btnVoltar = document.getElementById('btn-fc-voltar');
+            const btnProximo = document.getElementById('btn-fc-proximo');
+            if (btnVoltar) btnVoltar.disabled = total <= 1;
+            if (btnProximo) btnProximo.disabled = total <= 1;
+        }
+
+        function navegarFlashcard(delta) {
+            if (fcCards.length <= 1 || fcEnviando) return;
+            fcIndice = (fcIndice + delta + fcCards.length) % fcCards.length;
+            renderizarFlashcardAtual();
+        }
+
+        async function responderFlashcard(acertou) {
+            if (!fcCards.length || fcEnviando) return;
+            const card = fcCards[fcIndice];
+            fcEnviando = true;
+
+            const btnErrei = document.getElementById('btn-fc-errei');
+            const btnAcertei = document.getElementById('btn-fc-acertei');
+            if (btnErrei) btnErrei.disabled = true;
+            if (btnAcertei) btnAcertei.disabled = true;
+
+            try {
+                const res = await fetch(card.responderUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': FC_CSRF,
+                    },
+                    body: JSON.stringify({ acertou: Boolean(acertou) }),
+                });
+
+                if (res.ok) {
+                    fcCards.splice(fcIndice, 1);
+                    if (fcIndice >= fcCards.length) fcIndice = 0;
+                    renderizarFlashcardAtual();
+                } else {
+                    window.location.reload();
+                }
+            } catch (_) {
+                window.location.reload();
+            } finally {
+                fcEnviando = false;
+                if (btnErrei) btnErrei.disabled = false;
+                if (btnAcertei) btnAcertei.disabled = false;
+            }
+        }
+
         document.addEventListener('keydown', function(e) {
-            if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+            if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+
+            if (e.code === 'Space') {
                 const btnArea = document.getElementById('area-mostrar-resposta');
                 if (btnArea && !btnArea.classList.contains('hidden')) {
                     e.preventDefault();
                     revelarResposta();
                 }
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                navegarFlashcard(1);
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                navegarFlashcard(-1);
             }
         });
     </script>
