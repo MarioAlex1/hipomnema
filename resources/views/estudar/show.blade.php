@@ -673,7 +673,7 @@
 
                     <div id="lista-erros-sala" class="space-y-2.5">
                         @forelse ($conhecimento->erros as $erro)
-                            <div
+                            <div data-erro-questao-id="{{ $erro->questao_id ?? '' }}"
                                 class="p-3 rounded-lg bg-rose-50/70 border border-rose-200/80 dark:bg-rose-950/20 dark:border-rose-900/50 space-y-1 text-xs">
                                 <span class="font-semibold text-rose-700 dark:text-rose-300 block">
                                     {{ $erro->causa_raiz->label() }}
@@ -1620,7 +1620,11 @@
             }
             questoesRespondidasSessao++;
 
-            let htmlFeedback = `<p class="font-semibold">${escapeHtml(data.mensagem)}</p>`;
+            let htmlFeedback = '';
+            if (data.acertou && data.erro_anterior_superado) {
+                htmlFeedback += `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-semibold mb-1.5">✓ Erro superado automaticamente no Caderno de Erros</div>`;
+            }
+            htmlFeedback += `<p class="font-semibold">${escapeHtml(data.mensagem)}</p>`;
             if (data.comentario) {
                 htmlFeedback += `<p class="text-slate-700 dark:text-slate-200 leading-relaxed pt-1 border-t border-current/15"><strong>Comentário:</strong> ${escapeHtml(data.comentario)}</p>`;
             }
@@ -1637,22 +1641,27 @@
                 resumoEl.textContent = `Hoje: ${questoesRespondidasSessao} respondidas · ${questoesAcertosSessao} acertos`;
             }
 
-            // Atualizar badge de domínio e lista de erros na lateral se errou
-            if (!data.acertou) {
-                const badge = document.getElementById('badge-estado-topico');
-                if (badge && data.estado_classes) {
-                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium ' + data.estado_classes;
-                    badge.textContent = `${data.estado_label} (D${data.intervalo_dias})`;
+            // Atualizar badge de domínio e lista de erros na lateral
+            const badge = document.getElementById('badge-estado-topico');
+            if (badge && data.estado_classes && (!data.acertou || data.erro_anterior_superado)) {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium ' + data.estado_classes;
+                badge.textContent = `${data.estado_label} (D${data.intervalo_dias})`;
+            }
+
+            const listaErros = document.getElementById('lista-erros-sala');
+            if (data.acertou && data.erro_anterior_superado && listaErros) {
+                listaErros.querySelectorAll(`[data-erro-questao-id="${questaoId}"]`).forEach(el => el.remove());
+                if (listaErros.children.length === 0) {
+                    listaErros.innerHTML = '<p id="erros-sala-vazio" class="text-xs text-slate-500 dark:text-slate-400">Nenhum erro pendente neste assunto.</p>';
                 }
-                if (data.erro) {
-                    const listaErros = document.getElementById('lista-erros-sala');
-                    const vazioErros = document.getElementById('erros-sala-vazio');
-                    if (vazioErros) vazioErros.remove();
-                    const novoErro = document.createElement('div');
-                    novoErro.className = 'p-3 rounded-lg bg-rose-50/70 border border-rose-200/80 dark:bg-rose-950/20 dark:border-rose-900/50 space-y-1 text-xs';
-                    novoErro.innerHTML = `<span class="font-semibold text-rose-700 dark:text-rose-300 block">${escapeHtml(data.erro.causa_label)}</span><p class="text-slate-700 dark:text-slate-300 leading-snug">${escapeHtml(data.erro.conceito_chave)}</p>`;
-                    listaErros.prepend(novoErro);
-                }
+            } else if (!data.acertou && data.erro && listaErros) {
+                const vazioErros = document.getElementById('erros-sala-vazio');
+                if (vazioErros) vazioErros.remove();
+                const novoErro = document.createElement('div');
+                novoErro.dataset.erroQuestaoId = String(questaoId);
+                novoErro.className = 'p-3 rounded-lg bg-rose-50/70 border border-rose-200/80 dark:bg-rose-950/20 dark:border-rose-900/50 space-y-1 text-xs';
+                novoErro.innerHTML = `<span class="font-semibold text-rose-700 dark:text-rose-300 block">${escapeHtml(data.erro.causa_label)}</span><p class="text-slate-700 dark:text-slate-300 leading-snug">${escapeHtml(data.erro.conceito_chave)}</p>`;
+                listaErros.prepend(novoErro);
             }
 
             btn.disabled = true;
