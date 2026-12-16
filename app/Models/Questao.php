@@ -60,10 +60,43 @@ class Questao extends Model
         return $this->hasMany(RegistroErro::class);
     }
 
+    /**
+     * Padroniza as alternativas para chaves alfabéticas maiúsculas (A, B, C, D, E),
+     * convertendo listas indexadas (0, 1, 2...) para letras correspondentes.
+     *
+     * @param  array<int|string, mixed>  $alternativas
+     * @return array<string, string>
+     */
+    public static function normalizarAlternativas(array $alternativas): array
+    {
+        $normalizadas = [];
+        $indice = 0;
+
+        foreach ($alternativas as $chave => $texto) {
+            if (! filled($texto)) {
+                $indice++;
+                continue;
+            }
+
+            $letra = is_int($chave) || ctype_digit((string) $chave)
+                ? chr(65 + (int) $chave)
+                : strtoupper(trim((string) $chave));
+
+            if ($letra === '') {
+                $letra = chr(65 + $indice);
+            }
+
+            $normalizadas[$letra] = trim((string) $texto);
+            $indice++;
+        }
+
+        return $normalizadas;
+    }
+
     /** @return array<int, array{visual:string,chave:string,texto:string}> */
     public function alternativasEmbaralhadas(): array
     {
-        $itens = collect($this->alternativas ?? [])->map(fn ($texto, $chave) => [
+        $itens = collect(self::normalizarAlternativas($this->alternativas ?? []))->map(fn ($texto, $chave) => [
             'chave' => strtoupper((string) $chave),
             'texto' => (string) $texto,
         ])->values()->all();
