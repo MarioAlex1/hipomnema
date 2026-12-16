@@ -239,6 +239,8 @@ class ArenaPraticaController extends Controller
                 'intervalo_dias'     => $conhecimentoAtualizado->intervalo_dias,
                 'estado_classes'     => $conhecimentoAtualizado->estado_dominio->badgeClasses(),
                 'erro'               => $erroCriado ? [
+                    'id'             => $erroCriado->id,
+                    'causa_raiz'     => $erroCriado->causa_raiz->value,
                     'causa_label'    => $erroCriado->causa_raiz->label(),
                     'conceito_chave' => $erroCriado->conceito_chave,
                 ] : null,

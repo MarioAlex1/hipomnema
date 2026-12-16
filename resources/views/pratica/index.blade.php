@@ -13,24 +13,64 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-3 bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-4 py-2 text-xs font-mono shadow-sm">
-                <span class="text-slate-500 dark:text-slate-400">Sessão:</span>
-                <span id="arena-placar" class="font-semibold text-slate-900 dark:text-slate-100">
-                    0 respondidas · 0 acertos
-                </span>
-            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <div class="flex items-center gap-2.5 bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs font-mono shadow-sm">
+                    <span id="arena-timer-display" class="font-semibold text-blue-600 dark:text-blue-400 tabular-nums">00:00</span>
+                    <span id="arena-timer-media" class="text-[11px] text-slate-400 dark:text-slate-500 hidden"></span>
+                    <button type="button" id="btn-arena-timer-toggle" onclick="toggleArenaTimer()"
+                        class="px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[11px] font-sans font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                        Pausar
+                    </button>
+                </div>
 
-            <a href="{{ route('questoes.index') }}"
-                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 transition">
-                <i data-lucide="library" class="w-3.5 h-3.5"></i>
-                <span>Gerenciar acervo</span>
-            </a>
+                <div class="flex items-center gap-3 bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl px-4 py-2 text-xs font-mono shadow-sm">
+                    <span class="text-slate-500 dark:text-slate-400">Sessão:</span>
+                    <span id="arena-placar" class="font-semibold text-slate-900 dark:text-slate-100">
+                        0 respondidas · 0 acertos
+                    </span>
+                </div>
+
+                <a href="{{ route('questoes.index') }}"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 transition">
+                    <i data-lucide="library" class="w-3.5 h-3.5"></i>
+                    <span>Gerenciar acervo</span>
+                </a>
+            </div>
         </div>
 
-        <!-- Filtros da Arena -->
+        @php
+            $filtrosAtivosCount = collect([
+                $filtros['banca_id'] ?? null,
+                $filtros['ano'] ?? null,
+                $filtros['disciplina_id'] ?? null,
+                ($filtros['status'] ?? 'todas') !== 'todas' ? $filtros['status'] : null,
+                $filtros['dificuldade_minima'] ?? null,
+                !empty($filtros['semelhantes']) ? 1 : null,
+                !empty($filtros['intercalado']) ? 1 : null,
+            ])->filter()->count();
+            $filtrosRecolhidosInicial = $filtrosAtivosCount > 0 && $questoes->isNotEmpty();
+        @endphp
+
+        <!-- Filtros da Arena (recolhível) -->
         <form action="{{ route('pratica.index') }}" method="GET"
             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div class="flex items-center justify-between gap-2">
+                <button type="button" id="btn-toggle-filtros-arena" onclick="toggleFiltrosArena()"
+                    class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 transition">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-400"></i>
+                    <span>{{ $filtrosAtivosCount > 0 ? "Filtros ativos ({$filtrosAtivosCount})" : 'Filtros do simulado' }}</span>
+                    <span id="texto-toggle-filtros-arena" class="text-[11px] font-normal text-slate-400">
+                        {{ $filtrosRecolhidosInicial ? '· Mostrar' : '· Recolher' }}
+                    </span>
+                </button>
+                @if ($filtrosAtivosCount > 0)
+                    <a href="{{ route('pratica.index') }}" class="text-[11px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                        Limpar filtros
+                    </a>
+                @endif
+            </div>
+
+            <div id="arena-filtros-body" class="{{ $filtrosRecolhidosInicial ? 'hidden' : '' }} grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 pt-1">
                 <div>
                     <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Banca</label>
                     <select name="banca_id"
@@ -88,15 +128,23 @@
                 </div>
 
                 <div class="flex flex-col justify-end gap-2">
-                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-1">
+                    <label title="Prioriza questões parecidas com as que você errou recentemente neste tema"
+                        class="inline-flex items-start gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-0.5">
                         <input type="checkbox" name="semelhantes" value="1" @checked($filtros['semelhantes'])
-                            class="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500">
-                        <span>Priorizar semelhantes</span>
+                            class="mt-0.5 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500">
+                        <span>
+                            Priorizar semelhantes
+                            <span class="block text-[10px] font-normal text-slate-400">Foca padrões parecidos com erros</span>
+                        </span>
                     </label>
-                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-1">
+                    <label title="Alterna questões entre diferentes subtemas para treinar discriminação de padrões"
+                        class="inline-flex items-start gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer select-none py-0.5">
                         <input type="checkbox" name="intercalado" value="1" @checked($filtros['intercalado'])
-                            class="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500">
-                        <span>Modo Intercalado</span>
+                            class="mt-0.5 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500">
+                        <span>
+                            Modo Intercalado
+                            <span class="block text-[10px] font-normal text-slate-400">Mistura subtemas na fila</span>
+                        </span>
                     </label>
                     <button type="submit"
                         class="w-full py-2 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
@@ -126,6 +174,16 @@
                             <span class="px-2 py-0.5 rounded-full text-[11px] font-sans bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                 {{ $questao->conhecimento?->caminhoCompleto() ?? 'Geral' }}
                             </span>
+                            @if ($questao->dificuldade)
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold {{ $questao->dificuldade->badgeClasses() }}">
+                                    {{ $questao->dificuldade->label() }}
+                                </span>
+                            @endif
+                            @if ((int) $questao->vezes_resolvidas === 0)
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                                    Inédita
+                                </span>
+                            @endif
                         </div>
                         <span id="arena-stats-{{ $questao->id }}">
                             Resolvida {{ $questao->vezes_resolvidas }}x ({{ $questao->vezes_acertadas }} acertos)
@@ -154,7 +212,7 @@
                             @foreach ($questao->alternativas_exibicao ?? [] as $alternativa)
                                 @php $letraUpper = $alternativa['chave']; @endphp
                                 <label data-questao="{{ $questao->id }}" data-letra="{{ $letraUpper }}" data-visual="{{ $alternativa['visual'] }}"
-                                    class="arena-alt-label flex items-start gap-3 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition text-sm">
+                                    class="arena-alt-label flex items-start gap-3 p-3 rounded-lg border border-slate-200/90 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/50 dark:has-[:checked]:bg-blue-950/30 cursor-pointer transition text-sm">
                                     <input type="radio" name="marcada" value="{{ $letraUpper }}" required
                                         class="mt-0.5 text-blue-600 focus:ring-blue-500">
                                     <span class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
@@ -165,11 +223,7 @@
                             @endforeach
                         </div>
 
-                        <div id="arena-feedback-{{ $questao->id }}" class="hidden rounded-xl p-4 text-xs space-y-2"></div>
-                        <button type="button" data-arena-next="{{ $questao->id }}" onclick="avancarArena({{ $indiceQ }})"
-                            class="hidden w-full sm:w-auto sm:ml-auto px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">
-                            {{ $loop->last ? 'Concluir sessão' : 'Próxima questão' }} →
-                        </button>
+                        <input type="hidden" name="causa_raiz" value="{{ $questao->causa_erro_padrao?->value ?? \App\Enums\CausaErro::LACUNA_TEORICA->value }}">
 
                         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                             <!-- Calibração Metacognitiva -->
@@ -186,19 +240,20 @@
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2 text-xs">
-                                <span class="text-slate-500 dark:text-slate-400">Se errar:</span>
-                                <select name="causa_raiz"
-                                    class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 text-xs focus:border-blue-500 outline-none">
-                                    @foreach ($causasErro as $causa)
-                                        <option value="{{ $causa->value }}">{{ $causa->label() }}</option>
-                                    @endforeach
-                                </select>
-
+                                <span class="hidden sm:inline text-[11px] text-slate-400 font-mono">Atalhos: A–E / 1–5 · Enter</span>
                                 <button type="submit" id="btn-arena-responder-{{ $questao->id }}"
                                     class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm">
                                     Responder
                                 </button>
                             </div>
+                        </div>
+
+                        <div id="arena-feedback-{{ $questao->id }}" class="hidden rounded-xl p-4 text-xs space-y-2.5"></div>
+                        <div class="flex justify-end">
+                            <button type="button" data-arena-next="{{ $questao->id }}" onclick="avancarArena({{ $indiceQ }})"
+                                class="hidden w-full sm:w-auto px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shadow-sm">
+                                {{ $loop->last ? 'Concluir sessão' : 'Próxima questão' }} →
+                            </button>
                         </div>
                     </form>
                 </article>
@@ -214,8 +269,70 @@
 
     <script>
         const ARENA_CSRF = @json(csrf_token());
+        const ARENA_CAUSAS = @json(collect($causasErro)->map(fn ($c) => ['value' => $c->value, 'label' => $c->label()])->values());
         let arenaRespondidas = 0;
         let arenaAcertos = 0;
+        let arenaSegundos = 0;
+        let arenaTimerRodando = @json($questoes->isNotEmpty());
+
+        function formatarDuracaoArena(seg) {
+            const m = Math.floor(seg / 60);
+            const s = seg % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function atualizarTimerArena() {
+            const disp = document.getElementById('arena-timer-display');
+            const media = document.getElementById('arena-timer-media');
+            if (disp) disp.textContent = formatarDuracaoArena(arenaSegundos);
+            if (media) {
+                if (arenaRespondidas > 0) {
+                    const med = Math.round(arenaSegundos / arenaRespondidas);
+                    const min = Math.floor(med / 60);
+                    const seg = med % 60;
+                    media.textContent = `· ~${min > 0 ? min + 'm' : ''}${String(seg).padStart(min > 0 ? 2 : 1, '0')}s/q`;
+                    media.classList.remove('hidden');
+                } else {
+                    media.classList.add('hidden');
+                }
+            }
+        }
+
+        function toggleArenaTimer() {
+            arenaTimerRodando = !arenaTimerRodando;
+            const btn = document.getElementById('btn-arena-timer-toggle');
+            if (btn) btn.textContent = arenaTimerRodando ? 'Pausar' : 'Retomar';
+        }
+
+        setInterval(() => {
+            if (!arenaTimerRodando) return;
+            arenaSegundos++;
+            atualizarTimerArena();
+        }, 1000);
+
+        function toggleFiltrosArena() {
+            const body = document.getElementById('arena-filtros-body');
+            const txt = document.getElementById('texto-toggle-filtros-arena');
+            if (!body) return;
+            const oculto = body.classList.toggle('hidden');
+            if (txt) txt.textContent = oculto ? '· Mostrar' : '· Recolher';
+        }
+
+        async function atualizarCausaErroArena(erroId, novaCausa, statusEl) {
+            if (statusEl) statusEl.textContent = 'Salvando...';
+            const resp = await fetch(`/erros/${erroId}/causa`, {
+                method: 'PATCH',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': ARENA_CSRF
+                },
+                body: JSON.stringify({ causa_raiz: novaCausa })
+            });
+            if (statusEl) {
+                statusEl.textContent = resp.ok ? 'Salvo' : 'Erro';
+            }
+        }
 
         async function responderArenaAjax(e, questaoId) {
             e.preventDefault();
@@ -224,7 +341,7 @@
             if (!marcadaEl) return false;
 
             const confiancaEl = form.querySelector('input[name="confianca"]:checked');
-            const causaEl = form.querySelector('select[name="causa_raiz"]');
+            const causaEl = form.querySelector('input[name="causa_raiz"], select[name="causa_raiz"]');
             const btn = document.getElementById('btn-arena-responder-' + questaoId);
             btn.disabled = true;
 
@@ -282,21 +399,86 @@
 
             let html = `<p class="font-semibold">${escapeHtmlArena(data.mensagem)}</p>`;
             if (data.comentario) {
-                html += `<p class="text-slate-700 dark:text-slate-200 leading-relaxed pt-1 border-t border-current/15"><strong>Comentário:</strong> ${escapeHtmlArena(data.comentario)}</p>`;
+                html += `<p class="text-slate-700 dark:text-slate-200 leading-relaxed pt-1.5 border-t border-current/15"><strong>Comentário:</strong> ${escapeHtmlArena(data.comentario)}</p>`;
+            }
+            if (!data.acertou && data.erro && data.erro.id) {
+                const optsCausa = ARENA_CAUSAS.map(c =>
+                    `<option value="${escapeHtmlArena(c.value)}" ${c.value === data.erro.causa_raiz ? 'selected' : ''}>${escapeHtmlArena(c.label)}</option>`
+                ).join('');
+                html += `
+                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-current/15">
+                        <label class="font-semibold">Causa do erro:</label>
+                        <select data-erro-causa-select="${data.erro.id}"
+                            class="rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-2.5 py-1 text-xs outline-none">
+                            ${optsCausa}
+                        </select>
+                        <span data-erro-causa-status="${data.erro.id}" class="text-[11px] font-mono opacity-80"></span>
+                    </div>
+                `;
             }
             fb.innerHTML = html;
             fb.classList.remove('hidden');
 
+            const selectCausaFeedback = fb.querySelector('[data-erro-causa-select]');
+            if (selectCausaFeedback) {
+                selectCausaFeedback.addEventListener('change', () => {
+                    const st = fb.querySelector('[data-erro-causa-status]');
+                    atualizarCausaErroArena(selectCausaFeedback.dataset.erroCausaSelect, selectCausaFeedback.value, st);
+                });
+            }
+
             document.getElementById('arena-stats-' + questaoId).textContent = `Resolvida ${data.vezes_resolvidas}x (${data.vezes_acertadas} acertos)`;
             document.getElementById('arena-placar').textContent = `${arenaRespondidas} respondidas · ${arenaAcertos} acertos`;
+            atualizarTimerArena();
 
             btn.disabled = false;
             btn.classList.add('hidden');
             const nextBtn = form.querySelector('[data-arena-next]');
             if (nextBtn) nextBtn.classList.remove('hidden');
-            form.querySelectorAll('input, select').forEach(campo => campo.disabled = true);
+            form.querySelectorAll('input, select').forEach(campo => {
+                if (!fb.contains(campo)) campo.disabled = true;
+            });
             return false;
         }
+
+        document.addEventListener('keydown', evento => {
+            if (evento.ctrlKey || evento.altKey || evento.metaKey) return;
+            const alvo = evento.target;
+            if (alvo instanceof HTMLElement && (
+                alvo.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(alvo.tagName)
+            )) {
+                if (!(alvo.tagName === 'INPUT' && alvo.type === 'radio')) return;
+            }
+
+            const questaoVisivel = document.querySelector('[data-arena-index]:not(.hidden)');
+            if (!questaoVisivel) return;
+
+            const tecla = evento.key.toUpperCase();
+            const mapaIndice = { '1': 0, '2': 1, '3': 2, '4': 3, '5': 4, 'A': 0, 'B': 1, 'C': 2, 'D': 3, 'E': 4 };
+            if (Object.prototype.hasOwnProperty.call(mapaIndice, tecla)) {
+                const radios = [...questaoVisivel.querySelectorAll('input[type="radio"][name="marcada"]:not(:disabled)')];
+                const radioAlvo = radios[mapaIndice[tecla]];
+                if (radioAlvo) {
+                    evento.preventDefault();
+                    radioAlvo.checked = true;
+                }
+                return;
+            }
+
+            if (evento.key === 'Enter') {
+                const nextBtn = questaoVisivel.querySelector('[data-arena-next]:not(.hidden)');
+                if (nextBtn) {
+                    evento.preventDefault();
+                    nextBtn.click();
+                    return;
+                }
+                const respBtn = questaoVisivel.querySelector('button[type="submit"]:not(.hidden)');
+                if (respBtn && questaoVisivel.querySelector('input[type="radio"][name="marcada"]:checked')) {
+                    evento.preventDefault();
+                    respBtn.click();
+                }
+            }
+        });
 
         function avancarArena(indiceAtual) {
             const artigos = [...document.querySelectorAll('[data-arena-index]')];

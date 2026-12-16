@@ -62,4 +62,23 @@ class ErroController extends Controller
 
         return back()->with('sucesso', 'Erro marcado como superado!');
     }
+
+    public function atualizarCausa(Request $request, RegistroErro $erro): \Illuminate\Http\JsonResponse|RedirectResponse
+    {
+        $dados = $request->validate([
+            'causa_raiz' => ['required', 'in:' . implode(',', array_column(CausaErro::cases(), 'value'))],
+        ]);
+
+        $erro->update(['causa_raiz' => $dados['causa_raiz']]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'sucesso'     => true,
+                'causa_raiz'  => $erro->causa_raiz->value,
+                'causa_label' => $erro->causa_raiz->label(),
+            ]);
+        }
+
+        return back()->with('sucesso', 'Causa do erro atualizada.');
+    }
 }

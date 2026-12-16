@@ -40,6 +40,7 @@ Route::post('/ciclo/{bloco}/pular', [CicloController::class, 'pular'])->name('ci
 Route::get('/erros', [ErroController::class, 'index'])->name('erros.index');
 Route::post('/erros', [ErroController::class, 'store'])->name('erros.store');
 Route::patch('/erros/{erro}/superar', [ErroController::class, 'superar'])->name('erros.superar');
+Route::patch('/erros/{erro}/causa', [ErroController::class, 'atualizarCausa'])->name('erros.causa.update');
 
 Route::get('/conhecimentos', [ConhecimentoController::class, 'index'])->name('conhecimentos.index');
 Route::get('/conhecimentos/{conhecimento}', [ConhecimentoController::class, 'show'])->name('conhecimentos.show');

@@ -37,6 +37,8 @@
                     'proxima_revisao' => $proxAgg,
                     'cards'           => $cardsAgg,
                     'questoes'        => $agg['total_questoes'],
+                    'url_sala'        => route('estudar.show', ['conhecimento' => $no->id]),
+                    'url_detalhe'     => route('conhecimentos.show', $no),
                     'filhos'          => $filhosPayload,
                 ];
             } else {
@@ -116,7 +118,7 @@
                 <button type="button" onclick="alternarTodosNos()"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
                     <i data-lucide="fold-horizontal" class="w-3.5 h-3.5"></i>
-                    <span id="texto-expandir-tudo">Recolher tudo</span>
+                    <span id="texto-expandir-tudo">Expandir tudo</span>
                 </button>
                 <button type="button" onclick="abrirModalImportarPacote()"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-medium bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition">
@@ -192,23 +194,37 @@
                 <!-- VISÃO 2: MAPEAMENTO DO EDITAL -->
                 <div id="visao-edital"
                     class="hidden bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+                    <div class="flex items-center justify-between px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                        <span id="edital-contador">{{ $itensEdital->count() }} de {{ $itensEdital->count() }} itens</span>
+                        <span>Clique em Peso ou Planejado para ordenar</span>
+                    </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="border-b border-slate-200/80 dark:border-slate-800 text-[10px] font-mono uppercase tracking-wider text-slate-400 dark:text-slate-500">
                                     <th class="py-3 pl-5 pr-3 font-semibold">Item do Edital</th>
                                     <th class="py-3 px-3 font-semibold">Estado</th>
-                                    <th class="py-3 px-3 font-semibold text-right">Peso</th>
-                                    <th class="py-3 pl-3 pr-5 font-semibold text-right">Planejado</th>
+                                    <th class="py-3 px-3 font-semibold text-right">
+                                        <button type="button" onclick="ordenarEdital('peso')" class="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 transition">
+                                            <span>Peso</span><span id="edital-sort-peso" class="text-[9px]">↕</span>
+                                        </button>
+                                    </th>
+                                    <th class="py-3 pl-3 pr-5 font-semibold text-right">
+                                        <button type="button" onclick="ordenarEdital('planejado')" class="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 transition">
+                                            <span>Planejado</span><span id="edital-sort-planejado" class="text-[9px]">↕</span>
+                                        </button>
+                                    </th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                            <tbody id="edital-tbody" class="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
                                 @forelse ($itensEdital as $item)
                                     @php $topico = $item->conhecimento; @endphp
                                     @if ($topico)
                                         <tr data-edital-row="{{ $topico->id }}"
                                             data-busca="{{ mb_strtolower($topico->titulo . ' ' . ($topico->pai?->titulo ?? '') . ' ' . ($item->texto_edital ?? '')) }}"
                                             data-estado="{{ $topico->estado_dominio->value }}"
+                                            data-peso="{{ (int) $item->peso }}"
+                                            data-planejado="{{ $item->data_planejada?->format('Y-m-d') ?? '9999-12-31' }}"
                                             onclick="selecionarTopico({{ $topico->id }})"
                                             class="edital-row cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
                                             <td class="py-3 pl-5 pr-3">
@@ -323,16 +339,20 @@
         const NOS_MAP = @json($nosMap);
         let topicoSelecionadoId = @json($primeiroTopicoId);
         const todosIdsAgrupadores = new Set();
+        const idsNivel1 = new Set();
         (function coletarAgrupadores(lista) {
             for (const no of lista) {
                 if (no.has_children) {
                     todosIdsAgrupadores.add(Number(no.id));
+                    if (Number(no.nivel) === 1) {
+                        idsNivel1.add(Number(no.id));
+                    }
                     coletarAgrupadores(no.filhos || []);
                 }
             }
         })(AREAS_DATA);
-        // A árvore começa totalmente expandida para tornar a atomicidade evidente.
-        let nosAbertos = new Set(todosIdsAgrupadores);
+        // Inicia expandida até o Nível 2 (Área → Disciplina), mantendo subníveis recolhidos.
+        let nosAbertos = new Set(idsNivel1);
 
         function alternarTodosNos() {
             const todosAbertos = nosAbertos.size === todosIdsAgrupadores.size;
@@ -348,6 +368,7 @@
                 nosAbertos.add(noId);
             }
             renderizarArvore();
+            renderizarDetalhe(noId);
         }
 
         function selecionarTopico(topicoId) {
@@ -397,6 +418,41 @@
             if (vazio) {
                 vazio.classList.toggle('hidden', rows.length === 0 || visiveis > 0);
             }
+            const contador = document.getElementById('edital-contador');
+            if (contador) {
+                contador.textContent = `${visiveis} de ${rows.length} ${rows.length === 1 ? 'item' : 'itens'}`;
+            }
+        }
+
+        let editalSortState = { campo: null, asc: true };
+
+        function ordenarEdital(campo) {
+            const tbody = document.getElementById('edital-tbody');
+            if (!tbody) return;
+            if (editalSortState.campo === campo) {
+                editalSortState.asc = !editalSortState.asc;
+            } else {
+                editalSortState.campo = campo;
+                editalSortState.asc = campo === 'planejado';
+            }
+
+            const rows = [...tbody.querySelectorAll('.edital-row')];
+            const vazio = document.getElementById('edital-vazio');
+            rows.sort((a, b) => {
+                const valA = campo === 'peso' ? Number(a.dataset.peso || 0) : (a.dataset.planejado || '9999-12-31');
+                const valB = campo === 'peso' ? Number(b.dataset.peso || 0) : (b.dataset.planejado || '9999-12-31');
+                if (valA < valB) return editalSortState.asc ? -1 : 1;
+                if (valA > valB) return editalSortState.asc ? 1 : -1;
+                return 0;
+            });
+
+            rows.forEach(r => tbody.appendChild(r));
+            if (vazio) tbody.appendChild(vazio);
+
+            const indPeso = document.getElementById('edital-sort-peso');
+            const indPlan = document.getElementById('edital-sort-planejado');
+            if (indPeso) indPeso.textContent = campo === 'peso' ? (editalSortState.asc ? '↑' : '↓') : '↕';
+            if (indPlan) indPlan.textContent = campo === 'planejado' ? (editalSortState.asc ? '↑' : '↓') : '↕';
         }
 
         function filtrarNoRecursivo(no, termo, estadoFiltro) {
@@ -432,11 +488,13 @@
                     <tr onclick="toggleNo(${no.id})"
                         class="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition ${no.nivel === 1 ? 'bg-slate-50/40 dark:bg-slate-900/60' : ''}">
                         <td style="padding-left: ${padPl}px" class="py-3 pr-3 font-semibold text-slate-900 dark:text-slate-100">
-                            <span class="inline-flex items-center gap-2">
-                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
-                                <span>${esc(no.titulo)}</span>
-                                <span class="text-[10px] font-mono font-normal px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Agrupador · ${no.total_folhas} subtemas</span>
-                            </span>
+                            <div class="flex items-start gap-2 min-w-0">
+                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+                                    <span class="min-w-0 break-words">${esc(no.titulo)}</span>
+                                    <span class="shrink-0 whitespace-nowrap text-[10px] font-mono font-normal px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Agrupador · ${no.total_folhas} subtemas</span>
+                                </div>
+                            </div>
                         </td>
                         <td class="py-3 px-3 whitespace-nowrap">
                             <div class="flex items-center gap-2 min-w-[140px]">
@@ -471,7 +529,10 @@
                             : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
                     }">
                     <td style="padding-left: ${padPl + 16}px" class="py-2.5 pr-3 text-slate-700 dark:text-slate-200 border-l-2 border-l-slate-200 dark:border-l-slate-700 ${selecionado ? 'font-semibold text-slate-900 dark:text-white' : ''}">
-                        <span class="inline-flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>${esc(no.titulo)}</span>
+                        <span class="flex items-start gap-2 min-w-0">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0 mt-1.5"></span>
+                            <span class="min-w-0 break-words">${esc(no.titulo)}</span>
+                        </span>
                     </td>
                     <td class="py-2.5 px-3 whitespace-nowrap">
                         <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full ${no.estado_classes}">
@@ -532,11 +593,11 @@
         }
 
         function renderizarDetalhe(topicoId) {
-            const t = TOPICOS_MAP[topicoId];
+            const no = NOS_MAP[topicoId];
             const conteudo = document.getElementById('detalhe-conteudo');
             const vazio = document.getElementById('detalhe-vazio');
 
-            if (!t) {
+            if (!no) {
                 conteudo.classList.add('hidden');
                 vazio.classList.remove('hidden');
                 return;
@@ -544,6 +605,66 @@
 
             vazio.classList.add('hidden');
             conteudo.classList.remove('hidden');
+
+            if (no.has_children) {
+                conteudo.innerHTML = `
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-mono uppercase tracking-wider text-violet-600 dark:text-violet-400">Agrupador · Nível ${no.nivel}</span>
+                            <button type="button" onclick="limparSelecao()" title="Fechar painel" aria-label="Fechar painel"
+                                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                            ${esc(no.titulo)}
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${no.total_folhas} subtemas atômicos</p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-xs font-mono">
+                            <span class="text-slate-500 dark:text-slate-400">Estudados</span>
+                            <span class="font-semibold text-slate-800 dark:text-slate-200">${no.estudados}/${no.total_folhas} (${no.pct_estudados}%)</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+                            <div style="width: ${no.pct_dominados}%" class="bg-emerald-500 h-full"></div>
+                            <div style="width: ${Math.max(0, no.pct_estudados - no.pct_dominados)}%" class="bg-sky-400 h-full"></div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 pt-2 text-center">
+                            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2">
+                                <span class="block text-[10px] text-slate-400">Dominados</span>
+                                <span class="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">${no.pct_dominados}%</span>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2">
+                                <span class="block text-[10px] text-slate-400">Questões</span>
+                                <span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">${no.questoes}</span>
+                            </div>
+                            <div class="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 p-2">
+                                <span class="block text-[10px] text-slate-400">Flashcards</span>
+                                <span class="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">${no.cards}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 space-y-2">
+                        <a href="${no.url_sala}"
+                            class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
+                            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                            <span>Estudar tema geral (Contexto)</span>
+                        </a>
+                        <div class="flex items-center justify-between text-[11px] pt-0.5">
+                            <a href="${no.url_detalhe}" class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
+                                Ver histórico completo
+                            </a>
+                        </div>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            const t = TOPICOS_MAP[topicoId] || no;
 
             const editalHtml = t.texto_edital ? `
                 <div class="rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 p-3 space-y-1">
@@ -587,16 +708,10 @@
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[11px] text-slate-400 dark:text-slate-500 truncate">${esc(t.area_titulo)}</span>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <a href="${t.url_detalhe}" title="Abrir página completa"
-                                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
-                                <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
-                            </a>
-                            <button type="button" onclick="limparSelecao()" title="Fechar painel" aria-label="Fechar painel"
-                                class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
-                                <i data-lucide="x" class="w-4 h-4"></i>
-                            </button>
-                        </div>
+                        <button type="button" onclick="limparSelecao()" title="Fechar painel" aria-label="Fechar painel"
+                            class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition shrink-0">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
                     </div>
                     <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
                         ${esc(t.titulo)}
@@ -611,6 +726,11 @@
                 <div class="space-y-1">
                     <span class="text-[11px] font-medium text-slate-400 dark:text-slate-500 block">Resumo</span>
                     <p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line line-clamp-5">${t.resumo ? esc(t.resumo) : '<span class="text-slate-400 italic">Nenhum resumo cadastrado ainda.</span>'}</p>
+                    ${t.resumo && (t.resumo.length > 240 || t.resumo.split('\n').length > 5) ? `
+                        <a href="${t.url_sala}" class="inline-block text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400 pt-0.5">
+                            Ler completo na Sala →
+                        </a>
+                    ` : ''}
                 </div>
 
                 ${editalHtml}
@@ -623,17 +743,23 @@
                         <i data-lucide="play" class="w-3.5 h-3.5"></i>
                         <span>Entrar na Sala</span>
                     </a>
-                    <div class="flex items-center justify-between text-[11px] pt-0.5">
-                        <button type="button" onclick="abrirModalImportarPacote(${t.id})"
-                            class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
-                            Importar JSON
-                        </button>
-                        ${t.cards > 0 ? `
-                            <a href="${t.url_flashcards}"
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-0.5">
+                        <a href="${t.url_detalhe}"
+                            class="font-medium text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400 transition">
+                            Ver histórico completo
+                        </a>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="abrirModalImportarPacote(${t.id})"
                                 class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
-                                Flashcards (${t.cards})
-                            </a>
-                        ` : ''}
+                                Importar JSON
+                            </button>
+                            ${t.cards > 0 ? `
+                                <a href="${t.url_flashcards}"
+                                    class="text-slate-500 hover:text-blue-600 dark:text-slate-400 dark:hover:text-blue-400 transition">
+                                    Flashcards (${t.cards})
+                                </a>
+                            ` : ''}
+                        </div>
                     </div>
                 </div>
             `;
