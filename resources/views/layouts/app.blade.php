@@ -32,6 +32,10 @@
             } else {
                 document.documentElement.classList.remove('dark');
             }
+
+            if (localStorage.getItem('hipomnema_sidebar') === 'compacto') {
+                document.documentElement.classList.add('sidebar-is-collapsed', 'sidebar-no-transition');
+            }
         })();
     </script>
     <style>
@@ -40,12 +44,24 @@
                 transition: width 180ms ease, transform 200ms ease;
             }
 
+            html.sidebar-no-transition #app-sidebar {
+                transition: none !important;
+            }
+
+            html.sidebar-is-collapsed #app-sidebar,
             #app-sidebar.sidebar-collapsed {
                 width: 4.75rem !important;
                 padding-left: .75rem;
                 padding-right: .75rem;
             }
 
+            html.sidebar-is-collapsed #app-sidebar #sidebar-brand-name,
+            html.sidebar-is-collapsed #app-sidebar #sidebar-objective-card,
+            html.sidebar-is-collapsed #app-sidebar #sidebar-theme-button,
+            html.sidebar-is-collapsed #app-sidebar nav a > span:first-child > span,
+            html.sidebar-is-collapsed #app-sidebar nav a > span:not(:first-child),
+            html.sidebar-is-collapsed #app-sidebar .sidebar-nav-label,
+            html.sidebar-is-collapsed #app-sidebar .sidebar-collapse-label,
             #app-sidebar.sidebar-collapsed #sidebar-brand-name,
             #app-sidebar.sidebar-collapsed #sidebar-objective-card,
             #app-sidebar.sidebar-collapsed #sidebar-theme-button,
@@ -56,14 +72,17 @@
                 display: none;
             }
 
+            html.sidebar-is-collapsed #app-sidebar > div:first-child > div:first-child,
             #app-sidebar.sidebar-collapsed > div:first-child > div:first-child {
                 justify-content: center;
             }
 
+            html.sidebar-is-collapsed #app-sidebar > div:first-child,
             #app-sidebar.sidebar-collapsed > div:first-child {
                 gap: 1rem;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav,
             #app-sidebar.sidebar-collapsed nav {
                 display: flex;
                 flex-direction: column;
@@ -71,6 +90,7 @@
                 gap: .5rem;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav a,
             #app-sidebar.sidebar-collapsed nav a {
                 width: 2.75rem;
                 height: 2.75rem;
@@ -81,18 +101,22 @@
                 border-radius: .85rem;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav a > span:first-child,
             #app-sidebar.sidebar-collapsed nav a > span:first-child {
                 gap: 0;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav a > i,
             #app-sidebar.sidebar-collapsed nav a > i {
                 margin: 0;
             }
 
+            html.sidebar-is-collapsed #app-sidebar nav a:hover,
             #app-sidebar.sidebar-collapsed nav a:hover {
                 transform: translateY(-1px);
             }
 
+            html.sidebar-is-collapsed #app-sidebar #sidebar-collapse-button,
             #app-sidebar.sidebar-collapsed #sidebar-collapse-button {
                 width: 2.75rem;
                 height: 2.75rem;
@@ -310,6 +334,7 @@
             const icone = document.getElementById('sidebar-collapse-icon');
             if (!sidebar) return;
 
+            document.documentElement.classList.toggle('sidebar-is-collapsed', compacto);
             sidebar.classList.toggle('sidebar-collapsed', compacto);
             localStorage.setItem('hipomnema_sidebar', compacto ? 'compacto' : 'expandido');
             if (botao) {
@@ -332,6 +357,9 @@
         }
 
         aplicarEstadoSidebar(localStorage.getItem('hipomnema_sidebar') === 'compacto');
+        requestAnimationFrame(() => {
+            document.documentElement.classList.remove('sidebar-no-transition');
+        });
 
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
