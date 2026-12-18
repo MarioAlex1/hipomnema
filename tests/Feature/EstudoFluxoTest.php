@@ -330,6 +330,43 @@ class EstudoFluxoTest extends TestCase
         $this->assertSame(EstadoDominio::NAO_INICIADO, $atrasado->fresh()->estado_dominio);
     }
 
+    public function test_bloco_concluido_nao_exibe_badge_de_atraso_no_ciclo(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $topico = Conhecimento::create([
+            'parent_id'      => $pai->id,
+            'titulo'         => 'Bloco Atrasado Concluído',
+            'estado_dominio' => EstadoDominio::NAO_INICIADO,
+        ]);
+        ObjetivoItem::create([
+            'objetivo_id'     => $objetivo->id,
+            'conhecimento_id' => $topico->id,
+            'texto_edital'    => $topico->titulo,
+            'peso'            => 3,
+            'ordem'           => 999,
+            'data_planejada'  => today()->subDays(37),
+        ]);
+        CicloBloco::create([
+            'objetivo_id'        => $objetivo->id,
+            'conhecimento_id'    => $topico->id,
+            'ordem'              => 1,
+            'minutos_meta'       => 30,
+            'minutos_feitos'     => 30,
+            'concluido_na_volta' => true,
+        ]);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Bloco Atrasado Concluído')
+            ->assertSee('Feito')
+            ->assertDontSee('Atrasado 37d');
+
+        $this->assertSame(EstadoDominio::NAO_INICIADO, $topico->fresh()->estado_dominio);
+    }
+
     public function test_redistribuir_revisoes_acumuladas_equilibra_carga_diaria_antes_da_prova(): void
     {
         Conhecimento::whereNotNull('parent_id')

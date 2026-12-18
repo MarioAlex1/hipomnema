@@ -352,7 +352,9 @@
                             $faltam = max(0, $bloco->minutos_meta - $bloco->minutos_feitos);
                             $modoBloco = ($bloco->conhecimento?->intervalo_dias ?? 0) > 0 ? 'revisao' : 'estudo';
                             $minutosBloco = $faltam > 0 ? $faltam : $bloco->minutos_meta;
-                            $prazoBloco = ($itensCiclo ?? collect())->get($bloco->conhecimento_id)?->prazoBadge();
+                            $prazoBloco = $bloco->concluido_na_volta
+                                ? null
+                                : ($itensCiclo ?? collect())->get($bloco->conhecimento_id)?->prazoBadge();
                         @endphp
                         <div
                             class="flex items-start justify-between gap-3 rounded-xl px-3.5 py-3 transition {{ $bloco->concluido_na_volta ? 'bg-emerald-50/40 border border-emerald-200/70 dark:bg-emerald-950/15 dark:border-emerald-800/50 opacity-85' : 'bg-slate-50/60 border border-slate-200/80 dark:bg-slate-950/40 dark:border-slate-800' }}">
