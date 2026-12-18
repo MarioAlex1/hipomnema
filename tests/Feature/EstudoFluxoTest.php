@@ -54,6 +54,54 @@ class EstudoFluxoTest extends TestCase
         $response->assertSee('Contagem 45 min');
     }
 
+    public function test_entrar_no_bloco_abre_diretamente_a_sala_do_subtema(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $tema = Conhecimento::create([
+            'titulo'         => 'Tema Pai do Fluxo',
+            'estado_dominio' => EstadoDominio::NAO_INICIADO,
+        ]);
+        $subtema = Conhecimento::create([
+            'parent_id'      => $tema->id,
+            'titulo'         => 'Subtema do Bloco Atual',
+            'estado_dominio' => EstadoDominio::NAO_INICIADO,
+        ]);
+        $bloco = CicloBloco::create([
+            'objetivo_id'        => $objetivo->id,
+            'conhecimento_id'    => $subtema->id,
+            'ordem'              => 1,
+            'minutos_meta'       => 30,
+            'minutos_feitos'     => 0,
+            'concluido_na_volta' => false,
+        ]);
+
+        $salaUrl = route('estudar.show', [
+            'conhecimento'   => $subtema->id,
+            'ciclo_bloco_id' => $bloco->id,
+            'minutos'        => 30,
+            'modo'           => 'estudo',
+        ]);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('href="' . e($salaUrl) . '"', false);
+
+        $this->get($salaUrl)
+            ->assertOk()
+            ->assertSee('Subtema do Bloco Atual')
+            ->assertSee('timer-display', false)
+            ->assertSee('Roteiro, Links &amp; Resumo', false)
+            ->assertSee('Flashcards (')
+            ->assertSee('Questões (')
+            ->assertSee('Importar JSON')
+            ->assertSee('Ver visão geral do tema')
+            ->assertDontSee('Concluir contexto e ir para o subtema');
+
+        $this->assertSame(EstadoDominio::NAO_INICIADO, $subtema->fresh()->estado_dominio);
+    }
+
     public function test_adicionar_e_remover_links_de_estudo_via_json_e_redirect(): void
     {
         $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();

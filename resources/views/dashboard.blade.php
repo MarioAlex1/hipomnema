@@ -318,7 +318,7 @@
                         </div>
 
                         <div class="flex flex-wrap md:flex-col items-stretch md:items-end gap-1.5 shrink-0">
-                            <a href="{{ route('estudar.show', ['conhecimento' => $blocoAtual->conhecimento?->pai?->id ?? $blocoAtual->conhecimento_id, 'ciclo_bloco_id' => $blocoAtual->id, 'minutos' => $minutosAtual, 'modo' => $modoAtual]) }}"
+                            <a href="{{ route('estudar.show', ['conhecimento' => $blocoAtual->conhecimento_id, 'ciclo_bloco_id' => $blocoAtual->id, 'minutos' => $minutosAtual, 'modo' => $modoAtual]) }}"
                                 class="py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
                                 <i data-lucide="play" class="w-3.5 h-3.5"></i>
                                 <span>Entrar na Sala do Bloco</span>

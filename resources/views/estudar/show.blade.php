@@ -30,7 +30,11 @@
                     <a href="{{ route('dashboard') }}" class="hover:text-blue-600 dark:hover:text-blue-400 transition">Hoje</a>
                     @if ($conhecimento->pai)
                         <span>›</span>
-                        <span class="truncate max-w-[220px]">{{ $conhecimento->pai->titulo }}</span>
+                        <a href="{{ route('estudar.show', $conhecimento->pai) }}"
+                            class="truncate max-w-[220px] hover:text-blue-600 dark:hover:text-blue-400 transition"
+                            title="Ver visão geral do tema">
+                            Ver visão geral do tema
+                        </a>
                     @endif
                     <span id="badge-estado-topico"
                         class="px-2 py-0.5 rounded-full text-[11px] font-medium {{ $conhecimento->estado_dominio->badgeClasses() }}">
