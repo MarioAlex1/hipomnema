@@ -33,6 +33,28 @@ class EstudoFluxoTest extends TestCase
         $this->get(route('estudar.show', $topico))->assertOk()->assertSee('Roteiro, Links');
     }
 
+    public function test_superar_erro_responde_com_json_para_atualizacao_sem_reload(): void
+    {
+        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+        $erro = RegistroErro::create([
+            'conhecimento_id' => $topico->id,
+            'causa_raiz'      => 'LACUNA_TEORICA',
+            'conceito_chave'  => 'Revisar este conceito.',
+            'superado'        => false,
+        ]);
+
+        $this->get(route('erros.index'))
+            ->assertOk()
+            ->assertSee('onsubmit="return superarErroAjax(event, this)"', false);
+
+        $this->patchJson(route('erros.superar', $erro))
+            ->assertOk()
+            ->assertJsonPath('sucesso', true)
+            ->assertJsonPath('superado', true);
+
+        $this->assertTrue($erro->fresh()->superado);
+    }
+
     public function test_sala_de_estudos_preenche_bloco_minutos_e_modo_da_url(): void
     {
         $objetivo = Objetivo::where('ativo', true)->firstOrFail();
