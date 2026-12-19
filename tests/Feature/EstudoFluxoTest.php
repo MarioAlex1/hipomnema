@@ -185,11 +185,20 @@ class EstudoFluxoTest extends TestCase
             'intervalo_dias'  => 1,
             'proxima_revisao' => today(),
         ]);
+        $erroFlashcard = RegistroErro::create([
+            'conhecimento_id' => $topico->id,
+            'flashcard_id'    => $card->id,
+            'causa_raiz'      => 'LACUNA_TEORICA',
+            'conceito_chave'  => 'Revisar a resposta deste flashcard.',
+            'superado'        => false,
+        ]);
 
         $this->postJson(route('flashcards.responder', $card), ['acertou' => 1])
             ->assertOk()
             ->assertJsonPath('acertou', true)
             ->assertJsonPath('intervalo_dias', 3);
+
+        $this->assertTrue($erroFlashcard->fresh()->superado);
 
         $questao = Questao::create([
             'conhecimento_id' => $topico->id,
@@ -219,7 +228,9 @@ class EstudoFluxoTest extends TestCase
             ->assertOk()
             ->assertSee('Hoje: 1 respondidas · 0 acertos')
             ->assertSee('Respondida hoje')
-            ->assertSee('Resolvida 1x · Hoje');
+            ->assertSee('Resolvida 1x · Hoje')
+            ->assertSee("e.key === 'ArrowRight'", false)
+            ->assertSee("e.key === 'ArrowLeft'", false);
 
         $this->assertTrue(
             RegistroErro::where('questao_id', $questao->id)->where('superado', false)->exists()

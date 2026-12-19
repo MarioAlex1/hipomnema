@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
+use App\Models\RegistroErro;
 use App\Services\MotorRevisaoService;
 use App\Services\DiagnosticoService;
 use App\Models\Objetivo;
@@ -138,6 +139,10 @@ class FlashcardController extends Controller
         $acertou = (bool) $dados['acertou'];
 
         if ($acertou) {
+            RegistroErro::where('flashcard_id', $flashcard->id)
+                ->where('superado', false)
+                ->update(['superado' => true]);
+
             $novoIntervalo = match (true) {
                 $flashcard->intervalo_dias <= 1 => 3,
                 $flashcard->intervalo_dias <= 3 => 7,

@@ -1552,6 +1552,12 @@
             if (e.code === 'Space' && btnArea && !btnArea.classList.contains('hidden')) {
                 e.preventDefault();
                 virarCartaSala();
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                navegarCartaSala(1);
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                navegarCartaSala(-1);
             }
         });
 
