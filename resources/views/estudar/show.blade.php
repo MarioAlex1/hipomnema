@@ -745,6 +745,35 @@
         </div>
     </div>
 
+    <div id="modal-descartar-sessao" onclick="if (event.target === this) fecharModalDescartarSessao()"
+        class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="titulo-descartar-sessao" aria-describedby="descricao-descartar-sessao"
+            class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl">
+            <div class="flex items-start gap-4">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                    <i data-lucide="log-out" class="h-5 w-5"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="titulo-descartar-sessao" class="text-base font-bold text-slate-900 dark:text-slate-100">Sair sem concluir?</h2>
+                    <p id="descricao-descartar-sessao" class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                        O tempo desta sessão não será registrado. Você pode voltar para a sala ou descartar a sessão agora.
+                    </p>
+                </div>
+            </div>
+            <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button type="button" id="btn-cancelar-descarte" onclick="fecharModalDescartarSessao()"
+                    class="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                    Continuar estudando
+                </button>
+                <button type="button" onclick="confirmarSaidaSemConcluir()"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 transition">
+                    <i data-lucide="log-out" class="h-4 w-4"></i>
+                    Sair sem concluir
+                </button>
+            </div>
+        </section>
+    </div>
+
     <script>
         const CSRF_TOKEN = @json(csrf_token());
         const CONHECIMENTO_ID = {{ $conhecimento->id }};
@@ -1080,6 +1109,12 @@
         }
 
         window.addEventListener('keydown', evento => {
+            const modalDescartarAberto = !document.getElementById('modal-descartar-sessao').classList.contains('hidden');
+            if (evento.key === 'Escape' && modalDescartarAberto) {
+                evento.preventDefault();
+                fecharModalDescartarSessao();
+                return;
+            }
             if (evento.key.toLowerCase() !== 'p' || evento.ctrlKey || evento.altKey || evento.metaKey) return;
             const alvo = evento.target;
             if (alvo instanceof HTMLElement && (
@@ -1112,7 +1147,26 @@
         }
 
         function sairSemConcluirSessao() {
-            if (!window.confirm('Sair sem concluir? O tempo desta sessão não será registrado.')) return;
+            const modal = document.getElementById('modal-descartar-sessao');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+            document.getElementById('btn-cancelar-descarte').focus();
+        }
+
+        function fecharModalDescartarSessao() {
+            const modal = document.getElementById('modal-descartar-sessao');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+            document.getElementById('btn-sair-sem-concluir')?.focus();
+        }
+
+        function confirmarSaidaSemConcluir() {
+            const modal = document.getElementById('modal-descartar-sessao');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
 
             sessaoEncerrada = true;
             timerState.status = 'paused';

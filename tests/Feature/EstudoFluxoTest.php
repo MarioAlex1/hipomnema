@@ -86,7 +86,11 @@ class EstudoFluxoTest extends TestCase
             ->assertSee('id="btn-sair-sem-concluir"', false)
             ->assertSee('class="hidden flex-1 sm:flex-none px-2.5', false)
             ->assertSee('sairSemConcluirSessao()', false)
-            ->assertSee('O tempo desta sessão não será registrado.', false);
+            ->assertSee('role="dialog" aria-modal="true"', false)
+            ->assertSee('Continuar estudando')
+            ->assertSee('O tempo desta sessão não será registrado.')
+            ->assertSee('confirmarSaidaSemConcluir()', false)
+            ->assertDontSee('window.confirm', false);
     }
 
     public function test_entrar_no_bloco_abre_diretamente_a_sala_do_subtema(): void
