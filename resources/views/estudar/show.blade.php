@@ -100,6 +100,11 @@
                         class="flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                         Zerar
                     </button>
+                    <button type="button" onclick="sairSemConcluirSessao()" title="Sair sem registrar esta sessão"
+                        class="flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 text-xs font-medium transition">
+                        <i data-lucide="log-out" class="inline-block w-3.5 h-3.5 mr-1 align-[-2px]"></i>
+                        Sair sem concluir
+                    </button>
                     <button type="button" id="btn-timer-autostart" onclick="toggleAutoStartTimer()"
                         title="Iniciar cronômetro automaticamente ao entrar na sala"
                         class="flex-1 sm:flex-none px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition">
@@ -1092,6 +1097,19 @@
             removerSessaoInterrompida();
             if (inputMinutosSessao) inputMinutosSessao.value = '0';
             atualizarTelaTimer();
+        }
+
+        function sairSemConcluirSessao() {
+            if (!window.confirm('Sair sem concluir? O tempo desta sessão não será registrado.')) return;
+
+            sessaoEncerrada = true;
+            timerState.status = 'paused';
+            timerState.last_tick_timestamp = null;
+            timerState.accumulated_seconds = 0;
+            fecharAlertaInatividade();
+            localStorage.removeItem(STORAGE_KEY);
+            removerSessaoInterrompida();
+            window.location.assign(@json(route('dashboard')));
         }
 
         function mudarModoTimer() {

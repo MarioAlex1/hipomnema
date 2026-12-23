@@ -76,6 +76,17 @@ class EstudoFluxoTest extends TestCase
         $response->assertSee('Contagem 45 min');
     }
 
+    public function test_sala_oferece_saida_sem_concluir_sessao(): void
+    {
+        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+
+        $this->get(route('estudar.show', $topico))
+            ->assertOk()
+            ->assertSee('Sair sem concluir')
+            ->assertSee('sairSemConcluirSessao()', false)
+            ->assertSee('O tempo desta sessão não será registrado.', false);
+    }
+
     public function test_entrar_no_bloco_abre_diretamente_a_sala_do_subtema(): void
     {
         $objetivo = Objetivo::where('ativo', true)->firstOrFail();
