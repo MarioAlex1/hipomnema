@@ -100,8 +100,8 @@
                         class="flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                         Zerar
                     </button>
-                    <button type="button" onclick="sairSemConcluirSessao()" title="Sair sem registrar esta sessão"
-                        class="flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 text-xs font-medium transition">
+                    <button type="button" id="btn-sair-sem-concluir" onclick="sairSemConcluirSessao()" title="Sair sem registrar esta sessão"
+                        class="hidden flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 text-xs font-medium transition">
                         <i data-lucide="log-out" class="inline-block w-3.5 h-3.5 mr-1 align-[-2px]"></i>
                         Sair sem concluir
                     </button>
@@ -766,6 +766,7 @@
         }
 
         let autoStartEnabled = localStorage.getItem(AUTOSTART_KEY) === '1';
+        let sessaoIniciada = false;
         let alertaMetaTocado = false;
         let sessaoInterrompida = false;
         let sessaoEncerrada = false;
@@ -842,6 +843,11 @@
         const temSessaoSalva = rawSavedTimer
             && Number(rawSavedTimer.conhecimento_id) === CONHECIMENTO_ID
             && ((Number(rawSavedTimer.accumulated_seconds) || 0) > 0 || rawSavedTimer.status === 'running');
+        sessaoIniciada = Boolean(autoStartEnabled || temSessaoSalva);
+
+        function atualizarVisibilidadeSaidaSessao() {
+            document.getElementById('btn-sair-sem-concluir')?.classList.toggle('hidden', !sessaoIniciada);
+        }
 
         let timerState;
         if (temSessaoSalva) {
@@ -1048,6 +1054,8 @@
 
         function retomarSessaoInterrompida() {
             sessaoInterrompida = false;
+            sessaoIniciada = true;
+            atualizarVisibilidadeSaidaSessao();
             sincronizarMinutosManuaisAoTimer();
             timerState.status = 'running';
             timerState.last_tick_timestamp = Date.now();
@@ -1057,6 +1065,8 @@
 
         function toggleTimer() {
             sessaoInterrompida = false;
+            sessaoIniciada = true;
+            atualizarVisibilidadeSaidaSessao();
             if (timerState.status === 'running') {
                 timerState.status = 'paused';
                 timerState.last_tick_timestamp = Date.now();
@@ -1095,6 +1105,8 @@
             minutosEditadosManualmente = false;
             localStorage.removeItem(STORAGE_KEY);
             removerSessaoInterrompida();
+            sessaoIniciada = false;
+            atualizarVisibilidadeSaidaSessao();
             if (inputMinutosSessao) inputMinutosSessao.value = '0';
             atualizarTelaTimer();
         }
@@ -1147,6 +1159,7 @@
             selectModo.value = timerState.modo;
         }
         atualizarBotaoAutoStart();
+        atualizarVisibilidadeSaidaSessao();
         atualizarTelaTimer();
         setInterval(tickTimer, 1000);
 
