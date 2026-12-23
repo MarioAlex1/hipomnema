@@ -16,6 +16,9 @@
         $questoesRespondidasHoje = $conhecimento->questoes->filter(fn ($questao) => $questao->ultima_resposta_em?->isToday());
         $qtdQuestoesRespondidasHoje = $questoesRespondidasHoje->count();
         $qtdQuestoesAcertosHoje = $questoesRespondidasHoje->where('ultima_resposta_acertou', true)->count();
+        $qtdFlashcardsRespondidosHoje = $conhecimento->flashcards->filter(
+            fn ($card) => $card->updated_at?->isToday() && ($card->revisoes_certas + $card->revisoes_erradas) > 0
+        )->count();
         $respostaFlash = session('questao_respondida');
         $bancaNomeBusca = $objetivo?->banca?->nome ?? 'concurso';
         $termoBusca = $conhecimento->titulo;
@@ -560,8 +563,8 @@
                         class="space-y-3">
                         @csrf
                         <input type="hidden" name="conhecimento_id" value="{{ $conhecimento->id }}">
-                        <input type="hidden" name="questoes_feitas" id="input-questoes-feitas-sessao" value="0">
-                        <input type="hidden" name="flashcards_feitos" value="0">
+                        <input type="hidden" name="questoes_feitas" id="input-questoes-feitas-sessao" value="{{ $qtdQuestoesRespondidasHoje }}">
+                        <input type="hidden" name="flashcards_feitos" value="{{ $qtdFlashcardsRespondidosHoje }}">
                         @if ($blocoCiclo)
                             <input type="hidden" name="ciclo_bloco_id" value="{{ $blocoCiclo->id }}">
                         @endif
@@ -644,10 +647,10 @@
                             <input type="hidden" name="contexto" value="1">
                             <input type="hidden" name="grupo_id" value="{{ $conhecimento->id }}">
                             <input type="hidden" name="subtemas_total" value="{{ $subtemasTotal }}">
-                            <input type="hidden" name="questoes_feitas" id="input-questoes-feitas-sessao" value="0">
+                            <input type="hidden" name="questoes_feitas" id="input-questoes-feitas-sessao" value="{{ $qtdQuestoesRespondidasHoje }}">
                             <input type="hidden" name="total_questoes" value="0">
                             <input type="hidden" name="acertos" id="input-acertos-sessao" value="0">
-                            <input type="hidden" name="flashcards_feitos" value="0">
+                            <input type="hidden" name="flashcards_feitos" value="{{ $qtdFlashcardsRespondidosHoje }}">
                             <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Minutos de contexto
                                 <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="0" min="0" required
                                     class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-mono font-bold">
@@ -1413,7 +1416,7 @@
         // 4. ABA 2: FLASHCARDS INTERATIVOS
         // ==============================
         let todosFlashcards = @json($flashcardsJson);
-        let flashcardsFeitosNaSessao = 0;
+        let flashcardsFeitosNaSessao = {{ $qtdFlashcardsRespondidosHoje }};
         let filtroDeck = todosFlashcards.some(c => c.vencido) ? 'pendentes' : 'todos';
         let indiceDeck = 0;
 

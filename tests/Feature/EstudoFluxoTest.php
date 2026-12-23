@@ -249,6 +249,8 @@ class EstudoFluxoTest extends TestCase
         $this->get(route('estudar.show', $topico))
             ->assertOk()
             ->assertSee('Hoje: 1 respondidas · 0 acertos')
+            ->assertSee('name="questoes_feitas" id="input-questoes-feitas-sessao" value="1"', false)
+            ->assertSee('name="flashcards_feitos" value="1"', false)
             ->assertSee('Respondida hoje')
             ->assertSee('Resolvida 1x · Hoje')
             ->assertSee("e.key === 'ArrowRight'", false)
