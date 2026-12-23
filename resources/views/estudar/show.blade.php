@@ -560,6 +560,8 @@
                         class="space-y-3">
                         @csrf
                         <input type="hidden" name="conhecimento_id" value="{{ $conhecimento->id }}">
+                        <input type="hidden" name="questoes_feitas" id="input-questoes-feitas-sessao" value="0">
+                        <input type="hidden" name="flashcards_feitos" value="0">
                         @if ($blocoCiclo)
                             <input type="hidden" name="ciclo_bloco_id" value="{{ $blocoCiclo->id }}">
                         @endif
@@ -586,7 +588,7 @@
                                     </label>
                                 </div>
                                 <input type="number" name="minutos_liquidos" id="input-minutos-sessao"
-                                    value="0" min="0" max="600" required
+                                    value="0" min="0" required
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs font-mono font-bold focus:border-blue-500 outline-none">
                             </div>
                         </div>
@@ -642,10 +644,12 @@
                             <input type="hidden" name="contexto" value="1">
                             <input type="hidden" name="grupo_id" value="{{ $conhecimento->id }}">
                             <input type="hidden" name="subtemas_total" value="{{ $subtemasTotal }}">
+                            <input type="hidden" name="questoes_feitas" id="input-questoes-feitas-sessao" value="0">
                             <input type="hidden" name="total_questoes" value="0">
-                            <input type="hidden" name="acertos" value="0">
+                            <input type="hidden" name="acertos" id="input-acertos-sessao" value="0">
+                            <input type="hidden" name="flashcards_feitos" value="0">
                             <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Minutos de contexto
-                                <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="0" min="0" max="600" required
+                                <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="0" min="0" required
                                     class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-mono font-bold">
                             </label>
                             <div class="space-y-2">
@@ -967,26 +971,32 @@
             const decorrido = segundosTotais();
             let exibicao = decorrido;
             let alvoSeg = null;
+            let exibindoExcedente = false;
 
             if (timerState.modo === 'url' && (timerState.alvoSeg || MINUTOS_URL)) {
                 alvoSeg = timerState.alvoSeg || (MINUTOS_URL * 60);
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             } else if (timerState.modo === 'pomodoro15') {
                 alvoSeg = 15 * 60;
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             } else if (timerState.modo === 'pomodoro25') {
                 alvoSeg = 25 * 60;
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             } else if (timerState.modo === 'pomodoro30') {
                 alvoSeg = 30 * 60;
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             } else if (timerState.modo === 'pomodoro50') {
                 alvoSeg = 50 * 60;
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             }
 
             const displayEl = document.getElementById('timer-display');
-            displayEl.textContent = formatarTempo(exibicao);
+            displayEl.textContent = `${exibindoExcedente ? '+' : ''}${formatarTempo(exibicao)}`;
 
             if (alvoSeg !== null && decorrido >= alvoSeg) {
                 displayEl.classList.remove('text-blue-600', 'dark:text-blue-400');
@@ -1403,6 +1413,7 @@
         // 4. ABA 2: FLASHCARDS INTERATIVOS
         // ==============================
         let todosFlashcards = @json($flashcardsJson);
+        let flashcardsFeitosNaSessao = 0;
         let filtroDeck = todosFlashcards.some(c => c.vencido) ? 'pendentes' : 'todos';
         let indiceDeck = 0;
 
@@ -1496,6 +1507,10 @@
 
             if (resp.ok) {
                 const data = await resp.json();
+                flashcardsFeitosNaSessao++;
+                document.querySelectorAll('input[name="flashcards_feitos"]').forEach(input => {
+                    input.value = flashcardsFeitosNaSessao;
+                });
                 carta.intervalo_dias = data.intervalo_dias;
                 carta.proxima_revisao = data.proxima_revisao;
                 carta.vencido = false;
@@ -1602,6 +1617,11 @@
             }
 
             const data = await resp.json();
+
+            const questoesFeitasInput = document.getElementById('input-questoes-feitas-sessao');
+            if (questoesFeitasInput) {
+                questoesFeitasInput.value = String((Number(questoesFeitasInput.value) || 0) + 1);
+            }
 
             // Destacar alternativas
             form.querySelectorAll('.alternativa-label').forEach(label => {

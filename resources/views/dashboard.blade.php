@@ -348,10 +348,14 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     @foreach ($outrosCiclos as $bloco)
                         @php
-                            $pct = min(100, (int) round(($bloco->minutos_feitos / max(1, $bloco->minutos_meta)) * 100));
-                            $faltam = max(0, $bloco->minutos_meta - $bloco->minutos_feitos);
+                            $pct = $bloco->concluido_na_volta
+                                ? 100
+                                : min(100, (int) round(($bloco->minutos_feitos / max(1, $bloco->minutos_meta)) * 100));
+                            $faltam = $bloco->concluido_na_volta ? 0 : max(0, $bloco->minutos_meta - $bloco->minutos_feitos);
                             $modoBloco = ($bloco->conhecimento?->intervalo_dias ?? 0) > 0 ? 'revisao' : 'estudo';
-                            $minutosBloco = $faltam > 0 ? $faltam : $bloco->minutos_meta;
+                            $minutosBloco = $bloco->concluido_na_volta
+                                ? max(1, $bloco->minutos_feitos)
+                                : ($faltam > 0 ? $faltam : $bloco->minutos_meta);
                             $prazoBloco = $bloco->concluido_na_volta
                                 ? null
                                 : ($itensCiclo ?? collect())->get($bloco->conhecimento_id)?->prazoBadge();
@@ -389,7 +393,11 @@
                                             class="h-full rounded-full {{ $bloco->concluido_na_volta ? 'bg-emerald-500' : 'bg-blue-600 dark:bg-blue-500' }}"></div>
                                     </div>
                                     <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                                        {{ $bloco->minutos_feitos }}/{{ $bloco->minutos_meta }}m
+                                        @if ($bloco->concluido_na_volta)
+                                            {{ $bloco->minutos_feitos }}m estudados
+                                        @else
+                                            {{ $bloco->minutos_feitos }}/{{ $bloco->minutos_meta }}m
+                                        @endif
                                     </span>
                                 </div>
                             </div>
@@ -398,7 +406,7 @@
                                 title="Estudar este bloco"
                                 class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-blue-400 transition">
                                 <i data-lucide="play" class="w-3 h-3"></i>
-                                <span>Abrir</span>
+                                <span>{{ $bloco->concluido_na_volta ? 'Rever' : 'Abrir' }}</span>
                             </a>
                         </div>
                     @endforeach

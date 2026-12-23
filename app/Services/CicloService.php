@@ -185,7 +185,7 @@ class CicloService
                 $blocoAtualizado->minutos_feitos += $minutos;
             }
 
-            if ($concluirBloco || $blocoAtualizado->minutos_feitos >= $blocoAtualizado->minutos_meta) {
+            if ($concluirBloco) {
                 $blocoAtualizado->concluido_na_volta = true;
             }
 
