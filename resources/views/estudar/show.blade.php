@@ -248,7 +248,7 @@
                                 <a href="https://www.youtube.com/results?search_query={{ urlencode($termoBusca . ' concurso aula') }}"
                                     target="_blank" rel="noopener noreferrer"
                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 transition">
-                                    <i data-lucide="youtube" class="w-3 h-3"></i>
+                                    <i data-lucide="video" class="w-3 h-3"></i>
                                     <span>Vídeo-aulas</span>
                                 </a>
                                 <a href="https://www.google.com/search?q={{ urlencode('questoes ' . $bancaNomeBusca . ' ' . $termoBusca) }}"

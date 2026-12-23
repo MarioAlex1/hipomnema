@@ -82,6 +82,7 @@ class EstudoFluxoTest extends TestCase
 
         $this->get(route('estudar.show', $topico))
             ->assertOk()
+            ->assertSee('data-lucide="video"', false)
             ->assertSee('Sair sem concluir')
             ->assertSee('id="btn-sair-sem-concluir"', false)
             ->assertSee('class="hidden flex-1 sm:flex-none px-2.5', false)
