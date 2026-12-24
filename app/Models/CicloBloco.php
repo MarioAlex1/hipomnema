@@ -9,13 +9,21 @@ class CicloBloco extends Model
 {
     protected $table = 'ciclo_blocos';
 
+    protected static function booted(): void
+    {
+        static::creating(function (CicloBloco $bloco): void {
+            $bloco->volta_iniciada_em ??= now();
+        });
+    }
+
     protected $fillable = [
         'objetivo_id',
         'conhecimento_id',
         'ordem',
         'minutos_meta',
         'minutos_feitos',
-        'concluido_na_volta'
+        'concluido_na_volta',
+        'volta_iniciada_em'
     ];
 
     protected function casts(): array
@@ -24,7 +32,8 @@ class CicloBloco extends Model
             'ordem' => 'integer',
             'minutos_meta' => 'integer',
             'minutos_feitos' => 'integer',
-            'concluido_na_volta' => 'boolean'
+            'concluido_na_volta' => 'boolean',
+            'volta_iniciada_em' => 'datetime',
         ];
     }
 

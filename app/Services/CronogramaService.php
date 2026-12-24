@@ -84,6 +84,25 @@ class CronogramaService
     }
 
     /**
+     * Retorna a própria data se ela não for dia livre, ou o próximo dia de estudo disponível.
+     * Retorna null se todos os 7 dias da semana estiverem marcados como dia livre.
+     */
+    public function proximoDiaDeEstudo(Carbon $data, ?array $rotina = null): ?Carbon
+    {
+        $rotina ??= $this->rotinaSemanal();
+        $cursor = $data->copy()->startOfDay();
+
+        for ($i = 0; $i < 7; $i++) {
+            if (! $this->diaEstaLivre($cursor, $rotina)) {
+                return $cursor;
+            }
+            $cursor->addDay();
+        }
+
+        return null;
+    }
+
+    /**
      * @return array<int, Carbon>
      */
     private function datasElegiveisParaNovoConteudo(Carbon $inicio, Carbon $fim): array

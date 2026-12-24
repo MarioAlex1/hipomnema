@@ -556,6 +556,61 @@ class EstudoFluxoTest extends TestCase
         $this->assertSame(0, $comQuestao->fresh()->total_questoes);
     }
 
+    public function test_dashboard_conclui_bloco_com_subtemas_praticados_fora_do_ciclo(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $area = Conhecimento::create(['titulo' => 'Área ciclo externo']);
+        $central = Conhecimento::create(['parent_id' => $area->id, 'titulo' => 'Tema central ciclo', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $subtemaUm = Conhecimento::create(['parent_id' => $central->id, 'titulo' => 'Subtema ciclo um', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $subtemaDois = Conhecimento::create(['parent_id' => $central->id, 'titulo' => 'Subtema ciclo dois', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $proximo = Conhecimento::create(['parent_id' => $area->id, 'titulo' => 'Próximo tópico ciclo', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+
+        $blocoCentral = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $central->id, 'ordem' => 1, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+        $blocoProximo = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $proximo->id, 'ordem' => 2, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+
+        $questaoUm = Questao::create(['conhecimento_id' => $subtemaUm->id, 'enunciado' => 'Questão fora do ciclo um', 'alternativas' => ['A' => 'Correta', 'B' => 'Errada'], 'gabarito' => 'A']);
+        $questaoDois = Questao::create(['conhecimento_id' => $subtemaDois->id, 'enunciado' => 'Questão fora do ciclo dois', 'alternativas' => ['A' => 'Correta', 'B' => 'Errada'], 'gabarito' => 'A']);
+
+        $this->post(route('questoes.responder', $questaoUm), ['marcada' => 'A'])->assertRedirect();
+        $this->get(route('dashboard'))->assertOk();
+        $this->assertFalse($blocoCentral->fresh()->concluido_na_volta);
+
+        $this->post(route('questoes.responder', $questaoDois), ['marcada' => 'A'])->assertRedirect();
+        $this->get(route('dashboard'))->assertOk();
+
+        $this->assertTrue($blocoCentral->fresh()->concluido_na_volta);
+        $this->assertSame($blocoProximo->id, app(\App\Services\CicloService::class)->blocoAtual($objetivo)?->id);
+
+        $blocoCentral->update(['concluido_na_volta' => false]);
+        $this->get(route('dashboard'))->assertOk();
+        $this->assertTrue($blocoCentral->fresh()->concluido_na_volta);
+
+        $this->post(route('ciclo.reiniciar'))->assertRedirect();
+        $this->get(route('dashboard'))->assertOk();
+        $this->assertFalse($blocoCentral->fresh()->concluido_na_volta);
+    }
+
+    public function test_arena_pratica_conclui_bloco_do_ciclo_automaticamente(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $area = Conhecimento::create(['titulo' => 'Área arena ciclo']);
+        $topico = Conhecimento::create(['parent_id' => $area->id, 'titulo' => 'Tópico arena ciclo', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $bloco = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $topico->id, 'ordem' => 1, 'minutos_meta' => 30, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+        $questao = Questao::create(['conhecimento_id' => $topico->id, 'enunciado' => 'Questão arena bloco', 'alternativas' => ['A' => 'Correta', 'B' => 'Errada'], 'gabarito' => 'A']);
+
+        $this->postJson(route('pratica.responder'), [
+            'questao_id' => $questao->id,
+            'marcada' => 'A',
+            'confianca' => 'certeza',
+        ])->assertOk();
+
+        $this->assertTrue($bloco->fresh()->concluido_na_volta);
+    }
+
     public function test_tempo_acima_da_meta_e_subtemas_preservam_minutos_e_redirecionamento(): void
     {
         $objetivo = Objetivo::where('ativo', true)->firstOrFail();

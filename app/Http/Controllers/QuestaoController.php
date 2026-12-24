@@ -6,8 +6,10 @@ namespace App\Http\Controllers;
 
 use App\Enums\CausaErro;
 use App\Enums\DificuldadeQuestao;
+use App\Models\Objetivo;
 use App\Models\Questao;
 use App\Models\RegistroErro;
+use App\Services\CicloService;
 use App\Services\MotorRevisaoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -199,7 +201,7 @@ class QuestaoController extends Controller
         };
     }
 
-    public function responder(Request $request, Questao $questao, MotorRevisaoService $motor): RedirectResponse|JsonResponse
+    public function responder(Request $request, Questao $questao, MotorRevisaoService $motor, CicloService $ciclo): RedirectResponse|JsonResponse
     {
         $dados = $request->validate([
             'marcada'    => ['required', 'string', 'max:10'],
@@ -264,6 +266,10 @@ class QuestaoController extends Controller
         });
 
         $conhecimentoAtualizado = $questao->conhecimento->fresh();
+        $objetivo = Objetivo::where('ativo', true)->first();
+        if ($objetivo) {
+            $ciclo->concluirBlocosAposResponderQuestao($objetivo, $conhecimentoAtualizado);
+        }
 
         $mensagem = $acertou
             ? ($erroAnteriorSuperado
