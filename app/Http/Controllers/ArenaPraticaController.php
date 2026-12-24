@@ -9,8 +9,10 @@ use App\Enums\DificuldadeQuestao;
 use App\Enums\EstadoDominio;
 use App\Models\Banca;
 use App\Models\Conhecimento;
+use App\Models\Objetivo;
 use App\Models\Questao;
 use App\Models\RegistroErro;
+use App\Services\CicloService;
 use App\Services\MotorRevisaoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -120,7 +122,7 @@ class ArenaPraticaController extends Controller
         ]);
     }
 
-    public function responder(Request $request, MotorRevisaoService $motor): RedirectResponse|JsonResponse
+    public function responder(Request $request, MotorRevisaoService $motor, CicloService $ciclo): RedirectResponse|JsonResponse
     {
         $dados = $request->validate([
             'questao_id' => ['required', 'integer', 'exists:questoes,id'],
@@ -210,6 +212,10 @@ class ArenaPraticaController extends Controller
         });
 
         $conhecimentoAtualizado = $questao->conhecimento->fresh();
+        $objetivo = Objetivo::where('ativo', true)->first();
+        if ($objetivo && $conhecimentoAtualizado) {
+            $ciclo->concluirBlocosAposResponderQuestao($objetivo, $conhecimentoAtualizado);
+        }
 
         if (! $acertou) {
             $mensagem = "Você marcou {$marcadaVisual}, mas o gabarito é {$gabaritoVisual}. Erro enviado para o Caderno e assunto agendado para D1.";

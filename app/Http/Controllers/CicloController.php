@@ -45,6 +45,7 @@ class CicloController extends Controller
                 'minutos_meta'       => $dados['minutos_meta'],
                 'minutos_feitos'     => 0,
                 'concluido_na_volta' => false,
+                'volta_iniciada_em'  => now(),
             ]);
 
             $this->normalizarOrdem($objetivo->id, $bloco->id);
@@ -74,7 +75,12 @@ class CicloController extends Controller
                 'conhecimento_id'    => (int) $dados['conhecimento_id'],
                 'minutos_meta'       => (int) $dados['minutos_meta'],
                 'ordem'              => (int) $dados['ordem'],
-                'concluido_na_volta' => $bloco->minutos_feitos >= (int) $dados['minutos_meta'],
+                'concluido_na_volta' => (int) $dados['conhecimento_id'] === $bloco->conhecimento_id
+                    ? $bloco->concluido_na_volta
+                    : false,
+                'volta_iniciada_em'  => (int) $dados['conhecimento_id'] === $bloco->conhecimento_id
+                    ? $bloco->volta_iniciada_em
+                    : now(),
             ]);
 
             $this->normalizarOrdem($bloco->objetivo_id, $bloco->id);
@@ -154,6 +160,7 @@ class CicloController extends Controller
         CicloBloco::where('objetivo_id', $objetivo->id)->update([
             'minutos_feitos'     => 0,
             'concluido_na_volta' => false,
+            'volta_iniciada_em'  => now(),
         ]);
 
         if ($request->expectsJson()) {

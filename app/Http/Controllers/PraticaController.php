@@ -23,6 +23,8 @@ class PraticaController extends Controller
             'tipo'             => ['required', 'in:TEORIA,REVISAO_ATIVA,QUESTOES'],
             'total_questoes'   => ['required', 'integer', 'min:0'],
             'acertos'          => ['required', 'integer', 'min:0', 'lte:total_questoes'],
+            'questoes_feitas'  => ['nullable', 'integer', 'min:0'],
+            'flashcards_feitos' => ['nullable', 'integer', 'min:0'],
             'minutos_liquidos' => ['required', 'integer', 'min:1'],
             'data_pratica'     => ['nullable', 'date'],
             'contexto'         => ['nullable', 'boolean'],
@@ -57,11 +59,16 @@ class PraticaController extends Controller
 
         $temProximoSubtema = ($contexto && $acaoAposConcluir !== 'permanecer' && ($primeiroSubtema !== null || ! empty($dados['ciclo_bloco_id'])))
             || (! $contexto && $acaoAposConcluir !== 'permanecer' && $proximoSubtema !== null);
+        $temCriterioEstudo = (int) $dados['total_questoes'] > 0
+            || (int) ($dados['questoes_feitas'] ?? 0) > 0
+            || (int) ($dados['flashcards_feitos'] ?? 0) > 0;
 
-        DB::transaction(function () use ($dados, $motor, $ciclo, &$blocoIdRegistrado, $temProximoSubtema): void {
+        DB::transaction(function () use ($dados, $motor, $ciclo, &$blocoIdRegistrado, $temCriterioEstudo, $temProximoSubtema): void {
             $blocoId = $dados['ciclo_bloco_id'] ?? null;
             $blocoIdRegistrado = $blocoId ? (int) $blocoId : null;
             unset($dados['ciclo_bloco_id']);
+            unset($dados['questoes_feitas']);
+            unset($dados['flashcards_feitos']);
             unset($dados['contexto']);
             unset($dados['grupo_id'], $dados['subtema_indice'], $dados['subtemas_total'], $dados['acao_apos_concluir']);
 
@@ -71,7 +78,7 @@ class PraticaController extends Controller
             if ($blocoId) {
                 $bloco = CicloBloco::find($blocoId);
                 if ($bloco) {
-                    $ciclo->registrarMinutos($bloco, (int) $dados['minutos_liquidos'], ! $temProximoSubtema);
+                    $ciclo->registrarMinutos($bloco, (int) $dados['minutos_liquidos'], $temCriterioEstudo && ! $temProximoSubtema);
                 }
             }
         });
@@ -83,8 +90,9 @@ class PraticaController extends Controller
                 $restante = $bloco
                     ? max(0, (int) $bloco->minutos_meta - (int) $bloco->minutos_feitos)
                     : 0;
+                $minutosPlanejados = $restante > 0 ? $restante : (int) ($bloco?->minutos_meta ?? 0);
                 $minutosPorSubtema = $bloco && $subtemas->count() > 0
-                    ? max(1, intdiv(max(1, $restante), $subtemas->count()))
+                    ? max(1, intdiv(max(1, $minutosPlanejados), $subtemas->count()))
                     : null;
 
                 return redirect()->route('estudar.show', array_filter([
@@ -105,7 +113,8 @@ class PraticaController extends Controller
                 ? max(0, (int) $blocoAtual->minutos_meta - (int) $blocoAtual->minutos_feitos)
                 : (int) $dados['minutos_liquidos'];
             $subtemasRestantes = max(1, $subtemas->count() - ((int) $subtemaIndice + 1));
-            $minutosProximo = max(1, intdiv(max(1, $restante), $subtemasRestantes));
+            $minutosPlanejados = $restante > 0 ? $restante : (int) ($blocoAtual?->minutos_meta ?? $restante);
+            $minutosProximo = max(1, intdiv(max(1, $minutosPlanejados), $subtemasRestantes));
 
             return redirect()->route('estudar.show', [
                 'conhecimento' => $proximoSubtema->id,

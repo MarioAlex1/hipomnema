@@ -34,12 +34,19 @@ class CronogramaController extends Controller
         $periodos = ['Hoje' => [], 'Amanhã' => [], 'Próximos 7 dias' => [], 'Futuro' => []];
         $atrasadas = [];
         $porDia = [];
+        $rotinaSemanal = $cronograma->rotinaSemanal();
         foreach ($nos as $no) {
             $item = $itens->get($no->id);
             if ($item?->data_planejada && $no->estado_dominio === EstadoDominio::NAO_INICIADO) $this->addEntry($porDia, $periodos, ['tipo' => 'Conteúdo Novo', 'data' => $item->data_planejada, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)]);
             if ($no->proxima_revisao && $no->estado_dominio !== EstadoDominio::NAO_INICIADO) {
-                if ($no->proxima_revisao->lt(today())) $atrasadas[] = ['tipo' => 'Revisão Atrasada', 'data' => $no->proxima_revisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)];
-                else $this->addEntry($porDia, $periodos, ['tipo' => 'Revisão Espaçada', 'data' => $no->proxima_revisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)]);
+                if ($no->proxima_revisao->lt(today())) {
+                    $atrasadas[] = ['tipo' => 'Revisão Atrasada', 'data' => $no->proxima_revisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)];
+                } else {
+                    $dataRevisao = $cronograma->diaEstaLivre($no->proxima_revisao, $rotinaSemanal)
+                        ? ($cronograma->proximoDiaDeEstudo($no->proxima_revisao, $rotinaSemanal) ?? $no->proxima_revisao)
+                        : $no->proxima_revisao;
+                    $this->addEntry($porDia, $periodos, ['tipo' => 'Revisão Espaçada', 'data' => $dataRevisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)]);
+                }
             }
         }
         foreach ($periodos as &$lista) usort($lista, fn ($a, $b) => $a['data']->getTimestamp() <=> $b['data']->getTimestamp());
@@ -55,7 +62,7 @@ class CronogramaController extends Controller
             'disciplinaId' => $disciplinaId,
             'porDia' => collect($porDia)->sortKeys(),
             'atrasadas' => collect($atrasadas)->sortBy('data')->values(),
-            'rotinaSemanal' => $cronograma->rotinaSemanal(),
+            'rotinaSemanal' => $rotinaSemanal,
         ]);
     }
 
@@ -103,7 +110,7 @@ class CronogramaController extends Controller
     {
         $dados = $request->validate([
             'dias'       => ['required', 'array'],
-            'dias.*'     => ['required', 'in:novo_e_revisao,somente_revisao'],
+            'dias.*'     => ['required', 'in:novo_e_revisao,somente_revisao,dia_livre'],
             'estrategia' => ['nullable', 'in:equilibrada,alternar_disciplinas'],
         ]);
 

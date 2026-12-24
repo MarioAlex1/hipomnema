@@ -24,9 +24,12 @@ class DiagnosticoService
         $modoCarga = in_array($modoCarga, ['dia_livre', 'dia_trabalho'], true)
             ? $modoCarga
             : session('modo_carga_diaria', 'dia_livre');
+        $hojeDiaLivre = $this->cronograma->diaEstaLivre(today());
         $limiteRevisoes = $this->limiteRevisoes($modoCarga);
         $redistribuicao = $this->motor->redistribuirRevisoesAcumuladas($objetivo, $limiteRevisoes, $modoCarga);
         $revisoesVencidas = Conhecimento::revisaoVencida()->count();
+        $revisoesHoje = $hojeDiaLivre ? 0 : (int) $redistribuicao['hoje'];
+        $revisoesRedistribuidas = $hojeDiaLivre ? 0 : (int) $redistribuicao['redistribuidas'];
         $novosHoje = $this->novosAtivosHoje($objetivo, $modoCarga);
 
         $diasParaProva = $objetivo?->data_prova
@@ -56,11 +59,11 @@ class DiagnosticoService
             'progresso_edital'  => $progressoEdital,
             'itens_concluidos'  => $itensDominados,
             'total_itens'       => $totalItensEdital,
-            'revisoes_hoje'     => (int) $redistribuicao['hoje'],
+            'revisoes_hoje'     => $revisoesHoje,
             'revisoes_vencidas' => $revisoesVencidas,
-            'revisoes_redistribuidas' => (int) $redistribuicao['redistribuidas'],
+            'revisoes_redistribuidas' => $revisoesRedistribuidas,
             'novos_hoje'        => $novosHoje,
-            'tarefas_hoje'      => (int) $redistribuicao['hoje'] + $novosHoje,
+            'tarefas_hoje'      => $revisoesHoje + $novosHoje,
             'flashcards_hoje'   => Flashcard::whereDate('proxima_revisao', '<=', today())->count(),
             'erros_pendentes'   => RegistroErro::where('superado', false)->count(),
             'minutos_hoje'      => (int) SessaoPratica::whereDate('data_pratica', today())->sum('minutos_liquidos'),

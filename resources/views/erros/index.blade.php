@@ -103,7 +103,7 @@
                 @endphp
                 <a href="{{ $urlCausa }}"
                     class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition {{ $causa->badgeClasses() }} {{ $ativa ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white dark:ring-offset-slate-900' : 'opacity-85 hover:opacity-100' }}">
-                    {{ $causa->label() }}: {{ $contadores[$causa->value] ?? 0 }}
+                    {{ $causa->label() }}: <span data-contador-causa="{{ $causa->value }}">{{ $contadores[$causa->value] ?? 0 }}</span>
                 </a>
             @endforeach
         </div>
@@ -116,7 +116,7 @@
             @php
                 $falhasTopico = (int) ($falhasPorTopico[$erro->conhecimento_id] ?? 0);
             @endphp
-            <article class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
+            <article data-causa="{{ $erro->causa_raiz->value }}" data-conhecimento-id="{{ $erro->conhecimento_id }}" class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2 min-w-0">
                         <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full {{ $erro->causa_raiz->badgeClasses() }}">
@@ -127,7 +127,7 @@
                         </span>
                         @if ($falhasTopico > 1)
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30">
-                                {{ $falhasTopico }} falhas no tópico
+                                <span data-falhas-topico>{{ $falhasTopico }} falhas no tópico</span>
                             </span>
                         @endif
                     </div>
@@ -182,7 +182,7 @@
                         </button>
 
                         @if (! $erro->superado)
-                            <form action="{{ route('erros.superar', $erro) }}" method="POST">
+                            <form action="{{ route('erros.superar', $erro) }}" method="POST" onsubmit="return superarErroAjax(event, this)">
                                 @csrf
                                 @method('PATCH')
                                 <button type="submit"
@@ -257,6 +257,57 @@
 
 <script>
     let errosBuscaTimer = null;
+    const errosApenasPendentes = @json($apenasPendentes);
+
+    async function superarErroAjax(event, form) {
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        if (!button || button.disabled) return false;
+
+        button.disabled = true;
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: new FormData(form),
+            });
+            if (!response.ok || !(await response.json()).sucesso) throw new Error('Falha ao atualizar erro');
+
+            const article = form.closest('article');
+            if (errosApenasPendentes && article) {
+                const container = document.getElementById('erros-resultados-container');
+                const causa = article.dataset.causa;
+                const contador = Array.from(document.querySelectorAll('[data-contador-causa]'))
+                    .find(element => element.dataset.contadorCausa === causa);
+                if (contador) contador.textContent = Math.max(0, Number(contador.textContent) - 1);
+
+                const topicoId = article.dataset.conhecimentoId;
+                article.remove();
+                const restantesDoTopico = Array.from(container.querySelectorAll('article'))
+                    .filter(element => element.dataset.conhecimentoId === topicoId);
+                restantesDoTopico.forEach(element => {
+                    const badge = element.querySelector('[data-falhas-topico]');
+                    if (!badge) return;
+                    if (restantesDoTopico.length < 2) badge.remove();
+                    else badge.textContent = `${restantesDoTopico.length} falhas no tópico`;
+                });
+
+                if (!container.querySelector('article')) {
+                    container.innerHTML = '<div class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-8 text-center shadow-sm"><p class="text-sm text-slate-500 dark:text-slate-400">Nenhum erro encontrado neste filtro.</p></div>';
+                }
+            } else {
+                form.outerHTML = '<span class="text-xs font-medium text-emerald-600 dark:text-emerald-400 px-2">Superado</span>';
+            }
+        } catch (error) {
+            button.disabled = false;
+            button.textContent = 'Tente novamente';
+        }
+
+        return false;
+    }
 
     function obterErrosEditarMap() {
         const el = document.getElementById('erros-payload-json');

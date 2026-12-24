@@ -33,6 +33,28 @@ class EstudoFluxoTest extends TestCase
         $this->get(route('estudar.show', $topico))->assertOk()->assertSee('Roteiro, Links');
     }
 
+    public function test_superar_erro_responde_com_json_para_atualizacao_sem_reload(): void
+    {
+        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+        $erro = RegistroErro::create([
+            'conhecimento_id' => $topico->id,
+            'causa_raiz'      => 'LACUNA_TEORICA',
+            'conceito_chave'  => 'Revisar este conceito.',
+            'superado'        => false,
+        ]);
+
+        $this->get(route('erros.index'))
+            ->assertOk()
+            ->assertSee('onsubmit="return superarErroAjax(event, this)"', false);
+
+        $this->patchJson(route('erros.superar', $erro))
+            ->assertOk()
+            ->assertJsonPath('sucesso', true)
+            ->assertJsonPath('superado', true);
+
+        $this->assertTrue($erro->fresh()->superado);
+    }
+
     public function test_sala_de_estudos_preenche_bloco_minutos_e_modo_da_url(): void
     {
         $objetivo = Objetivo::where('ativo', true)->firstOrFail();
@@ -52,6 +74,72 @@ class EstudoFluxoTest extends TestCase
         $response->assertSee('value="0"', false);
         $response->assertSee('<option value="REVISAO_ATIVA" selected>Revisão Ativa</option>', false);
         $response->assertSee('Contagem 45 min');
+    }
+
+    public function test_sala_oferece_saida_sem_concluir_sessao(): void
+    {
+        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+
+        $this->get(route('estudar.show', $topico))
+            ->assertOk()
+            ->assertSee('data-lucide="video"', false)
+            ->assertSee('Sair sem concluir')
+            ->assertSee('id="btn-sair-sem-concluir"', false)
+            ->assertSee('class="hidden flex-1 sm:flex-none px-2.5', false)
+            ->assertSee('sairSemConcluirSessao()', false)
+            ->assertSee('role="dialog" aria-modal="true"', false)
+            ->assertSee('Continuar estudando')
+            ->assertSee('O tempo desta sessão não será registrado.')
+            ->assertSee('confirmarSaidaSemConcluir()', false)
+            ->assertDontSee('window.confirm', false);
+    }
+
+    public function test_entrar_no_bloco_abre_diretamente_a_sala_do_subtema(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $tema = Conhecimento::create([
+            'titulo'         => 'Tema Pai do Fluxo',
+            'estado_dominio' => EstadoDominio::NAO_INICIADO,
+        ]);
+        $subtema = Conhecimento::create([
+            'parent_id'      => $tema->id,
+            'titulo'         => 'Subtema do Bloco Atual',
+            'estado_dominio' => EstadoDominio::NAO_INICIADO,
+        ]);
+        $bloco = CicloBloco::create([
+            'objetivo_id'        => $objetivo->id,
+            'conhecimento_id'    => $subtema->id,
+            'ordem'              => 1,
+            'minutos_meta'       => 30,
+            'minutos_feitos'     => 0,
+            'concluido_na_volta' => false,
+        ]);
+
+        $salaUrl = route('estudar.show', [
+            'conhecimento'   => $subtema->id,
+            'ciclo_bloco_id' => $bloco->id,
+            'minutos'        => 30,
+            'modo'           => 'estudo',
+        ]);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('href="' . e($salaUrl) . '"', false);
+
+        $this->get($salaUrl)
+            ->assertOk()
+            ->assertSee('Subtema do Bloco Atual')
+            ->assertSee('timer-display', false)
+            ->assertSee('Roteiro, Links &amp; Resumo', false)
+            ->assertSee('Flashcards (')
+            ->assertSee('Questões (')
+            ->assertSee('Importar JSON')
+            ->assertSee('Ver visão geral do tema')
+            ->assertDontSee('Concluir contexto e ir para o subtema');
+
+        $this->assertSame(EstadoDominio::NAO_INICIADO, $subtema->fresh()->estado_dominio);
     }
 
     public function test_adicionar_e_remover_links_de_estudo_via_json_e_redirect(): void
@@ -137,11 +225,20 @@ class EstudoFluxoTest extends TestCase
             'intervalo_dias'  => 1,
             'proxima_revisao' => today(),
         ]);
+        $erroFlashcard = RegistroErro::create([
+            'conhecimento_id' => $topico->id,
+            'flashcard_id'    => $card->id,
+            'causa_raiz'      => 'LACUNA_TEORICA',
+            'conceito_chave'  => 'Revisar a resposta deste flashcard.',
+            'superado'        => false,
+        ]);
 
         $this->postJson(route('flashcards.responder', $card), ['acertou' => 1])
             ->assertOk()
             ->assertJsonPath('acertou', true)
             ->assertJsonPath('intervalo_dias', 3);
+
+        $this->assertTrue($erroFlashcard->fresh()->superado);
 
         $questao = Questao::create([
             'conhecimento_id' => $topico->id,
@@ -170,8 +267,12 @@ class EstudoFluxoTest extends TestCase
         $this->get(route('estudar.show', $topico))
             ->assertOk()
             ->assertSee('Hoje: 1 respondidas · 0 acertos')
+            ->assertSee('name="questoes_feitas" id="input-questoes-feitas-sessao" value="1"', false)
+            ->assertSee('name="flashcards_feitos" value="1"', false)
             ->assertSee('Respondida hoje')
-            ->assertSee('Resolvida 1x · Hoje');
+            ->assertSee('Resolvida 1x · Hoje')
+            ->assertSee("e.key === 'ArrowRight'", false)
+            ->assertSee("e.key === 'ArrowLeft'", false);
 
         $this->assertTrue(
             RegistroErro::where('questao_id', $questao->id)->where('superado', false)->exists()
@@ -282,6 +383,43 @@ class EstudoFluxoTest extends TestCase
         $this->assertSame(EstadoDominio::NAO_INICIADO, $atrasado->fresh()->estado_dominio);
     }
 
+    public function test_bloco_concluido_nao_exibe_badge_de_atraso_no_ciclo(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $topico = Conhecimento::create([
+            'parent_id'      => $pai->id,
+            'titulo'         => 'Bloco Atrasado Concluído',
+            'estado_dominio' => EstadoDominio::NAO_INICIADO,
+        ]);
+        ObjetivoItem::create([
+            'objetivo_id'     => $objetivo->id,
+            'conhecimento_id' => $topico->id,
+            'texto_edital'    => $topico->titulo,
+            'peso'            => 3,
+            'ordem'           => 999,
+            'data_planejada'  => today()->subDays(37),
+        ]);
+        CicloBloco::create([
+            'objetivo_id'        => $objetivo->id,
+            'conhecimento_id'    => $topico->id,
+            'ordem'              => 1,
+            'minutos_meta'       => 30,
+            'minutos_feitos'     => 30,
+            'concluido_na_volta' => true,
+        ]);
+
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('Bloco Atrasado Concluído')
+            ->assertSee('Feito')
+            ->assertDontSee('Atrasado 37d');
+
+        $this->assertSame(EstadoDominio::NAO_INICIADO, $topico->fresh()->estado_dominio);
+    }
+
     public function test_redistribuir_revisoes_acumuladas_equilibra_carga_diaria_antes_da_prova(): void
     {
         Conhecimento::whereNotNull('parent_id')
@@ -330,20 +468,20 @@ class EstudoFluxoTest extends TestCase
             'conhecimento_id'  => $t1->id,
             'ciclo_bloco_id'   => $b1->id,
             'tipo'             => 'TEORIA',
-            'total_questoes'   => 0,
-            'acertos'          => 0,
-            'minutos_liquidos' => 60,
+            'total_questoes'   => 1,
+            'acertos'          => 1,
+            'minutos_liquidos' => 25,
         ])->assertRedirect();
 
         // Apenas t1 foi atualizado para D+1
-        $this->assertSame(EstadoDominio::ESTUDADO, $t1->fresh()->estado_dominio);
+        $this->assertSame(EstadoDominio::REVISADO, $t1->fresh()->estado_dominio);
         $this->assertSame($hoje->copy()->addDay()->toDateString(), $t1->fresh()->proxima_revisao?->toDateString());
         $this->assertSame(EstadoDominio::NAO_INICIADO, $t2->fresh()->estado_dominio);
         $this->assertSame(EstadoDominio::NAO_INICIADO, $t3->fresh()->estado_dominio);
 
         // b1 foi concluído, mas b2 e b3 permanecem pendentes hoje e com data_planejada = hoje
         $this->assertTrue($b1->fresh()->concluido_na_volta);
-        $this->assertSame(60, $b1->fresh()->minutos_feitos);
+        $this->assertSame(25, $b1->fresh()->minutos_feitos);
         $this->assertFalse($b2->fresh()->concluido_na_volta);
         $this->assertFalse($b3->fresh()->concluido_na_volta);
         $this->assertSame($hoje->toDateString(), $item2->fresh()->data_planejada?->toDateString());
@@ -351,8 +489,174 @@ class EstudoFluxoTest extends TestCase
 
         $this->get(route('dashboard'))
             ->assertOk()
+            ->assertSee('Bloco Atual · #2')
             ->assertSee('Bloco Hoje 2')
-            ->assertSee('Bloco Hoje 3');
+            ->assertSee('Bloco Hoje 3')
+            ->assertSee('25m estudados');
+    }
+
+    public function test_bloco_exige_questao_ou_flashcard_para_concluir(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $pai = Conhecimento::whereNull('parent_id')->firstOrFail();
+
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $semCriterio = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Sessão sem critério', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $comFlashcard = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Sessão com card', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $comQuestao = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Sessão com questão respondida', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+
+        $blocoSemCriterio = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $semCriterio->id, 'ordem' => 1, 'minutos_meta' => 30, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+        $blocoComFlashcard = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $comFlashcard->id, 'ordem' => 2, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+        $blocoComQuestao = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $comQuestao->id, 'ordem' => 3, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+
+        $this->post(route('praticas.store'), [
+            'conhecimento_id'  => $semCriterio->id,
+            'ciclo_bloco_id'   => $blocoSemCriterio->id,
+            'tipo'             => 'TEORIA',
+            'total_questoes'   => 0,
+            'acertos'          => 0,
+            'minutos_liquidos' => 30,
+        ])->assertRedirect();
+
+        $this->assertFalse($blocoSemCriterio->fresh()->concluido_na_volta);
+
+        $this->patch(route('ciclo.update', $blocoSemCriterio), [
+            'conhecimento_id' => $semCriterio->id,
+            'minutos_meta'    => 10,
+            'ordem'           => 1,
+        ])->assertRedirect();
+
+        $this->assertFalse($blocoSemCriterio->fresh()->concluido_na_volta);
+
+        $this->post(route('praticas.store'), [
+            'conhecimento_id'   => $comFlashcard->id,
+            'ciclo_bloco_id'    => $blocoComFlashcard->id,
+            'tipo'              => 'TEORIA',
+            'total_questoes'    => 0,
+            'acertos'           => 0,
+            'flashcards_feitos' => 1,
+            'minutos_liquidos'  => 20,
+        ])->assertRedirect();
+
+        $this->assertTrue($blocoComFlashcard->fresh()->concluido_na_volta);
+        $this->assertSame(20, $blocoComFlashcard->fresh()->minutos_feitos);
+
+        $this->post(route('praticas.store'), [
+            'conhecimento_id'  => $comQuestao->id,
+            'ciclo_bloco_id'   => $blocoComQuestao->id,
+            'tipo'             => 'TEORIA',
+            'total_questoes'   => 0,
+            'acertos'          => 0,
+            'questoes_feitas'  => 1,
+            'minutos_liquidos' => 20,
+        ])->assertRedirect();
+
+        $this->assertTrue($blocoComQuestao->fresh()->concluido_na_volta);
+        $this->assertSame(0, $comQuestao->fresh()->total_questoes);
+    }
+
+    public function test_dashboard_conclui_bloco_com_subtemas_praticados_fora_do_ciclo(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $area = Conhecimento::create(['titulo' => 'Área ciclo externo']);
+        $central = Conhecimento::create(['parent_id' => $area->id, 'titulo' => 'Tema central ciclo', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $subtemaUm = Conhecimento::create(['parent_id' => $central->id, 'titulo' => 'Subtema ciclo um', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $subtemaDois = Conhecimento::create(['parent_id' => $central->id, 'titulo' => 'Subtema ciclo dois', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $proximo = Conhecimento::create(['parent_id' => $area->id, 'titulo' => 'Próximo tópico ciclo', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+
+        $blocoCentral = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $central->id, 'ordem' => 1, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+        $blocoProximo = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $proximo->id, 'ordem' => 2, 'minutos_meta' => 60, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+
+        $questaoUm = Questao::create(['conhecimento_id' => $subtemaUm->id, 'enunciado' => 'Questão fora do ciclo um', 'alternativas' => ['A' => 'Correta', 'B' => 'Errada'], 'gabarito' => 'A']);
+        $questaoDois = Questao::create(['conhecimento_id' => $subtemaDois->id, 'enunciado' => 'Questão fora do ciclo dois', 'alternativas' => ['A' => 'Correta', 'B' => 'Errada'], 'gabarito' => 'A']);
+
+        $this->post(route('questoes.responder', $questaoUm), ['marcada' => 'A'])->assertRedirect();
+        $this->get(route('dashboard'))->assertOk();
+        $this->assertFalse($blocoCentral->fresh()->concluido_na_volta);
+
+        $this->post(route('questoes.responder', $questaoDois), ['marcada' => 'A'])->assertRedirect();
+        $this->get(route('dashboard'))->assertOk();
+
+        $this->assertTrue($blocoCentral->fresh()->concluido_na_volta);
+        $this->assertSame($blocoProximo->id, app(\App\Services\CicloService::class)->blocoAtual($objetivo)?->id);
+
+        $blocoCentral->update(['concluido_na_volta' => false]);
+        $this->get(route('dashboard'))->assertOk();
+        $this->assertTrue($blocoCentral->fresh()->concluido_na_volta);
+
+        $this->post(route('ciclo.reiniciar'))->assertRedirect();
+        $this->get(route('dashboard'))->assertOk();
+        $this->assertFalse($blocoCentral->fresh()->concluido_na_volta);
+    }
+
+    public function test_arena_pratica_conclui_bloco_do_ciclo_automaticamente(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        CicloBloco::where('objetivo_id', $objetivo->id)->delete();
+
+        $area = Conhecimento::create(['titulo' => 'Área arena ciclo']);
+        $topico = Conhecimento::create(['parent_id' => $area->id, 'titulo' => 'Tópico arena ciclo', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $bloco = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $topico->id, 'ordem' => 1, 'minutos_meta' => 30, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+        $questao = Questao::create(['conhecimento_id' => $topico->id, 'enunciado' => 'Questão arena bloco', 'alternativas' => ['A' => 'Correta', 'B' => 'Errada'], 'gabarito' => 'A']);
+
+        $this->postJson(route('pratica.responder'), [
+            'questao_id' => $questao->id,
+            'marcada' => 'A',
+            'confianca' => 'certeza',
+        ])->assertOk();
+
+        $this->assertTrue($bloco->fresh()->concluido_na_volta);
+    }
+
+    public function test_tempo_acima_da_meta_e_subtemas_preservam_minutos_e_redirecionamento(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $pai = Conhecimento::create(['titulo' => 'Tema com sequência', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $subtema1 = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Primeiro subtema', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $subtema2 = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Segundo subtema', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $bloco = CicloBloco::create(['objetivo_id' => $objetivo->id, 'conhecimento_id' => $pai->id, 'ordem' => 1, 'minutos_meta' => 30, 'minutos_feitos' => 0, 'concluido_na_volta' => false]);
+
+        $this->post(route('praticas.store'), [
+            'conhecimento_id'  => $subtema1->id,
+            'ciclo_bloco_id'   => $bloco->id,
+            'grupo_id'         => $pai->id,
+            'subtema_indice'   => 0,
+            'subtemas_total'   => 2,
+            'tipo'             => 'TEORIA',
+            'total_questoes'   => 1,
+            'acertos'          => 1,
+            'minutos_liquidos' => 700,
+        ])->assertRedirect(route('estudar.show', [
+            'conhecimento'    => $subtema2->id,
+            'ciclo_bloco_id'  => $bloco->id,
+            'minutos'         => 30,
+            'modo'            => 'estudo',
+            'grupo_id'        => $pai->id,
+            'subtema_indice'  => 1,
+            'subtemas_total'  => 2,
+        ]));
+
+        $this->assertSame(700, $bloco->fresh()->minutos_feitos);
+        $this->assertFalse($bloco->fresh()->concluido_na_volta);
+
+        $this->post(route('praticas.store'), [
+            'conhecimento_id'   => $subtema2->id,
+            'ciclo_bloco_id'    => $bloco->id,
+            'grupo_id'          => $pai->id,
+            'subtema_indice'    => 1,
+            'subtemas_total'    => 2,
+            'tipo'              => 'TEORIA',
+            'total_questoes'    => 0,
+            'acertos'           => 0,
+            'flashcards_feitos' => 1,
+            'minutos_liquidos'  => 25,
+        ])->assertRedirect();
+
+        $this->assertSame(725, $bloco->fresh()->minutos_feitos);
+        $this->assertTrue($bloco->fresh()->concluido_na_volta);
     }
 
     public function test_arena_pratica_filtros_intercalado_e_calibracao_metacognitiva(): void

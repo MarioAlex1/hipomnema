@@ -520,15 +520,27 @@
 
             if (no.has_children) {
                 const aberta = filtrando || nosAbertos.has(no.id);
+                const corGuia = document.documentElement.classList.contains('dark')
+                    ? 'rgba(100, 116, 139, .5)'
+                    : 'rgba(148, 163, 184, .45)';
+                const guias = Array.from({ length: Math.max(0, no.nivel - 1) }, (_, index) => {
+                    const posicao = 20 + index * 20;
+                    return `linear-gradient(to right, transparent ${posicao - 1}px, ${corGuia} ${posicao}px, transparent ${posicao + 1}px)`;
+                }).join(',');
+                const estiloNivel = no.nivel === 1
+                    ? 'bg-sky-50/80 dark:bg-sky-950/30 border-l-4 border-l-sky-500 dark:border-l-sky-400'
+                    : no.nivel === 2
+                        ? 'bg-slate-50/80 dark:bg-slate-800/65 border-l-4 border-l-teal-500 dark:border-l-teal-400'
+                        : 'bg-white dark:bg-slate-900/70 border-l-4 border-l-slate-300 dark:border-l-slate-600';
                 let out = `
                     <tr onclick="toggleNo(${no.id})"
-                        class="cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition ${no.nivel === 1 ? 'bg-slate-50/40 dark:bg-slate-900/60' : ''}">
-                        <td style="padding-left: ${padPl}px" class="py-3 pr-3 font-semibold text-slate-900 dark:text-slate-100">
+                        class="cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-700/50 transition ${estiloNivel}">
+                        <td style="padding-left: ${padPl}px; ${guias ? `background-image: ${guias};` : ''}" class="py-3 pr-3 font-semibold text-slate-900 dark:text-slate-100">
                             <div class="flex items-start gap-2 min-w-0">
-                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"></i>
+                                <i data-lucide="${aberta ? 'chevron-down' : 'chevron-right'}" class="w-3.5 h-3.5 text-slate-500 dark:text-slate-300 shrink-0 mt-0.5"></i>
                                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                                     <span class="min-w-0 break-words">${esc(no.titulo)}</span>
-                                    <span class="shrink-0 whitespace-nowrap text-[10px] font-mono font-normal px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Agrupador · ${no.total_folhas} subtemas</span>
+                                    <span class="shrink-0 whitespace-nowrap text-[10px] font-mono font-medium px-2 py-0.5 rounded-full bg-white/80 text-slate-600 border border-slate-200 dark:bg-slate-950/70 dark:text-slate-300 dark:border-slate-700">Nível ${no.nivel} · ${no.total_folhas} subtemas</span>
                                 </div>
                             </div>
                         </td>

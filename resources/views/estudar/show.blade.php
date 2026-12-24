@@ -16,6 +16,9 @@
         $questoesRespondidasHoje = $conhecimento->questoes->filter(fn ($questao) => $questao->ultima_resposta_em?->isToday());
         $qtdQuestoesRespondidasHoje = $questoesRespondidasHoje->count();
         $qtdQuestoesAcertosHoje = $questoesRespondidasHoje->where('ultima_resposta_acertou', true)->count();
+        $qtdFlashcardsRespondidosHoje = $conhecimento->flashcards->filter(
+            fn ($card) => $card->updated_at?->isToday() && ($card->revisoes_certas + $card->revisoes_erradas) > 0
+        )->count();
         $respostaFlash = session('questao_respondida');
         $bancaNomeBusca = $objetivo?->banca?->nome ?? 'concurso';
         $termoBusca = $conhecimento->titulo;
@@ -30,7 +33,11 @@
                     <a href="{{ route('dashboard') }}" class="hover:text-blue-600 dark:hover:text-blue-400 transition">Hoje</a>
                     @if ($conhecimento->pai)
                         <span>›</span>
-                        <span class="truncate max-w-[220px]">{{ $conhecimento->pai->titulo }}</span>
+                        <a href="{{ route('estudar.show', $conhecimento->pai) }}"
+                            class="truncate max-w-[220px] hover:text-blue-600 dark:hover:text-blue-400 transition"
+                            title="Ver visão geral do tema">
+                            Ver visão geral do tema
+                        </a>
                     @endif
                     <span id="badge-estado-topico"
                         class="px-2 py-0.5 rounded-full text-[11px] font-medium {{ $conhecimento->estado_dominio->badgeClasses() }}">
@@ -92,6 +99,11 @@
                     <button type="button" onclick="resetarTimer()" title="Zerar cronômetro"
                         class="flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                         Zerar
+                    </button>
+                    <button type="button" id="btn-sair-sem-concluir" onclick="sairSemConcluirSessao()" title="Sair sem registrar esta sessão"
+                        class="hidden flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 text-xs font-medium transition">
+                        <i data-lucide="log-out" class="inline-block w-3.5 h-3.5 mr-1 align-[-2px]"></i>
+                        Sair sem concluir
                     </button>
                     <button type="button" id="btn-timer-autostart" onclick="toggleAutoStartTimer()"
                         title="Iniciar cronômetro automaticamente ao entrar na sala"
@@ -236,7 +248,7 @@
                                 <a href="https://www.youtube.com/results?search_query={{ urlencode($termoBusca . ' concurso aula') }}"
                                     target="_blank" rel="noopener noreferrer"
                                     class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 transition">
-                                    <i data-lucide="youtube" class="w-3 h-3"></i>
+                                    <i data-lucide="video" class="w-3 h-3"></i>
                                     <span>Vídeo-aulas</span>
                                 </a>
                                 <a href="https://www.google.com/search?q={{ urlencode('questoes ' . $bancaNomeBusca . ' ' . $termoBusca) }}"
@@ -556,6 +568,8 @@
                         class="space-y-3">
                         @csrf
                         <input type="hidden" name="conhecimento_id" value="{{ $conhecimento->id }}">
+                        <input type="hidden" name="questoes_feitas" id="input-questoes-feitas-sessao" value="{{ $qtdQuestoesRespondidasHoje }}">
+                        <input type="hidden" name="flashcards_feitos" value="{{ $qtdFlashcardsRespondidosHoje }}">
                         @if ($blocoCiclo)
                             <input type="hidden" name="ciclo_bloco_id" value="{{ $blocoCiclo->id }}">
                         @endif
@@ -582,7 +596,7 @@
                                     </label>
                                 </div>
                                 <input type="number" name="minutos_liquidos" id="input-minutos-sessao"
-                                    value="0" min="0" max="600" required
+                                    value="0" min="0" required
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 px-2.5 py-2 text-xs font-mono font-bold focus:border-blue-500 outline-none">
                             </div>
                         </div>
@@ -638,10 +652,12 @@
                             <input type="hidden" name="contexto" value="1">
                             <input type="hidden" name="grupo_id" value="{{ $conhecimento->id }}">
                             <input type="hidden" name="subtemas_total" value="{{ $subtemasTotal }}">
+                            <input type="hidden" name="questoes_feitas" id="input-questoes-feitas-sessao" value="{{ $qtdQuestoesRespondidasHoje }}">
                             <input type="hidden" name="total_questoes" value="0">
-                            <input type="hidden" name="acertos" value="0">
+                            <input type="hidden" name="acertos" id="input-acertos-sessao" value="0">
+                            <input type="hidden" name="flashcards_feitos" value="{{ $qtdFlashcardsRespondidosHoje }}">
                             <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Minutos de contexto
-                                <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="0" min="0" max="600" required
+                                <input type="number" name="minutos_liquidos" id="input-minutos-sessao" value="0" min="0" required
                                     class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-2 text-xs font-mono font-bold">
                             </label>
                             <div class="space-y-2">
@@ -673,7 +689,7 @@
 
                     <div id="lista-erros-sala" class="space-y-2.5">
                         @forelse ($conhecimento->erros as $erro)
-                            <div
+                            <div data-erro-questao-id="{{ $erro->questao_id ?? '' }}"
                                 class="p-3 rounded-lg bg-rose-50/70 border border-rose-200/80 dark:bg-rose-950/20 dark:border-rose-900/50 space-y-1 text-xs">
                                 <span class="font-semibold text-rose-700 dark:text-rose-300 block">
                                     {{ $erro->causa_raiz->label() }}
@@ -729,6 +745,35 @@
         </div>
     </div>
 
+    <div id="modal-descartar-sessao" onclick="if (event.target === this) fecharModalDescartarSessao()"
+        class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="titulo-descartar-sessao" aria-describedby="descricao-descartar-sessao"
+            class="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl">
+            <div class="flex items-start gap-4">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                    <i data-lucide="log-out" class="h-5 w-5"></i>
+                </span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="titulo-descartar-sessao" class="text-base font-bold text-slate-900 dark:text-slate-100">Sair sem concluir?</h2>
+                    <p id="descricao-descartar-sessao" class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                        O tempo desta sessão não será registrado. Você pode voltar para a sala ou descartar a sessão agora.
+                    </p>
+                </div>
+            </div>
+            <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button type="button" id="btn-cancelar-descarte" onclick="fecharModalDescartarSessao()"
+                    class="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+                    Continuar estudando
+                </button>
+                <button type="button" onclick="confirmarSaidaSemConcluir()"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 transition">
+                    <i data-lucide="log-out" class="h-4 w-4"></i>
+                    Sair sem concluir
+                </button>
+            </div>
+        </section>
+    </div>
+
     <script>
         const CSRF_TOKEN = @json(csrf_token());
         const CONHECIMENTO_ID = {{ $conhecimento->id }};
@@ -750,6 +795,7 @@
         }
 
         let autoStartEnabled = localStorage.getItem(AUTOSTART_KEY) === '1';
+        let sessaoIniciada = false;
         let alertaMetaTocado = false;
         let sessaoInterrompida = false;
         let sessaoEncerrada = false;
@@ -826,6 +872,11 @@
         const temSessaoSalva = rawSavedTimer
             && Number(rawSavedTimer.conhecimento_id) === CONHECIMENTO_ID
             && ((Number(rawSavedTimer.accumulated_seconds) || 0) > 0 || rawSavedTimer.status === 'running');
+        sessaoIniciada = Boolean(autoStartEnabled || temSessaoSalva);
+
+        function atualizarVisibilidadeSaidaSessao() {
+            document.getElementById('btn-sair-sem-concluir')?.classList.toggle('hidden', !sessaoIniciada);
+        }
 
         let timerState;
         if (temSessaoSalva) {
@@ -963,26 +1014,32 @@
             const decorrido = segundosTotais();
             let exibicao = decorrido;
             let alvoSeg = null;
+            let exibindoExcedente = false;
 
             if (timerState.modo === 'url' && (timerState.alvoSeg || MINUTOS_URL)) {
                 alvoSeg = timerState.alvoSeg || (MINUTOS_URL * 60);
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             } else if (timerState.modo === 'pomodoro15') {
                 alvoSeg = 15 * 60;
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             } else if (timerState.modo === 'pomodoro25') {
                 alvoSeg = 25 * 60;
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             } else if (timerState.modo === 'pomodoro30') {
                 alvoSeg = 30 * 60;
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             } else if (timerState.modo === 'pomodoro50') {
                 alvoSeg = 50 * 60;
-                exibicao = Math.max(0, alvoSeg - decorrido);
+                exibindoExcedente = decorrido >= alvoSeg;
+                exibicao = exibindoExcedente ? decorrido - alvoSeg : alvoSeg - decorrido;
             }
 
             const displayEl = document.getElementById('timer-display');
-            displayEl.textContent = formatarTempo(exibicao);
+            displayEl.textContent = `${exibindoExcedente ? '+' : ''}${formatarTempo(exibicao)}`;
 
             if (alvoSeg !== null && decorrido >= alvoSeg) {
                 displayEl.classList.remove('text-blue-600', 'dark:text-blue-400');
@@ -1026,6 +1083,8 @@
 
         function retomarSessaoInterrompida() {
             sessaoInterrompida = false;
+            sessaoIniciada = true;
+            atualizarVisibilidadeSaidaSessao();
             sincronizarMinutosManuaisAoTimer();
             timerState.status = 'running';
             timerState.last_tick_timestamp = Date.now();
@@ -1035,6 +1094,8 @@
 
         function toggleTimer() {
             sessaoInterrompida = false;
+            sessaoIniciada = true;
+            atualizarVisibilidadeSaidaSessao();
             if (timerState.status === 'running') {
                 timerState.status = 'paused';
                 timerState.last_tick_timestamp = Date.now();
@@ -1048,6 +1109,12 @@
         }
 
         window.addEventListener('keydown', evento => {
+            const modalDescartarAberto = !document.getElementById('modal-descartar-sessao').classList.contains('hidden');
+            if (evento.key === 'Escape' && modalDescartarAberto) {
+                evento.preventDefault();
+                fecharModalDescartarSessao();
+                return;
+            }
             if (evento.key.toLowerCase() !== 'p' || evento.ctrlKey || evento.altKey || evento.metaKey) return;
             const alvo = evento.target;
             if (alvo instanceof HTMLElement && (
@@ -1073,8 +1140,42 @@
             minutosEditadosManualmente = false;
             localStorage.removeItem(STORAGE_KEY);
             removerSessaoInterrompida();
+            sessaoIniciada = false;
+            atualizarVisibilidadeSaidaSessao();
             if (inputMinutosSessao) inputMinutosSessao.value = '0';
             atualizarTelaTimer();
+        }
+
+        function sairSemConcluirSessao() {
+            const modal = document.getElementById('modal-descartar-sessao');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+            document.getElementById('btn-cancelar-descarte').focus();
+        }
+
+        function fecharModalDescartarSessao() {
+            const modal = document.getElementById('modal-descartar-sessao');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+            document.getElementById('btn-sair-sem-concluir')?.focus();
+        }
+
+        function confirmarSaidaSemConcluir() {
+            const modal = document.getElementById('modal-descartar-sessao');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+
+            sessaoEncerrada = true;
+            timerState.status = 'paused';
+            timerState.last_tick_timestamp = null;
+            timerState.accumulated_seconds = 0;
+            fecharAlertaInatividade();
+            localStorage.removeItem(STORAGE_KEY);
+            removerSessaoInterrompida();
+            window.location.assign(@json(route('dashboard')));
         }
 
         function mudarModoTimer() {
@@ -1112,6 +1213,7 @@
             selectModo.value = timerState.modo;
         }
         atualizarBotaoAutoStart();
+        atualizarVisibilidadeSaidaSessao();
         atualizarTelaTimer();
         setInterval(tickTimer, 1000);
 
@@ -1399,6 +1501,7 @@
         // 4. ABA 2: FLASHCARDS INTERATIVOS
         // ==============================
         let todosFlashcards = @json($flashcardsJson);
+        let flashcardsFeitosNaSessao = {{ $qtdFlashcardsRespondidosHoje }};
         let filtroDeck = todosFlashcards.some(c => c.vencido) ? 'pendentes' : 'todos';
         let indiceDeck = 0;
 
@@ -1492,6 +1595,10 @@
 
             if (resp.ok) {
                 const data = await resp.json();
+                flashcardsFeitosNaSessao++;
+                document.querySelectorAll('input[name="flashcards_feitos"]').forEach(input => {
+                    input.value = flashcardsFeitosNaSessao;
+                });
                 carta.intervalo_dias = data.intervalo_dias;
                 carta.proxima_revisao = data.proxima_revisao;
                 carta.vencido = false;
@@ -1548,6 +1655,12 @@
             if (e.code === 'Space' && btnArea && !btnArea.classList.contains('hidden')) {
                 e.preventDefault();
                 virarCartaSala();
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                navegarCartaSala(1);
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                navegarCartaSala(-1);
             }
         });
 
@@ -1593,6 +1706,11 @@
 
             const data = await resp.json();
 
+            const questoesFeitasInput = document.getElementById('input-questoes-feitas-sessao');
+            if (questoesFeitasInput) {
+                questoesFeitasInput.value = String((Number(questoesFeitasInput.value) || 0) + 1);
+            }
+
             // Destacar alternativas
             form.querySelectorAll('.alternativa-label').forEach(label => {
                 const letra = label.dataset.letra;
@@ -1620,7 +1738,11 @@
             }
             questoesRespondidasSessao++;
 
-            let htmlFeedback = `<p class="font-semibold">${escapeHtml(data.mensagem)}</p>`;
+            let htmlFeedback = '';
+            if (data.acertou && data.erro_anterior_superado) {
+                htmlFeedback += `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-semibold mb-1.5">✓ Erro superado automaticamente no Caderno de Erros</div>`;
+            }
+            htmlFeedback += `<p class="font-semibold">${escapeHtml(data.mensagem)}</p>`;
             if (data.comentario) {
                 htmlFeedback += `<p class="text-slate-700 dark:text-slate-200 leading-relaxed pt-1 border-t border-current/15"><strong>Comentário:</strong> ${escapeHtml(data.comentario)}</p>`;
             }
@@ -1637,22 +1759,27 @@
                 resumoEl.textContent = `Hoje: ${questoesRespondidasSessao} respondidas · ${questoesAcertosSessao} acertos`;
             }
 
-            // Atualizar badge de domínio e lista de erros na lateral se errou
-            if (!data.acertou) {
-                const badge = document.getElementById('badge-estado-topico');
-                if (badge && data.estado_classes) {
-                    badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium ' + data.estado_classes;
-                    badge.textContent = `${data.estado_label} (D${data.intervalo_dias})`;
+            // Atualizar badge de domínio e lista de erros na lateral
+            const badge = document.getElementById('badge-estado-topico');
+            if (badge && data.estado_classes && (!data.acertou || data.erro_anterior_superado)) {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium ' + data.estado_classes;
+                badge.textContent = `${data.estado_label} (D${data.intervalo_dias})`;
+            }
+
+            const listaErros = document.getElementById('lista-erros-sala');
+            if (data.acertou && data.erro_anterior_superado && listaErros) {
+                listaErros.querySelectorAll(`[data-erro-questao-id="${questaoId}"]`).forEach(el => el.remove());
+                if (listaErros.children.length === 0) {
+                    listaErros.innerHTML = '<p id="erros-sala-vazio" class="text-xs text-slate-500 dark:text-slate-400">Nenhum erro pendente neste assunto.</p>';
                 }
-                if (data.erro) {
-                    const listaErros = document.getElementById('lista-erros-sala');
-                    const vazioErros = document.getElementById('erros-sala-vazio');
-                    if (vazioErros) vazioErros.remove();
-                    const novoErro = document.createElement('div');
-                    novoErro.className = 'p-3 rounded-lg bg-rose-50/70 border border-rose-200/80 dark:bg-rose-950/20 dark:border-rose-900/50 space-y-1 text-xs';
-                    novoErro.innerHTML = `<span class="font-semibold text-rose-700 dark:text-rose-300 block">${escapeHtml(data.erro.causa_label)}</span><p class="text-slate-700 dark:text-slate-300 leading-snug">${escapeHtml(data.erro.conceito_chave)}</p>`;
-                    listaErros.prepend(novoErro);
-                }
+            } else if (!data.acertou && data.erro && listaErros) {
+                const vazioErros = document.getElementById('erros-sala-vazio');
+                if (vazioErros) vazioErros.remove();
+                const novoErro = document.createElement('div');
+                novoErro.dataset.erroQuestaoId = String(questaoId);
+                novoErro.className = 'p-3 rounded-lg bg-rose-50/70 border border-rose-200/80 dark:bg-rose-950/20 dark:border-rose-900/50 space-y-1 text-xs';
+                novoErro.innerHTML = `<span class="font-semibold text-rose-700 dark:text-rose-300 block">${escapeHtml(data.erro.causa_label)}</span><p class="text-slate-700 dark:text-slate-300 leading-snug">${escapeHtml(data.erro.conceito_chave)}</p>`;
+                listaErros.prepend(novoErro);
             }
 
             btn.disabled = true;

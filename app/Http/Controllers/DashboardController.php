@@ -41,6 +41,12 @@ class DashboardController extends Controller
             ->where('ativo', true)
             ->first();
 
+        if ($objetivo) {
+            $ciclo->reconciliarBlocosComQuestoesRespondidas($objetivo);
+            $objetivo->unsetRelation('cicloBlocos');
+            $objetivo->load('cicloBlocos.conhecimento.pai');
+        }
+
         $resumo     = $diagnostico->resumoDashboard($objetivo, $modoCarga);
         $metricas = $diagnostico->metricasEdital($objetivo);
         $blocoAtual = $objetivo ? $ciclo->blocoAtual($objetivo) : null;
@@ -66,15 +72,19 @@ class DashboardController extends Controller
             ];
         }
 
-        $revisoesPendentes = $diagnostico->revisoesPendentes($objetivo, $limiteRevisoes, $modoCarga);
+        $rotinaSemanal = $cronograma->rotinaSemanal();
+        $hojeDiaLivre = $cronograma->diaEstaLivre(today(), $rotinaSemanal);
+        $revisoesPendentes = $hojeDiaLivre
+            ? collect()
+            : $diagnostico->revisoesPendentes($objetivo, $limiteRevisoes, $modoCarga);
         $adiados = session('adiados_' . today()->toDateString(), []);
         if ($adiados !== []) {
             $partes = $revisoesPendentes->partition(fn ($topico) => ! in_array($topico->id, $adiados, true));
             $revisoesPendentes = $partes[0]->concat($partes[1])->values();
         }
 
-        $hojeSomenteRevisao = ! $cronograma->diaPermiteConteudoNovo(today());
-        $metasHoje = ($objetivo && $modoCarga !== 'dia_trabalho' && ! $hojeSomenteRevisao)
+        $hojeSomenteRevisao = ! $hojeDiaLivre && ! $cronograma->diaPermiteConteudoNovo(today(), $rotinaSemanal);
+        $metasHoje = ($objetivo && $modoCarga !== 'dia_trabalho' && ! $hojeSomenteRevisao && ! $hojeDiaLivre)
             ? $objetivo->itens()
                 ->with('conhecimento.pai')
                 ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
@@ -121,12 +131,12 @@ class DashboardController extends Controller
             ->pluck('total', 'proxima_revisao')
             ->mapWithKeys(fn ($qtd, $dt) => [Carbon::parse((string) $dt)->toDateString() => (int) $qtd]);
 
-        $rotinaSemanal = $cronograma->rotinaSemanal();
         $semanaDias = [];
         for ($i = -2; $i <= 4; $i++) {
             $data = $hoje->copy()->addDays($i);
             $chave = $data->toDateString();
             $itensDia = $itensSemana->get($chave, collect());
+            $diaLivre = $cronograma->diaEstaLivre($data, $rotinaSemanal);
 
             $rotuloDia = match ($i) {
                 -1      => 'Ontem',
@@ -146,14 +156,17 @@ class DashboardController extends Controller
                 'is_hoje'         => $i === 0,
                 'is_passado'      => $i < 0,
                 'is_futuro'       => $i > 0,
-                'somente_revisao' => ! $cronograma->diaPermiteConteudoNovo($data, $rotinaSemanal),
+                'somente_revisao' => ! $diaLivre && ! $cronograma->diaPermiteConteudoNovo($data, $rotinaSemanal),
+                'dia_livre'       => $diaLivre,
                 'minutos'         => (int) ($minutosPorDia[$chave] ?? 0),
                 'pendentes'       => $pendentesDia,
                 'concluidos'      => $concluidosDia,
                 'total_dia'       => $itensDia->count(),
-                'revisoes_dia'    => $i === 0
-                    ? (int) $resumo['revisoes_hoje']
-                    : (int) ($revisoesPorDia[$chave] ?? 0),
+                'revisoes_dia'    => $diaLivre
+                    ? 0
+                    : ($i === 0
+                        ? (int) $resumo['revisoes_hoje']
+                        : (int) ($revisoesPorDia[$chave] ?? 0)),
             ];
         }
 
@@ -195,6 +208,7 @@ class DashboardController extends Controller
             'revisoesPendentes' => $revisoesPendentes,
             'metasHoje'         => $metasHoje,
             'hojeSomenteRevisao' => $hojeSomenteRevisao,
+            'hojeDiaLivre'      => $hojeDiaLivre,
             'modoCarga'         => $modoCarga,
             'limiteRevisoes'    => $limiteRevisoes,
             'diasParaZerar'     => $diasParaZerar,

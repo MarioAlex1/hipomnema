@@ -8,6 +8,7 @@ use App\Enums\EstadoDominio;
 use App\Models\CicloBloco;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -20,6 +21,90 @@ class CicloService
             ->where('concluido_na_volta', false)
             ->orderBy('ordem')
             ->first();
+    }
+
+    public function reconciliarBlocosComQuestoesRespondidas(Objetivo $objetivo): void
+    {
+        $blocosPendentes = CicloBloco::with('conhecimento')
+            ->where('objetivo_id', $objetivo->id)
+            ->where('concluido_na_volta', false)
+            ->get();
+
+        if ($blocosPendentes->isEmpty()) {
+            return;
+        }
+
+        $idsParaConcluir = [];
+        foreach ($blocosPendentes as $bloco) {
+            $inicioVolta = $bloco->volta_iniciada_em ?? $bloco->created_at;
+            if (! $inicioVolta || ! $bloco->conhecimento) {
+                continue;
+            }
+
+            $folhas = $bloco->conhecimento->nosFolhaDescendentes();
+            $todasComQuestaoNaVolta = $folhas->isNotEmpty()
+                && $folhas->every(fn (Conhecimento $folha) => $this->possuiQuestaoNaVolta($folha, $inicioVolta));
+
+            if ($todasComQuestaoNaVolta) {
+                $idsParaConcluir[] = $bloco->id;
+            }
+        }
+
+        if ($idsParaConcluir !== []) {
+            CicloBloco::whereIn('id', $idsParaConcluir)
+                ->where('concluido_na_volta', false)
+                ->update(['concluido_na_volta' => true]);
+        }
+    }
+
+    public function concluirBlocosAposResponderQuestao(Objetivo $objetivo, Conhecimento $conhecimento): void
+    {
+        $idsHierarquia = [];
+        $visitados = [];
+        $atual = $conhecimento;
+        while ($atual && ! isset($visitados[$atual->id])) {
+            $visitados[$atual->id] = true;
+            $idsHierarquia[] = $atual->id;
+            $atual = $atual->pai;
+        }
+
+        DB::transaction(function () use ($objetivo, $idsHierarquia, $conhecimento): void {
+            $blocosPendentes = CicloBloco::with('conhecimento')
+                ->where('objetivo_id', $objetivo->id)
+                ->whereIn('conhecimento_id', $idsHierarquia)
+                ->where('concluido_na_volta', false)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($blocosPendentes as $bloco) {
+                $inicioVolta = $bloco->volta_iniciada_em ?? $bloco->created_at;
+                if (! $inicioVolta || ! $bloco->conhecimento) {
+                    continue;
+                }
+
+                $folhas = $bloco->conhecimento->nosFolhaDescendentes();
+                $todasComQuestaoNaVolta = $folhas->isNotEmpty() && $folhas->every(
+                    fn (Conhecimento $folha) => $folha->id === $conhecimento->id
+                        || $this->possuiQuestaoNaVolta($folha, $inicioVolta)
+                );
+
+                if ($todasComQuestaoNaVolta) {
+                    $bloco->update(['concluido_na_volta' => true]);
+                }
+            }
+        });
+    }
+
+    private function possuiQuestaoNaVolta(Conhecimento $conhecimento, Carbon $inicioVolta): bool
+    {
+        return $conhecimento->questoes()
+            ->where('vezes_resolvidas', '>', 0)
+            ->where('ultima_resposta_em', '>=', $inicioVolta)
+            ->exists()
+            || $conhecimento->sessoes()
+                ->where('total_questoes', '>', 0)
+                ->where('created_at', '>=', $inicioVolta)
+                ->exists();
     }
 
     /**
@@ -185,7 +270,7 @@ class CicloService
                 $blocoAtualizado->minutos_feitos += $minutos;
             }
 
-            if ($concluirBloco || $blocoAtualizado->minutos_feitos >= $blocoAtualizado->minutos_meta) {
+            if ($concluirBloco) {
                 $blocoAtualizado->concluido_na_volta = true;
             }
 
@@ -230,6 +315,7 @@ class CicloService
                 'conhecimento_id'    => $conhecimento->id,
                 'minutos_feitos'     => 0,
                 'concluido_na_volta' => false,
+                'volta_iniciada_em'  => now(),
             ]);
 
             return $blocoAtual->fresh('conhecimento.pai');

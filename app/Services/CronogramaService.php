@@ -17,6 +17,7 @@ class CronogramaService
 {
     public const MODO_NOVO_E_REVISAO = 'novo_e_revisao';
     public const MODO_SOMENTE_REVISAO = 'somente_revisao';
+    public const MODO_DIA_LIVRE = 'dia_livre';
 
     /**
      * Retorna o mapa de rotina semanal (0 = Domingo ... 6 = Sábado).
@@ -38,7 +39,7 @@ class CronogramaService
 
         foreach (range(0, 6) as $dia) {
             $modo = $decodificado[$dia] ?? $decodificado[(string) $dia] ?? null;
-            if (in_array($modo, [self::MODO_NOVO_E_REVISAO, self::MODO_SOMENTE_REVISAO], true)) {
+            if (in_array($modo, [self::MODO_NOVO_E_REVISAO, self::MODO_SOMENTE_REVISAO, self::MODO_DIA_LIVRE], true)) {
                 $padrao[$dia] = $modo;
             }
         }
@@ -58,7 +59,7 @@ class CronogramaService
 
         foreach (range(0, 6) as $dia) {
             $modo = $dias[$dia] ?? $dias[(string) $dia] ?? null;
-            if (in_array($modo, [self::MODO_NOVO_E_REVISAO, self::MODO_SOMENTE_REVISAO], true)) {
+            if (in_array($modo, [self::MODO_NOVO_E_REVISAO, self::MODO_SOMENTE_REVISAO, self::MODO_DIA_LIVRE], true)) {
                 $rotina[$dia] = $modo;
             }
         }
@@ -75,6 +76,32 @@ class CronogramaService
         return ($rotina[$data->dayOfWeek] ?? self::MODO_NOVO_E_REVISAO) === self::MODO_NOVO_E_REVISAO;
     }
 
+    public function diaEstaLivre(Carbon $data, ?array $rotina = null): bool
+    {
+        $rotina ??= $this->rotinaSemanal();
+
+        return ($rotina[$data->dayOfWeek] ?? self::MODO_NOVO_E_REVISAO) === self::MODO_DIA_LIVRE;
+    }
+
+    /**
+     * Retorna a própria data se ela não for dia livre, ou o próximo dia de estudo disponível.
+     * Retorna null se todos os 7 dias da semana estiverem marcados como dia livre.
+     */
+    public function proximoDiaDeEstudo(Carbon $data, ?array $rotina = null): ?Carbon
+    {
+        $rotina ??= $this->rotinaSemanal();
+        $cursor = $data->copy()->startOfDay();
+
+        for ($i = 0; $i < 7; $i++) {
+            if (! $this->diaEstaLivre($cursor, $rotina)) {
+                return $cursor;
+            }
+            $cursor->addDay();
+        }
+
+        return null;
+    }
+
     /**
      * @return array<int, Carbon>
      */
@@ -82,19 +109,16 @@ class CronogramaService
     {
         $rotina = $this->rotinaSemanal();
         $elegiveis = [];
-        $todas = [];
-
         $cursor = $inicio->copy()->startOfDay();
         $limite = $fim->copy()->startOfDay();
         while ($cursor->lte($limite)) {
-            $todas[] = $cursor->copy();
             if ($this->diaPermiteConteudoNovo($cursor, $rotina)) {
                 $elegiveis[] = $cursor->copy();
             }
             $cursor->addDay();
         }
 
-        return $elegiveis !== [] ? $elegiveis : $todas;
+        return $elegiveis;
     }
     /**
      * Redistribui somente folhas D0 ainda não iniciadas.
@@ -125,7 +149,13 @@ class CronogramaService
         }
 
         $datasElegiveis = $this->datasElegiveisParaNovoConteudo($inicio, $fim);
-        $dias = max(1, count($datasElegiveis));
+        if ($datasElegiveis === []) {
+            DB::transaction(fn () => $itens->each(fn (ObjetivoItem $item) => $item->updateQuietly(['data_planejada' => null])));
+
+            return ['atualizados' => $itens->count(), 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
+        }
+
+        $dias = count($datasElegiveis);
         $capacidadeIdeal = max(1, (int) ceil($itens->count() / $dias));
         $limite = max(1, min(20, max($limitePorDia, $capacidadeIdeal)));
 
@@ -191,7 +221,13 @@ class CronogramaService
         }
 
         $datasElegiveis = $this->datasElegiveisParaNovoConteudo($inicio, $fim);
-        $dias = max(1, count($datasElegiveis));
+        if ($datasElegiveis === []) {
+            $itens->each(fn (ObjetivoItem $item) => $item->update(['data_planejada' => null]));
+
+            return ['atualizados' => $itens->count(), 'inicio' => $inicio->toDateString(), 'fim' => $fim->toDateString()];
+        }
+
+        $dias = count($datasElegiveis);
         $limite = $modoCarga === 'dia_trabalho' ? 2 : 4;
         DB::transaction(function () use ($fila, $datasElegiveis, $dias, $limite): void {
             foreach ($fila as $posicao => $item) {

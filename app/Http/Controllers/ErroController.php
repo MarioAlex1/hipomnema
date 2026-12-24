@@ -9,6 +9,7 @@ use App\Models\Conhecimento;
 use App\Models\RegistroErro;
 use App\Services\MotorRevisaoService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -84,9 +85,13 @@ class ErroController extends Controller
         return back()->with('sucesso', 'Erro registrado e assunto agendado para revisão D1!');
     }
 
-    public function superar(RegistroErro $erro): RedirectResponse
+    public function superar(Request $request, RegistroErro $erro): JsonResponse|RedirectResponse
     {
         $erro->update(['superado' => true]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['sucesso' => true, 'superado' => true]);
+        }
 
         return back()->with('sucesso', 'Erro marcado como superado!');
     }

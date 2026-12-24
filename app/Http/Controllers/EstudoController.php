@@ -51,7 +51,7 @@ class EstudoController extends Controller
         }
 
         $minutosUrl = $request->integer('minutos');
-        $minutosUrl = $minutosUrl > 0 ? min(600, $minutosUrl) : null;
+        $minutosUrl = $minutosUrl > 0 ? $minutosUrl : null;
         $ehContexto = ! $conhecimento->isFolha();
         $minutosRestantes = $blocoCiclo
             ? max(0, (int) $blocoCiclo->minutos_meta - (int) $blocoCiclo->minutos_feitos)

@@ -33,7 +33,7 @@ class RebalancearAgendaTest extends TestCase
             'conhecimento_id' => $pendente->id,
             'texto_edital' => 'Pendente',
             'peso' => 5,
-            'ordem' => 60000,
+            'ordem' => 30000,
             'data_planejada' => today()->subDay(),
         ]);
         $itemIniciado = ObjetivoItem::create([
@@ -41,7 +41,7 @@ class RebalancearAgendaTest extends TestCase
             'conhecimento_id' => $iniciado->id,
             'texto_edital' => 'Iniciado',
             'peso' => 1,
-            'ordem' => 60001,
+            'ordem' => 30001,
             'data_planejada' => today()->subDay(),
         ]);
 
@@ -58,5 +58,89 @@ class RebalancearAgendaTest extends TestCase
         $this->assertSame($iniciado->id, $flashcard->fresh()->conhecimento_id);
         $this->assertSame($iniciado->id, $sessao->fresh()->conhecimento_id);
         $this->assertSame($iniciado->id, $erro->fresh()->conhecimento_id);
+    }
+
+    public function test_rotina_permite_dia_livre_e_nao_agenda_conteudo_nesse_dia(): void
+    {
+        $objetivo = Objetivo::where('ativo', true)->firstOrFail();
+        $pai = Conhecimento::create(['titulo' => 'Área rotina flexível']);
+        $pendente = Conhecimento::create(['parent_id' => $pai->id, 'titulo' => 'Tópico rotina', 'estado_dominio' => EstadoDominio::NAO_INICIADO]);
+        $item = ObjetivoItem::create([
+            'objetivo_id' => $objetivo->id,
+            'conhecimento_id' => $pendente->id,
+            'texto_edital' => 'Tópico rotina',
+            'peso' => 1,
+            'ordem' => 602,
+        ]);
+
+        $rotina = array_fill(0, 7, CronogramaService::MODO_NOVO_E_REVISAO);
+        $diaLivre = today()->dayOfWeek;
+        $rotina[$diaLivre] = CronogramaService::MODO_DIA_LIVRE;
+        $servico = app(CronogramaService::class);
+        $servico->salvarRotinaSemanal($rotina);
+        $servico->rebalancearAgenda($objetivo, today()->addDays(14), 1);
+
+        $this->assertSame(CronogramaService::MODO_DIA_LIVRE, $servico->rotinaSemanal()[$diaLivre]);
+        $this->assertNotSame($diaLivre, $item->fresh()->data_planejada->dayOfWeek);
+
+        $semDiasDeEstudo = array_fill(0, 7, CronogramaService::MODO_DIA_LIVRE);
+        $servico->salvarRotinaSemanal($semDiasDeEstudo);
+        $servico->rebalancearAgenda($objetivo, today()->addDays(14), 1);
+
+        $this->assertNull($item->fresh()->data_planejada);
+    }
+
+    public function test_rotina_pode_ser_salva_sem_dia_livre(): void
+    {
+        $dias = array_fill(0, 7, CronogramaService::MODO_NOVO_E_REVISAO);
+
+        app(CronogramaService::class)->salvarRotinaSemanal($dias);
+
+        $this->assertSame($dias, app(CronogramaService::class)->rotinaSemanal());
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertViewHas('semanaDias', fn ($dias) => collect($dias)->every(fn ($dia) => ! $dia['dia_livre']));
+    }
+
+    public function test_cronograma_salva_e_exibe_o_dia_livre(): void
+    {
+        $dias = array_fill(0, 7, CronogramaService::MODO_NOVO_E_REVISAO);
+        $dias[today()->dayOfWeek] = CronogramaService::MODO_DIA_LIVRE;
+
+        $this->patch(route('cronograma.rotina.update'), ['dias' => $dias])->assertRedirect();
+        $this->assertSame(CronogramaService::MODO_DIA_LIVRE, app(CronogramaService::class)->rotinaSemanal()[today()->dayOfWeek]);
+
+        $this->get(route('cronograma.index'))->assertOk()->assertSee('Dia livre');
+        $respDashboard = $this->get(route('dashboard'))->assertOk()->assertSee('Hoje é dia livre');
+        $this->assertSame(0, $respDashboard->viewData('resumo')['revisoes_hoje']);
+        $this->assertSame(0, $respDashboard->viewData('resumo')['tarefas_hoje']);
+
+        // Mesmo no modo Dia de Trabalho, dia livre tem prioridade visual
+        $this->post(route('dashboard.modo-carga'), ['modo_carga' => 'dia_trabalho'])->assertRedirect();
+        $this->get(route('dashboard'))->assertOk()->assertSee('Hoje é dia livre');
+    }
+
+    public function test_revisao_em_dia_livre_aparece_no_proximo_dia_de_estudo_no_cronograma(): void
+    {
+        $pai = Conhecimento::create(['titulo' => 'Área revisão dia livre']);
+        $topico = Conhecimento::create([
+            'parent_id' => $pai->id,
+            'titulo' => 'Revisão movida do dia livre',
+            'estado_dominio' => EstadoDominio::ESTUDADO,
+            'proxima_revisao' => today(),
+        ]);
+
+        $dias = array_fill(0, 7, CronogramaService::MODO_NOVO_E_REVISAO);
+        $dias[today()->dayOfWeek] = CronogramaService::MODO_DIA_LIVRE;
+        app(CronogramaService::class)->salvarRotinaSemanal($dias);
+
+        $amanha = today()->addDay()->toDateString();
+        $resp = $this->get(route('cronograma.index'))->assertOk();
+        $porDia = $resp->viewData('porDia');
+
+        $this->assertTrue($porDia->has($amanha));
+        $this->assertTrue(
+            collect($porDia->get($amanha))->contains(fn ($entrada) => $entrada['obj']->id === $topico->id)
+        );
     }
 }
