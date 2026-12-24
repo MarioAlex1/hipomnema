@@ -130,20 +130,20 @@
                                     <span class="font-medium text-amber-600 dark:text-amber-400">
                                         {{ $resumo['revisoes_hoje'] > 0 ? $resumo['revisoes_hoje'] . ' rev · ' : '' }}Só rev./prática
                                     </span>
-                                @elseif ($dia['pendentes'] > 0 || $resumo['revisoes_hoje'] > 0)
+                                @elseif ($dia['pendentes'] > 0 || ($dia['revisoes_dia'] ?? 0) > 0)
                                     <span class="text-slate-600 dark:text-slate-300 font-medium">
                                         @if ($dia['pendentes'] > 0)
                                             <span class="text-blue-600 dark:text-blue-400">{{ $dia['pendentes'] }} {{ $dia['pendentes'] === 1 ? 'tópico' : 'tópicos' }}</span>
                                         @endif
-                                        @if ($dia['pendentes'] > 0 && $resumo['revisoes_hoje'] > 0)
+                                        @if ($dia['pendentes'] > 0 && ($dia['revisoes_dia'] ?? 0) > 0)
                                             ·
                                         @endif
-                                        @if ($resumo['revisoes_hoje'] > 0)
-                                            <span class="text-amber-600 dark:text-amber-400">{{ $resumo['revisoes_hoje'] }} rev</span>
+                                        @if (($dia['revisoes_dia'] ?? 0) > 0)
+                                            <span class="text-amber-600 dark:text-amber-400">{{ $dia['revisoes_dia'] }} rev</span>
                                         @endif
                                     </span>
                                 @elseif ($dia['minutos'] === 0)
-                                    <span class="text-slate-500 dark:text-slate-400">Dia livre</span>
+                                    <span class="text-slate-500 dark:text-slate-400">{{ ($dia['dia_livre'] ?? false) ? 'Dia livre' : '—' }}</span>
                                 @endif
                             @elseif ($dia['is_passado'])
                                 @if ($dia['minutos'] > 0)
@@ -154,7 +154,9 @@
                                 @if ($dia['pendentes'] > 0)
                                     <span class="font-medium text-rose-600 dark:text-rose-400">{{ $dia['pendentes'] }} pend.</span>
                                 @elseif ($dia['minutos'] === 0 && $dia['concluidos'] === 0)
-                                    @if ($dia['somente_revisao'] ?? false)
+                                    @if ($dia['dia_livre'] ?? false)
+                                        <span class="text-emerald-600/80 dark:text-emerald-400/80 font-medium">Dia livre</span>
+                                    @elseif ($dia['somente_revisao'] ?? false)
                                         <span class="text-amber-600/80 dark:text-amber-400/80 font-medium">Só rev./prática</span>
                                     @else
                                         <span class="text-slate-400 dark:text-slate-600">—</span>
@@ -172,7 +174,7 @@
                                 @elseif (($dia['revisoes_dia'] ?? 0) > 0)
                                     <span class="text-amber-600 dark:text-amber-400 font-medium">{{ $dia['revisoes_dia'] }} {{ $dia['revisoes_dia'] === 1 ? 'revisão' : 'revisões' }}</span>
                                 @else
-                                    <span class="text-slate-400 dark:text-slate-500">Livre</span>
+                                    <span class="{{ ($dia['dia_livre'] ?? false) ? 'text-emerald-600/80 dark:text-emerald-400/80 font-medium' : 'text-slate-400 dark:text-slate-500' }}">{{ ($dia['dia_livre'] ?? false) ? 'Dia livre' : '—' }}</span>
                                 @endif
                             @endif
                         </div>
@@ -528,7 +530,13 @@
                     @empty
                         <div
                             class="bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800 rounded-xl p-6 text-center shadow-sm">
-                            <p class="text-sm text-slate-500 dark:text-slate-400">Nenhuma revisão pendente para hoje.</p>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">
+                                @if ($hojeDiaLivre ?? false)
+                                    Hoje é dia livre na rotina; as revisões vencidas ficam para o próximo dia de estudo.
+                                @else
+                                    Nenhuma revisão pendente para hoje.
+                                @endif
+                            </p>
                         </div>
                     @endforelse
                 </div>
@@ -548,6 +556,13 @@
                             <p class="text-xs font-semibold text-amber-800 dark:text-amber-300">Modo Dia de Trabalho ativo</p>
                             <p class="text-xs text-amber-700/80 dark:text-amber-400/80">
                                 Tópicos novos ocultados temporariamente para manter o foco nas 3 revisões críticas de hoje.
+                            </p>
+                        </div>
+                    @elseif ($hojeDiaLivre ?? false)
+                        <div class="bg-emerald-50/70 border border-emerald-200/80 dark:bg-emerald-950/20 dark:border-emerald-800/60 rounded-xl p-5 text-center space-y-1.5">
+                            <p class="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Hoje é dia livre</p>
+                            <p class="text-xs text-emerald-700/80 dark:text-emerald-400/80">
+                                As atividades da rotina estão pausadas. <a href="{{ route('cronograma.index') }}" class="underline font-semibold">Alterar no Cronograma</a>
                             </p>
                         </div>
                     @elseif ($hojeSomenteRevisao ?? false)
