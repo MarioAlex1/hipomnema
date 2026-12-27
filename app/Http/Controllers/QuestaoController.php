@@ -8,14 +8,13 @@ use App\Enums\CausaErro;
 use App\Enums\DificuldadeQuestao;
 use App\Models\Objetivo;
 use App\Models\Questao;
-use App\Models\RegistroErro;
 use App\Services\CicloService;
 use App\Services\MotorRevisaoService;
 use App\Services\QuestaoService;
+use App\Services\ResolverQuestaoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -169,71 +168,26 @@ class QuestaoController extends Controller
         return back()->with('sucesso', "{$importadas} questões importadas em lote com sucesso!");
     }
 
-    public function responder(Request $request, Questao $questao, MotorRevisaoService $motor, CicloService $ciclo): RedirectResponse|JsonResponse
+    public function responder(Request $request, Questao $questao, MotorRevisaoService $motor, CicloService $ciclo, ResolverQuestaoService $resolver): RedirectResponse|JsonResponse
     {
         $dados = $request->validate([
-            'marcada'    => ['required', 'string', 'max:10'],
+            'marcada' => ['required', 'string', 'max:10'],
             'causa_raiz' => ['nullable', 'string'],
             'mapa_visual' => ['nullable', 'json'],
         ]);
 
-        $marcada = strtoupper(trim($dados['marcada']));
-        $gabarito = strtoupper(trim($questao->gabarito));
-        $acertou = $marcada === $gabarito;
         $mapaVisual = json_decode($dados['mapa_visual'] ?? '{}', true);
+        $gabarito = strtoupper(trim($questao->gabarito));
+        $marcada = strtoupper(trim($dados['marcada']));
+        $resultado = $resolver->executar($questao, $dados, $motor);
+        $questao = $resultado['questao'];
+        $conhecimentoAtualizado = $resultado['conhecimento'];
+        $acertou = $resultado['acertou'];
+        $erroCriado = $resultado['erroCriado'];
+        $erroAnteriorSuperado = $resultado['erroAnteriorSuperado'];
         $gabaritoVisual = strtoupper((string) ($mapaVisual[$gabarito] ?? $gabarito));
         $marcadaVisual = strtoupper((string) ($mapaVisual[$marcada] ?? $marcada));
-        $erroCriado = null;
-        $erroAnteriorSuperado = false;
 
-        DB::transaction(function () use ($questao, $acertou, $marcada, $dados, $motor, &$erroCriado, &$erroAnteriorSuperado): void {
-            $questao->vezes_resolvidas++;
-            $questao->ultima_resposta_em = now();
-            $questao->ultima_resposta_marcada = $marcada;
-            $questao->ultima_resposta_acertou = $acertou;
-            if ($acertou) {
-                $questao->vezes_acertadas++;
-            }
-            $questao->save();
-
-            $conhecimento = $questao->conhecimento;
-            $conhecimento->total_questoes++;
-            $conhecimento->ultima_interacao_real = now();
-            $conhecimento->origem_status = 'USUARIO';
-
-            if ($acertou) {
-                $conhecimento->total_acertos++;
-                $erroAnteriorSuperado = RegistroErro::where('questao_id', $questao->id)
-                    ->where('superado', false)
-                    ->update(['superado' => true]) > 0;
-                if ($erroAnteriorSuperado) {
-                    $motor->registrarRecuperacaoDeQuestao($conhecimento);
-                }
-                $conhecimento->save();
-            } else {
-                $conhecimento->save();
-
-                $erroCriado = RegistroErro::firstOrNew([
-                    'questao_id' => $questao->id,
-                    'superado' => false,
-                ]);
-                $erroCriado->fill([
-                    'conhecimento_id'     => $questao->conhecimento_id,
-                    'banca_id'            => $questao->banca_id,
-                    'questao_id'          => $questao->id,
-                    'enunciado_resumido'  => Str::limit($questao->enunciado, 180),
-                    'alternativa_marcada' => $marcada,
-                    'gabarito'            => $questao->gabarito,
-                    'causa_raiz'          => $dados['causa_raiz'] ?? ($questao->causa_erro_padrao?->value ?? CausaErro::LACUNA_TEORICA->value),
-                    'conceito_chave'      => $questao->comentario ?: 'Revisar o conceito cobrado nesta questão.',
-                ]);
-                $erroCriado->save();
-
-                $motor->rebaixarParaD1($conhecimento);
-            }
-        });
-
-        $conhecimentoAtualizado = $questao->conhecimento->fresh();
         $objetivo = Objetivo::where('ativo', true)->first();
         if ($objetivo) {
             $ciclo->concluirBlocosAposResponderQuestao($objetivo, $conhecimentoAtualizado);
@@ -247,37 +201,37 @@ class QuestaoController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'acertou'           => $acertou,
-                'marcada'           => $marcada,
-                'gabarito'          => $gabarito,
-                'marcada_visual'    => $marcadaVisual,
-                'gabarito_visual'   => $gabaritoVisual,
-                'comentario'        => $questao->comentario,
-                'vezes_resolvidas'  => $questao->vezes_resolvidas,
-                'vezes_acertadas'   => $questao->vezes_acertadas,
+                'acertou' => $acertou,
+                'marcada' => $marcada,
+                'gabarito' => $gabarito,
+                'marcada_visual' => $marcadaVisual,
+                'gabarito_visual' => $gabaritoVisual,
+                'comentario' => $questao->comentario,
+                'vezes_resolvidas' => $questao->vezes_resolvidas,
+                'vezes_acertadas' => $questao->vezes_acertadas,
                 'erro_anterior_superado' => $erroAnteriorSuperado,
-                'respondida_hoje'   => $questao->ultima_resposta_em?->isToday() ?? false,
-                'estado_label'      => $conhecimentoAtualizado->estado_dominio->label(),
-                'intervalo_dias'    => $conhecimentoAtualizado->intervalo_dias,
-                'estado_classes'    => $conhecimentoAtualizado->estado_dominio->badgeClasses(),
-                'erro'              => $erroCriado ? [
-                    'causa_label'    => $erroCriado->causa_raiz->label(),
+                'respondida_hoje' => $questao->ultima_resposta_em?->isToday() ?? false,
+                'estado_label' => $conhecimentoAtualizado->estado_dominio->label(),
+                'intervalo_dias' => $conhecimentoAtualizado->intervalo_dias,
+                'estado_classes' => $conhecimentoAtualizado->estado_dominio->badgeClasses(),
+                'erro' => $erroCriado ? [
+                    'causa_label' => $erroCriado->causa_raiz->label(),
                     'conceito_chave' => $erroCriado->conceito_chave,
                 ] : null,
-                'mensagem'          => $mensagem,
+                'mensagem' => $mensagem,
             ]);
         }
 
         return back()
             ->with($acertou ? 'sucesso' : 'erro_questao', $mensagem)
             ->with('questao_respondida', [
-                'id'         => $questao->id,
-                'acertou'    => $acertou,
-                'marcada'    => $marcada,
-                'gabarito'   => $gabarito,
+                'id' => $questao->id,
+                'acertou' => $acertou,
+                'marcada' => $marcada,
+                'gabarito' => $gabarito,
                 'comentario' => $questao->comentario,
                 'erro_anterior_superado' => $erroAnteriorSuperado,
-                'mensagem'   => $mensagem,
+                'mensagem' => $mensagem,
             ]);
     }
 
