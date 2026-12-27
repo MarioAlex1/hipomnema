@@ -77,7 +77,7 @@
 
             <!-- Coluna Esquerda (8 colunas): Abas de Conteúdo -->
             <div id="painel-questoes" class="relative min-h-0 lg:col-span-9 space-y-4 h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain pb-24 lg:pr-2">
-                <button type="button" data-voltar-topo="painel-questoes"
+                <button type="button" data-voltar-topo="painel-questoes" data-voltar-posicao="esquerda"
                     class="hidden fixed z-40 items-center gap-1.5 px-3 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold shadow-lg transition"
                     aria-label="Voltar ao início das questões">
                     <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>

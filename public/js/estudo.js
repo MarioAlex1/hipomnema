@@ -14,7 +14,10 @@
 
             const posicionarBotao = () => {
                 const painelRect = painel.getBoundingClientRect();
-                botao.style.left = `${Math.max(8, painelRect.right - botao.offsetWidth - 12)}px`;
+                const esquerda = botao.dataset.voltarPosicao === 'esquerda'
+                    ? painelRect.left + 12
+                    : painelRect.right - botao.offsetWidth - 12;
+                botao.style.left = `${Math.max(8, esquerda)}px`;
                 botao.style.top = `${Math.max(8, painelRect.bottom - botao.offsetHeight - 12)}px`;
             };
 
