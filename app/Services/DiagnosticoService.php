@@ -8,6 +8,7 @@ use App\Enums\EstadoDominio;
 use App\Models\Conhecimento;
 use App\Models\Flashcard;
 use App\Models\Objetivo;
+use App\Models\ObjetivoItem;
 use App\Models\RegistroErro;
 use App\Models\SessaoPratica;
 use Illuminate\Support\Collection;
@@ -19,6 +20,9 @@ class DiagnosticoService
         private readonly CronogramaService $cronograma,
     ) {
     }
+
+    /** @var array<int, array<int, int>> */
+    private array $pesosPorObjetivo = [];
     public function resumoDashboard(?Objetivo $objetivo, ?string $modoCarga = null): array
     {
         $modoCarga = in_array($modoCarga, ['dia_livre', 'dia_trabalho'], true)
@@ -90,18 +94,41 @@ class DiagnosticoService
             ->whereDate('data_planejada', today())
             ->when($adiados !== [], fn ($q) => $q->whereNotIn('conhecimento_id', $adiados))
             ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+            ->limit(4)
             ->get()
-            ->take(4)
             ->count();
     }
 
     /** @return array{cobertura:int,evidencia:int,dominio:int} */
     public function metricasEdital(?Objetivo $objetivo): array
     {
-        $folhas = $objetivo?->itens()->with('conhecimento')->get()->pluck('conhecimento')->filter(fn ($c) => $c?->isFolha()) ?? collect();
+        if (! $objetivo) {
+            return ['cobertura' => 0, 'evidencia' => 0, 'dominio' => 0];
+        }
+
+        $folhaIds = $objetivo->itens()
+            ->whereHas('conhecimento', fn ($q) => $q->folhas())
+            ->pluck('conhecimento_id');
+
+        if ($folhaIds->isEmpty()) {
+            return ['cobertura' => 0, 'evidencia' => 0, 'dominio' => 0];
+        }
+
+        $folhas = Conhecimento::whereIn('id', $folhaIds)->get(['id', 'estado_dominio']);
+        $evidencia = Conhecimento::whereIn('id', $folhaIds)
+            ->where(function ($query): void {
+                $query->whereNotNull('ultima_interacao_real')
+                    ->orWhereHas('sessoes')
+                    ->orWhereHas('questoes', fn ($q) => $q->where('vezes_resolvidas', '>', 0))
+                    ->orWhereHas('flashcards', fn ($q) => $q
+                        ->where('revisoes_certas', '>', 0)
+                        ->orWhere('revisoes_erradas', '>', 0));
+            })
+            ->count();
+
         return [
             'cobertura' => $folhas->filter(fn (Conhecimento $c) => $c->estado_dominio !== EstadoDominio::NAO_INICIADO)->count(),
-            'evidencia' => $folhas->filter(fn (Conhecimento $c) => $c->ultima_interacao_real !== null || $c->sessoes()->exists() || $c->questoes()->where('vezes_resolvidas', '>', 0)->exists() || $c->flashcards()->where(fn ($q) => $q->where('revisoes_certas', '>', 0)->orWhere('revisoes_erradas', '>', 0))->exists())->count(),
+            'evidencia' => $evidencia,
             'dominio' => $folhas->filter(fn (Conhecimento $c) => in_array($c->estado_dominio, [EstadoDominio::CONSOLIDADO, EstadoDominio::DOMINADO], true))->count(),
         ];
     }
@@ -109,10 +136,12 @@ class DiagnosticoService
     /** @return array{score:int,saude:string,cobertura:string,erros:int,taxa:float} */
     public function scoreSaude(Conhecimento $conhecimento, ?Objetivo $objetivo = null): array
     {
-        $erros = (int) $conhecimento->erros()->where('superado', false)->count();
+        $erros = $conhecimento->relationLoaded('erros')
+            ? $conhecimento->erros->where('superado', false)->count()
+            : (int) $conhecimento->erros()->where('superado', false)->count();
         $resolvidas = (int) $conhecimento->total_questoes;
         $taxa = $resolvidas > 0 ? round(($conhecimento->total_acertos / $resolvidas) * 100, 1) : 0.0;
-        $peso = (int) ($objetivo?->itens()->where('conhecimento_id', $conhecimento->id)->value('peso') ?? 1);
+        $peso = $objetivo ? ($this->pesosDoObjetivo($objetivo)[$conhecimento->id] ?? 1) : 1;
         $score = $peso + ($erros * 5) + ($resolvidas < 5 ? 3 : 0) + ($taxa < 75 ? 2 : 0);
         if ($conhecimento->proxima_revisao?->lte(today())) $score += 5;
         if ($conhecimento->ultima_interacao_real?->gte(now()->subDays(2))) $score -= 2;
@@ -123,7 +152,26 @@ class DiagnosticoService
     public function filaFlashcards(?Objetivo $objetivo, string $modoCarga = 'dia_livre'): Collection
     {
         $limite = $modoCarga === 'dia_trabalho' ? 8 : 15;
-        return Flashcard::with('conhecimento')->where(fn ($q) => $q->whereNull('proxima_revisao')->orWhereDate('proxima_revisao', '<=', today()))->get()->sortByDesc(fn (Flashcard $f) => $this->scoreSaude($f->conhecimento, $objetivo)['score'])->take($limite)->values();
+        return Flashcard::with('conhecimento.erros')
+            ->where(fn ($q) => $q->whereNull('proxima_revisao')->orWhereDate('proxima_revisao', '<=', today()))
+            ->get()
+            ->sortByDesc(fn (Flashcard $f) => $this->scoreSaude($f->conhecimento, $objetivo)['score'])
+            ->take($limite)
+            ->values();
+    }
+
+    /** @return array<int, int> */
+    private function pesosDoObjetivo(Objetivo $objetivo): array
+    {
+        if (! array_key_exists($objetivo->id, $this->pesosPorObjetivo)) {
+            $this->pesosPorObjetivo[$objetivo->id] = ObjetivoItem::query()
+                ->where('objetivo_id', $objetivo->id)
+                ->pluck('peso', 'conhecimento_id')
+                ->map(fn ($peso): int => max(1, (int) $peso))
+                ->all();
+        }
+
+        return $this->pesosPorObjetivo[$objetivo->id];
     }
 
     /**
