@@ -436,6 +436,10 @@
                         @php
                             $nomeModo = ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'Dia de Trabalho' : 'Manhã + Tarde';
                         @endphp
+                        @php
+                            $redistribuidasHoje = (int) ($resumo['revisoes_redistribuidas'] ?? 0);
+                            $rotuloRedistribuidas = ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas';
+                        @endphp
                         <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                             @if ($hojeDiaLivre ?? false)
                                 <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
@@ -443,15 +447,10 @@
                                 </span>
                             @elseif (($resumo['revisoes_hoje'] ?? 0) > 0)
                                 <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                    Fila: {{ $revisoesPendentes->count() }}/{{ $limiteRevisoes ?? 8 }}
+                                    Fila: {{ $revisoesPendentes->count() }}/{{ $limiteRevisoes ?? 8 }}{{ $redistribuidasHoje > 0 ? " · {$redistribuidasHoje} {$rotuloRedistribuidas} para os próximos dias" : '' }}
                                 </span>
-                                @if (($resumo['revisoes_redistribuidas'] ?? 0) > 0)
-                                    <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                                        {{ $resumo['revisoes_redistribuidas'] }} {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas' }} para os próximos dias
-                                    </span>
-                                @endif
                                 <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                    Zera em {{ $diasParaZerar ?? 1 }}d · {{ $nomeModo }}
+                                    Zera em {{ $diasParaZerar ?? 1 }}d · no modo {{ $nomeModo }}
                                 </span>
                             @else
                                 <span class="text-slate-500 dark:text-slate-400">0 subtemas na fila · backlog zerado</span>

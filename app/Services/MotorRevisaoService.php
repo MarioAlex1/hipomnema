@@ -603,8 +603,21 @@ class MotorRevisaoService
         // Garante que todas as revisões caibam dentro da janela antes da prova
         $soma = array_sum($capacidades);
         while ($soma < $totalRevisoes) {
-            asort($capacidades);
-            $menorDia = array_key_first($capacidades);
+            $menorDia = null;
+            foreach ($capacidades as $offset => $capacidade) {
+                // O teto de hoje é uma regra explícita do modo de carga;
+                // qualquer capacidade extra deve ser absorvida pelos dias
+                // seguintes, sem estourar a fila exibida ao estudante.
+                if ($offset === 0 && count($capacidades) > 1) {
+                    continue;
+                }
+
+                if ($menorDia === null || $capacidade < $capacidades[$menorDia]) {
+                    $menorDia = $offset;
+                }
+            }
+
+            $menorDia ??= 0;
             $capacidades[$menorDia]++;
             $soma++;
         }
