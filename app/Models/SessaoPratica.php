@@ -17,7 +17,8 @@ class SessaoPratica extends Model
         'total_questoes',
         'acertos',
         'minutos_liquidos',
-        'data_pratica'
+        'data_pratica',
+        'processada_em'
     ];
 
     protected function casts(): array
@@ -26,8 +27,9 @@ class SessaoPratica extends Model
             'total_questoes' => 'integer',
             'acertos' => 'integer',
             'minutos_liquidos' => 'integer',
-            'data_pratica' => 'date'
-            ,'tipo' => TipoSessao::class,
+            'data_pratica' => 'date',
+            'processada_em' => 'datetime',
+            'tipo' => TipoSessao::class,
         ];
     }
 
