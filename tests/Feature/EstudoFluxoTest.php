@@ -72,7 +72,8 @@ class EstudoFluxoTest extends TestCase
         $response->assertOk();
         $response->assertSee('name="ciclo_bloco_id" value="' . $bloco->id . '"', false);
         $response->assertSee('value="0"', false);
-        $response->assertSee('<option value="REVISAO_ATIVA" selected>Revisão Ativa</option>', false);
+        $response->assertSee('name="tipo" value="REVISAO_ATIVA"', false)
+            ->assertSee('Revisão ativa');
         $response->assertSee('Contagem 45 min');
     }
 

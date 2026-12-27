@@ -447,7 +447,7 @@
                                 </span>
                                 @if (($resumo['revisoes_redistribuidas'] ?? 0) > 0)
                                     <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                                        {{ $resumo['revisoes_redistribuidas'] }} {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas' }} p/ próximos dias
+                                        {{ $resumo['revisoes_redistribuidas'] }} {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas' }} para os próximos dias
                                     </span>
                                 @endif
                                 <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
