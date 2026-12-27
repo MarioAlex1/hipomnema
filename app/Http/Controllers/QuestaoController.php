@@ -159,13 +159,17 @@ class QuestaoController extends Controller
             return back()->withErrors(['payload_json' => 'O JSON precisa ser um array de questões.']);
         }
 
-        $importadas = $questoes->importar(
+        $resultado = $questoes->importar(
             $lista,
             (int) $dados['conhecimento_id'],
             isset($dados['banca_id']) ? (int) $dados['banca_id'] : null,
         );
 
-        return back()->with('sucesso', "{$importadas} questões importadas em lote com sucesso!");
+        $mensagem = "{$resultado['importadas']} questões importadas em lote com sucesso!";
+        if ($resultado['rejeitadas'] > 0) {
+            $mensagem .= " {$resultado['rejeitadas']} itens rejeitados por dados inválidos.";
+        }
+        return back()->with('sucesso', $mensagem);
     }
 
     public function responder(Request $request, Questao $questao, MotorRevisaoService $motor, CicloService $ciclo, ResolverQuestaoService $resolver): RedirectResponse|JsonResponse

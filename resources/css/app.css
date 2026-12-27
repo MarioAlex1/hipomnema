@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import '../../public/css/tokens.css';
 
+/* Mantém o dark mode sincronizado com o seletor que a plataforma já controla. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 

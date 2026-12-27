@@ -48,12 +48,13 @@ class ServicesDecouplingTest extends TestCase
     public function test_questao_service_importa_apenas_itens_validos(): void
     {
         $conhecimento = $this->criarConhecimento();
-        $quantidade = app(QuestaoService::class)->importar([
+        $resultado = app(QuestaoService::class)->importar([
             ['enunciado' => 'Questão válida', 'alternativas' => ['A' => 'Sim', 'B' => 'Não'], 'gabarito' => 'a'],
             ['enunciado' => 'Questão inválida', 'alternativas' => ['A' => 'Somente uma'], 'gabarito' => 'A'],
         ], $conhecimento->id);
 
-        $this->assertSame(1, $quantidade);
+        $this->assertSame(1, $resultado['importadas']);
+        $this->assertSame(1, $resultado['rejeitadas']);
         $this->assertDatabaseHas('questoes', ['conhecimento_id' => $conhecimento->id, 'gabarito' => 'A']);
         $this->assertSame(1, Questao::where('conhecimento_id', $conhecimento->id)->count());
     }

@@ -27,7 +27,7 @@
         ->values();
 @endphp
 
-<div id="modal-ciclo"
+<div id="modal-ciclo" role="dialog" aria-modal="true" aria-label="Configurar ciclo de estudos" tabindex="-1"
     onclick="if (event.target === this) fecharModalCiclo()"
     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
     <div

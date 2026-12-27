@@ -1,5 +1,5 @@
 <!-- Modal: Importar Pacote de Conteúdo (JSON) -->
-<div id="modal-importar-pacote"
+<div id="modal-importar-pacote" role="dialog" aria-modal="true" aria-label="Importar pacote de conteúdo" tabindex="-1"
     onclick="if (event.target === this) fecharModalImportarPacote()"
     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto">
     <div

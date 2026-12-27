@@ -13,10 +13,10 @@ use Illuminate\Support\Facades\DB;
 
 class PacoteConhecimentoService
 {
-    /** @return array{conhecimento: Conhecimento, contagem: array{resumo: bool, links: int, flashcards: int, questoes: int}} */
+    /** @return array{conhecimento: Conhecimento, contagem: array{resumo: bool, links: int, flashcards: int, questoes: int, rejeitados: int}} */
     public function importar(Conhecimento $conhecimento, array $payload, ?int $bancaId, bool $substituirResumo): array
     {
-        $contagem = ['resumo' => false, 'links' => 0, 'flashcards' => 0, 'questoes' => 0];
+        $contagem = ['resumo' => false, 'links' => 0, 'flashcards' => 0, 'questoes' => 0, 'rejeitados' => 0];
 
         $conhecimento = DB::transaction(function () use ($conhecimento, $payload, $bancaId, $substituirResumo, &$contagem): Conhecimento {
             $conhecimento = Conhecimento::lockForUpdate()->findOrFail($conhecimento->id);
@@ -82,16 +82,21 @@ class PacoteConhecimentoService
         }
         foreach ($cards as $card) {
             if (! is_array($card)) {
+                $contagem['rejeitados']++;
                 continue;
             }
             $pergunta = trim((string) ($card['pergunta'] ?? $card['frente'] ?? ''));
             $resposta = trim((string) ($card['resposta'] ?? $card['verso'] ?? ''));
             if ($pergunta === '' || $resposta === '') {
+                $contagem['rejeitados']++;
                 continue;
             }
-            Flashcard::create(['conhecimento_id' => $conhecimento->id, 'pergunta' => $pergunta, 'resposta' => $resposta, 'intervalo_dias' => 1, 'proxima_revisao' => today()]);
-            $contagem['flashcards']++;
+            $linhas[] = ['conhecimento_id' => $conhecimento->id, 'pergunta' => $pergunta, 'resposta' => $resposta, 'intervalo_dias' => 1, 'proxima_revisao' => today(), 'created_at' => now(), 'updated_at' => now()];
         }
+        foreach (array_chunk($linhas ?? [], 250) as $bloco) {
+            Flashcard::query()->insert($bloco);
+        }
+        $contagem['flashcards'] += count($linhas ?? []);
     }
 
     private function adicionarQuestoes(Conhecimento $conhecimento, mixed $questoes, ?int $bancaId, array &$contagem): void
@@ -99,15 +104,18 @@ class PacoteConhecimentoService
         if (! is_array($questoes)) {
             return;
         }
+        $linhas = [];
         foreach ($questoes as $item) {
             if (! is_array($item) || empty($item['enunciado']) || empty($item['alternativas']) || ! is_array($item['alternativas']) || empty($item['gabarito'])) {
+                $contagem['rejeitados']++;
                 continue;
             }
             $alternativas = Questao::normalizarAlternativas($item['alternativas']);
             if (count($alternativas) < 2) {
+                $contagem['rejeitados']++;
                 continue;
             }
-            Questao::create([
+            $linhas[] = [
                 'conhecimento_id' => $conhecimento->id,
                 'banca_id' => $bancaId,
                 'ano' => isset($item['ano']) && is_numeric($item['ano']) ? (int) $item['ano'] : null,
@@ -118,9 +126,17 @@ class PacoteConhecimentoService
                 'comentario' => ! empty($item['comentario']) ? trim((string) $item['comentario']) : null,
                 'dificuldade' => isset($item['dificuldade']) && DificuldadeQuestao::tryFrom((string) $item['dificuldade']) ? $item['dificuldade'] : 'MEDIO',
                 'causa_erro_padrao' => $this->causaErroImportada($item['causa_erro_padrao'] ?? $item['causa_erro'] ?? $item['causa_raiz'] ?? null),
-            ]);
-            $contagem['questoes']++;
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
         }
+        foreach (array_chunk($linhas, 250) as $bloco) {
+            Questao::query()->insert(array_map(static function (array $linha): array {
+                $linha['alternativas'] = json_encode($linha['alternativas'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                return $linha;
+            }, $bloco));
+        }
+        $contagem['questoes'] += count($linhas);
     }
 
     private function causaErroImportada(mixed $valor): string

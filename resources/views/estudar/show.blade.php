@@ -736,7 +736,7 @@
 
     @include('partials.modal-importar-pacote')
 
-    <div id="modal-inatividade" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div id="modal-inatividade" role="dialog" aria-modal="true" aria-label="Sessão de estudo pausada" tabindex="-1" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
         <div class="max-w-md w-full rounded-2xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 p-6 shadow-xl text-center space-y-4">
             <i data-lucide="coffee" class="w-8 h-8 mx-auto text-amber-500"></i>
             <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">Você ainda está estudando?</h2>

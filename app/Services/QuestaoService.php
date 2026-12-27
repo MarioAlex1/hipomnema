@@ -14,22 +14,26 @@ class QuestaoService
      * Importa um lote já validado, ignorando apenas itens inválidos do pacote.
      * A transação garante que o lote não fique parcialmente persistido.
      */
-    public function importar(array $lista, int $conhecimentoId, ?int $bancaId = null): int
+    /** @return array{importadas:int,rejeitadas:int} */
+    public function importar(array $lista, int $conhecimentoId, ?int $bancaId = null): array
     {
-        $importadas = 0;
+        $resultado = ['importadas' => 0, 'rejeitadas' => 0];
 
-        DB::transaction(function () use ($lista, $conhecimentoId, $bancaId, &$importadas): void {
+        DB::transaction(function () use ($lista, $conhecimentoId, $bancaId, &$resultado): void {
+            $linhas = [];
             foreach ($lista as $item) {
                 if (! is_array($item) || empty($item['enunciado']) || empty($item['alternativas']) || ! is_array($item['alternativas']) || empty($item['gabarito'])) {
+                    $resultado['rejeitadas']++;
                     continue;
                 }
 
                 $alternativas = Questao::normalizarAlternativas($item['alternativas']);
                 if (count($alternativas) < 2) {
+                    $resultado['rejeitadas']++;
                     continue;
                 }
 
-                Questao::create([
+                $linhas[] = [
                     'conhecimento_id' => $conhecimentoId,
                     'banca_id' => $bancaId,
                     'ano' => $item['ano'] ?? null,
@@ -40,13 +44,21 @@ class QuestaoService
                     'comentario' => $item['comentario'] ?? null,
                     'dificuldade' => $item['dificuldade'] ?? 'MEDIO',
                     'causa_erro_padrao' => $this->causaErroImportada($item['causa_erro_padrao'] ?? $item['causa_erro'] ?? $item['causa_raiz'] ?? null),
-                ]);
-
-                $importadas++;
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
             }
+
+            foreach (array_chunk($linhas, 250) as $bloco) {
+                Questao::query()->insert(array_map(static function (array $linha): array {
+                    $linha['alternativas'] = json_encode($linha['alternativas'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                    return $linha;
+                }, $bloco));
+            }
+            $resultado['importadas'] = count($linhas);
         });
 
-        return $importadas;
+        return $resultado;
     }
 
     private function causaErroImportada(mixed $valor): string

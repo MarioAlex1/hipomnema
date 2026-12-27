@@ -31,12 +31,12 @@
                             <h1 class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
                                 {{ $saudacao }}, {{ $nomeEstudante ?? 'estudante' }}
                             </h1>
-                            <button type="button" onclick="abrirModalNome()"
+                    <x-ui.button type="button" variant="secondary" onclick="abrirModalNome()"
                                 title="{{ $nomeEstudante ? 'Editar nome' : 'Definir meu nome' }}"
                                 aria-label="{{ $nomeEstudante ? 'Editar nome' : 'Definir meu nome' }}"
-                                class="inline-flex items-center justify-center p-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] theme-transition">
+                                class="p-1.5 text-[var(--text-muted)]">
                                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                            </button>
+                    </x-ui.button>
                         </div>
                     </div>
                 </div>
@@ -95,9 +95,9 @@
                 <span class="text-sm font-semibold text-[var(--text-primary)]">Ritmo da semana</span>
                 <div class="flex flex-wrap items-center gap-3">
                     @if (($atrasadosTotal ?? 0) > 0)
-                        <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--status-error-bg)] text-[var(--status-error)] border border-[var(--status-error-border)]">
+                        <x-ui.badge variant="danger">
                             {{ $atrasadosTotal }} {{ $atrasadosTotal === 1 ? 'pendência atrasada' : 'pendências atrasadas' }}
-                        </span>
+                        </x-ui.badge>
                     @else
                         <span class="text-xs text-[var(--text-muted)]">Cronograma em dia</span>
                     @endif

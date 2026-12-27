@@ -1,4 +1,4 @@
-<div id="modal-nome" onclick="if (event.target === this) fecharModalNome()"
+<div id="modal-nome" role="dialog" aria-modal="true" aria-label="Definir nome do estudante" tabindex="-1" onclick="if (event.target === this) fecharModalNome()"
     class="fixed inset-0 z-50 {{ $nomeEstudante ? 'hidden' : 'flex' }} items-center justify-center bg-black/55 backdrop-blur-sm p-4">
     <div class="elevated-surface rounded-2xl max-w-md w-full p-6 space-y-4">
         <div>

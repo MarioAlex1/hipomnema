@@ -1,5 +1,5 @@
 <!-- Modal: Registrar Sessão de Prática -->
-<div id="modal-pratica"
+<div id="modal-pratica" role="dialog" aria-modal="true" aria-label="Registrar sessão de prática" tabindex="-1"
     onclick="if (event.target === this) fecharModais()"
     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
@@ -81,7 +81,7 @@
 </div>
 
 <!-- Modal: Registrar Erro -->
-<div id="modal-erro"
+<div id="modal-erro" role="dialog" aria-modal="true" aria-label="Erro ao registrar resposta" tabindex="-1"
     onclick="if (event.target === this) fecharModais()"
     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
