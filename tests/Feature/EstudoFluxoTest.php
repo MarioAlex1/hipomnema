@@ -272,8 +272,7 @@ class EstudoFluxoTest extends TestCase
             ->assertSee('name="flashcards_feitos" value="1"', false)
             ->assertSee('Respondida hoje')
             ->assertSee('Resolvida 1x · Hoje')
-            ->assertSee("e.key === 'ArrowRight'", false)
-            ->assertSee("e.key === 'ArrowLeft'", false);
+            ->assertSee('js/estudo.js', false);
 
         $this->assertTrue(
             RegistroErro::where('questao_id', $questao->id)->where('superado', false)->exists()
@@ -745,7 +744,7 @@ class EstudoFluxoTest extends TestCase
         $this->get(route('estudar.show', $topico))
             ->assertOk()
             ->assertSee('Inserir Estrutura Guiada')
-            ->assertSee('accumulated_seconds')
+            ->assertSee('js/estudo.js', false)
             ->assertSee('Retomar');
     }
 
