@@ -515,7 +515,7 @@
                     Início
                 </button>
                 <!-- Cronômetro acompanha somente a coluna lateral -->
-                <div class="sticky top-0 z-20 self-start shrink-0 -mx-1 px-1 pb-2">
+                <div class="self-start shrink-0 -mx-1 px-1 pb-2">
                     <div class="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-white via-blue-50/70 to-slate-50 dark:border-blue-900/60 dark:from-slate-900 dark:via-blue-950/30 dark:to-slate-950 p-3 shadow-md">
                         <div class="flex items-center justify-between gap-2 mb-2">
                             <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
