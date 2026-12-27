@@ -22,7 +22,7 @@ class EstudoFluxoTest extends TestCase
 
     public function test_todas_as_paginas_principais_carregam_com_sucesso(): void
     {
-        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+        $topico = Conhecimento::folhas()->firstOrFail();
 
         $this->get(route('dashboard'))->assertOk()->assertSee('Entrar na Sala do Bloco');
         $this->get(route('conhecimentos.index'))->assertOk()->assertSee('Importar Pacote (JSON)');
@@ -35,7 +35,7 @@ class EstudoFluxoTest extends TestCase
 
     public function test_superar_erro_responde_com_json_para_atualizacao_sem_reload(): void
     {
-        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+        $topico = Conhecimento::folhas()->firstOrFail();
         $erro = RegistroErro::create([
             'conhecimento_id' => $topico->id,
             'causa_raiz'      => 'LACUNA_TEORICA',

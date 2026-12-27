@@ -137,9 +137,9 @@ class CicloService
             ->get();
 
         $selecionados = $this->intercalarPorDisciplina(
-            $itensPendentes->take($limite)->values(),
+            $itensPendentes,
             fn ($item) => $this->disciplinaRaizId($item->conhecimento)
-        );
+        )->take($limite)->values();
 
         DB::transaction(function () use ($objetivo, $selecionados, $limite): void {
             CicloBloco::where('objetivo_id', $objetivo->id)->delete();

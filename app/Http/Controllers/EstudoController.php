@@ -19,7 +19,7 @@ class EstudoController extends Controller
     public function show(Request $request, Conhecimento $conhecimento): View|RedirectResponse
     {
         if (! $conhecimento->isFolha()) {
-            $folha = $conhecimento->nosFolhaDescendentes()->sortBy('id')->first();
+            $folha = $conhecimento->nosFolhaDescendentes()->first();
 
             if ($folha) {
                 return redirect()
