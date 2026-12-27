@@ -61,6 +61,7 @@ class DominioAtomicoTest extends TestCase
 
         $this->assertSame(1, RegistroErro::where('questao_id', $questao->id)->where('superado', false)->count());
         $this->assertSame('B', RegistroErro::where('questao_id', $questao->id)->firstOrFail()->alternativa_marcada);
+        $this->assertSame(2, RegistroErro::where('questao_id', $questao->id)->firstOrFail()->vezes_erradas);
     }
 
     public function test_acerto_posterior_supera_erro_e_avanca_revisao(): void

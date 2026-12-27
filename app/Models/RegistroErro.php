@@ -20,6 +20,7 @@ class RegistroErro extends Model
         'gabarito',
         'causa_raiz',
         'conceito_chave',
+        'vezes_erradas',
         'superado'
     ];
 
@@ -27,7 +28,8 @@ class RegistroErro extends Model
     {
         return [
             'causa_raiz' => CausaErro::class,
-            'superado' => 'boolean'
+            'superado' => 'boolean',
+            'vezes_erradas' => 'integer',
         ];
     }
 

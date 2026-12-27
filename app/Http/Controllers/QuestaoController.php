@@ -219,6 +219,7 @@ class QuestaoController extends Controller
                 'intervalo_dias' => $conhecimentoAtualizado->intervalo_dias,
                 'estado_classes' => $conhecimentoAtualizado->estado_dominio->badgeClasses(),
                 'erro' => $erroCriado ? [
+                    'vezes_erradas' => $erroCriado->vezes_erradas,
                     'causa_label' => $erroCriado->causa_raiz->label(),
                     'conceito_chave' => $erroCriado->conceito_chave,
                 ] : null,

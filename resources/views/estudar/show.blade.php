@@ -695,6 +695,9 @@
                                     {{ $erro->causa_raiz->label() }}
                                 </span>
                                 <p class="text-slate-700 dark:text-slate-300 leading-snug">{{ $erro->conceito_chave }}</p>
+                                @if (($erro->vezes_erradas ?? 1) > 1)
+                                    <p class="text-xs text-rose-600 dark:text-rose-400">Esta questão foi errada {{ $erro->vezes_erradas }} vezes.</p>
+                                @endif
                             </div>
                         @empty
                             <p id="erros-sala-vazio" class="text-xs text-slate-500 dark:text-slate-400">

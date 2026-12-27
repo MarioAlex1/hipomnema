@@ -134,6 +134,9 @@
 
                     <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
                         <span>Registrado em {{ $erro->created_at?->format('d/m') ?? '—' }}</span>
+                        @if (($erro->vezes_erradas ?? 1) > 1)
+                            <span>Errada {{ $erro->vezes_erradas }}x</span>
+                        @endif
                         @if ($erro->conhecimento)
                             <span>
                                 Próx. revisão: {{ $erro->conhecimento->proxima_revisao?->format('d/m') ?? '—' }} (D{{ $erro->conhecimento->intervalo_dias }})

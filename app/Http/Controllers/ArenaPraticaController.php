@@ -108,7 +108,7 @@ class ArenaPraticaController extends Controller
         $erroAnteriorSuperado = false;
 
         DB::transaction(function () use (
-            $questao,
+            &$questao,
             $acertou,
             $marcada,
             $confianca,
@@ -118,6 +118,13 @@ class ArenaPraticaController extends Controller
             &$erroCriado,
             &$erroAnteriorSuperado
         ): void {
+            // Serializa respostas da mesma questão para que dois erros simultâneos
+            // reutilizem o mesmo registro pendente.
+            $questao = Questao::query()
+                ->with('conhecimento')
+                ->lockForUpdate()
+                ->findOrFail($questao->id);
+
             $questao->vezes_resolvidas++;
             $questao->ultima_resposta_em = now();
             $questao->ultima_resposta_marcada = $marcada;
@@ -157,6 +164,9 @@ class ArenaPraticaController extends Controller
                     'questao_id' => $questao->id,
                     'superado' => false,
                 ]);
+                $erroCriado->vezes_erradas = $erroCriado->exists
+                    ? ((int) $erroCriado->vezes_erradas + 1)
+                    : 1;
                 $erroCriado->fill([
                     'conhecimento_id'     => $questao->conhecimento_id,
                     'banca_id'            => $questao->banca_id,
@@ -209,6 +219,7 @@ class ArenaPraticaController extends Controller
                 'estado_classes'     => $conhecimentoAtualizado->estado_dominio->badgeClasses(),
                 'erro'               => $erroCriado ? [
                     'id'             => $erroCriado->id,
+                    'vezes_erradas'  => $erroCriado->vezes_erradas,
                     'causa_raiz'     => $erroCriado->causa_raiz->value,
                     'causa_label'    => $erroCriado->causa_raiz->label(),
                     'conceito_chave' => $erroCriado->conceito_chave,

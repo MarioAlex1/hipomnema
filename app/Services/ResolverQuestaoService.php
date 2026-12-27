@@ -49,6 +49,9 @@ class ResolverQuestaoService
             } else {
                 $conhecimento->save();
                 $erroCriado = RegistroErro::firstOrNew(['questao_id' => $questao->id, 'superado' => false]);
+                $erroCriado->vezes_erradas = $erroCriado->exists
+                    ? ((int) $erroCriado->vezes_erradas + 1)
+                    : 1;
                 $erroCriado->fill([
                     'conhecimento_id' => $questao->conhecimento_id,
                     'banca_id' => $questao->banca_id,
