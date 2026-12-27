@@ -76,7 +76,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
             <!-- Coluna Esquerda (8 colunas): Abas de Conteúdo -->
-            <div id="painel-questoes" class="relative min-h-0 lg:col-span-9 space-y-4 h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain lg:pr-2">
+            <div id="painel-questoes" class="relative min-h-0 lg:col-span-9 space-y-4 h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain pb-24 lg:pr-2">
                 <button type="button" data-voltar-topo="painel-questoes"
                     class="hidden fixed z-40 items-center gap-1.5 px-3 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold shadow-lg transition"
                     aria-label="Voltar ao início das questões">
@@ -507,7 +507,7 @@
             </div>
 
             <!-- Coluna Direita (4 colunas): Concluir Sessão + Erros Pendentes + Histórico -->
-            <aside id="painel-lateral-estudo" class="relative min-h-0 order-first lg:order-none lg:col-span-3 space-y-4 h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain lg:pr-2">
+            <aside id="painel-lateral-estudo" class="relative min-h-0 order-first lg:order-none lg:col-span-3 space-y-4 h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain pb-24 lg:pr-2">
                 <button type="button" data-voltar-topo="painel-lateral-estudo"
                     class="hidden fixed z-40 items-center gap-1.5 px-3 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold shadow-lg transition"
                     aria-label="Voltar ao início da lateral">
@@ -515,7 +515,7 @@
                     Início
                 </button>
                 <!-- Cronômetro acompanha somente a coluna lateral -->
-                <div class="sticky top-0 z-20 self-start shrink-0 -mx-1 px-1 pb-2 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-sm">
+                <div class="sticky top-0 z-20 self-start shrink-0 -mx-1 px-1 pb-2">
                     <div class="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-white via-blue-50/70 to-slate-50 dark:border-blue-900/60 dark:from-slate-900 dark:via-blue-950/30 dark:to-slate-950 p-3 shadow-md">
                         <div class="flex items-center justify-between gap-2 mb-2">
                             <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
