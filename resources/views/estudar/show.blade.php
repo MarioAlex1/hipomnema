@@ -63,55 +63,6 @@
                 </div>
             </div>
 
-            <!-- Cronômetro Integrado -->
-            <div
-                class="w-full lg:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 sm:px-3.5 py-2 shrink-0">
-                <select id="timer-modo" onchange="mudarModoTimer()"
-                    class="w-full sm:w-auto text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 px-2.5 py-1.5 font-medium focus:border-blue-500 outline-none">
-                    @if ($minutosUrl)
-                        <option value="url">Contagem {{ $minutosUrl }} min</option>
-                    @endif
-                    <option value="livre">Livre</option>
-                    @if ($minutosUrl !== 15)
-                        <option value="pomodoro15">15 min</option>
-                    @endif
-                    <option value="pomodoro25">25 min</option>
-                    @if ($minutosUrl !== 30)
-                        <option value="pomodoro30">30 min</option>
-                    @endif
-                    <option value="pomodoro50">50 min</option>
-                </select>
-
-                <div id="timer-display"
-                    class="text-center font-mono text-xl sm:text-2xl font-bold tracking-wider text-blue-600 dark:text-blue-400 px-1.5 tabular-nums">
-                    00:00:00
-                </div>
-
-                <div class="w-full sm:w-auto flex flex-wrap items-center justify-center gap-1.5">
-                    <button type="button" id="btn-timer-retomar" onclick="retomarSessaoInterrompida()"
-                        class="hidden flex-1 sm:flex-none px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition shadow-sm">
-                        Retomar
-                    </button>
-                    <button type="button" id="btn-timer-toggle" onclick="toggleTimer()"
-                        class="flex-1 sm:flex-none px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-xs font-semibold transition">
-                        Iniciar
-                    </button>
-                    <button type="button" onclick="resetarTimer()" title="Zerar cronômetro"
-                        class="flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                        Zerar
-                    </button>
-                    <button type="button" id="btn-sair-sem-concluir" onclick="sairSemConcluirSessao()" title="Sair sem registrar esta sessão"
-                        class="hidden flex-1 sm:flex-none px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 text-xs font-medium transition">
-                        <i data-lucide="log-out" class="inline-block w-3.5 h-3.5 mr-1 align-[-2px]"></i>
-                        Sair sem concluir
-                    </button>
-                    <button type="button" id="btn-timer-autostart" onclick="toggleAutoStartTimer()"
-                        title="Iniciar cronômetro automaticamente ao entrar na sala"
-                        class="flex-1 sm:flex-none px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition">
-                        Auto
-                    </button>
-                </div>
-            </div>
         </div>
 
         @if ($ehContexto)
@@ -125,7 +76,13 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
             <!-- Coluna Esquerda (8 colunas): Abas de Conteúdo -->
-            <div class="lg:col-span-8 space-y-4">
+            <div id="painel-questoes" class="relative min-h-0 lg:col-span-9 space-y-4 h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain lg:pr-2">
+                <button type="button" data-voltar-topo="painel-questoes"
+                    class="hidden fixed z-40 items-center gap-1.5 px-3 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold shadow-lg transition"
+                    aria-label="Voltar ao início das questões">
+                    <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                    Início
+                </button>
                 <!-- Navegação das Abas -->
                 <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 overflow-x-auto">
                     <button type="button" onclick="abrirAba('aba-material')" id="tab-aba-material"
@@ -550,7 +507,72 @@
             </div>
 
             <!-- Coluna Direita (4 colunas): Concluir Sessão + Erros Pendentes + Histórico -->
-            <aside class="lg:col-span-4 space-y-4 lg:sticky lg:top-6">
+            <aside id="painel-lateral-estudo" class="relative min-h-0 order-first lg:order-none lg:col-span-3 space-y-4 h-[calc(100vh-10rem)] overflow-y-auto overscroll-contain lg:pr-2">
+                <button type="button" data-voltar-topo="painel-lateral-estudo"
+                    class="hidden fixed z-40 items-center gap-1.5 px-3 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold shadow-lg transition"
+                    aria-label="Voltar ao início da lateral">
+                    <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i>
+                    Início
+                </button>
+                <!-- Cronômetro acompanha somente a coluna lateral -->
+                <div class="sticky top-0 z-20 self-start shrink-0 -mx-1 px-1 pb-2 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-sm">
+                    <div class="rounded-2xl border border-blue-200/80 bg-gradient-to-br from-white via-blue-50/70 to-slate-50 dark:border-blue-900/60 dark:from-slate-900 dark:via-blue-950/30 dark:to-slate-950 p-3 shadow-md">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <div class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                                <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                                Cronômetro
+                            </div>
+                            <span class="text-[10px] font-medium text-slate-400 dark:text-slate-500">Sessão atual</span>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <div id="timer-display" class="font-mono text-2xl font-bold tracking-wider text-blue-600 dark:text-blue-400 tabular-nums">
+                                00:00:00
+                            </div>
+                            <select id="timer-modo" onchange="mudarModoTimer()"
+                                class="max-w-[8rem] text-[10px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 px-1.5 py-1.5 font-medium focus:border-blue-500 outline-none">
+                            @if ($minutosUrl)
+                                <option value="url">Contagem {{ $minutosUrl }} min</option>
+                            @endif
+                            <option value="livre">Livre</option>
+                            @if ($minutosUrl !== 15)
+                                <option value="pomodoro15">15 min</option>
+                            @endif
+                            <option value="pomodoro25">25 min</option>
+                            @if ($minutosUrl !== 30)
+                                <option value="pomodoro30">30 min</option>
+                            @endif
+                            <option value="pomodoro50">50 min</option>
+                            </select>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" id="btn-timer-retomar" onclick="retomarSessaoInterrompida()"
+                                class="hidden px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-semibold transition shadow-sm">
+                                Retomar
+                            </button>
+                            <button type="button" id="btn-timer-toggle" onclick="toggleTimer()"
+                                class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 dark:hover:bg-blue-500 text-white text-[11px] font-semibold transition shadow-sm">
+                                Iniciar
+                            </button>
+                            <button type="button" onclick="resetarTimer()" title="Zerar cronômetro"
+                                class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/80 text-[11px] text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                Zerar
+                            </button>
+                            <button type="button" id="btn-sair-sem-concluir" onclick="sairSemConcluirSessao()" title="Sair sem registrar esta sessão"
+                                class="hidden px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-900/70 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/50 text-[11px] font-medium transition">
+                                <i data-lucide="log-out" class="inline-block w-3.5 h-3.5 mr-1 align-[-2px]"></i>
+                                Sair sem concluir
+                            </button>
+                            <button type="button" id="btn-timer-autostart" onclick="toggleAutoStartTimer()"
+                                title="Iniciar cronômetro automaticamente ao entrar na sala"
+                                class="ml-auto px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-900/70 text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition">
+                                Auto
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Card Concluir Sessão -->
                 @if (! $ehContexto)
                 <section
@@ -794,5 +816,5 @@
             questoesAcertosHoje: {{ $qtdQuestoesAcertosHoje }}
         };
     </script>
-    <script src="{{ asset('js/estudo.js') }}" defer></script>
+    <script src="{{ asset('js/estudo.js') }}?v={{ filemtime(public_path('js/estudo.js')) }}" defer></script>
 @endsection

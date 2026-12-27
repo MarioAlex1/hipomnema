@@ -7,6 +7,29 @@
         const TAB_STORAGE_KEY = 'hipomnema_tab_' + CONHECIMENTO_ID;
         const MINUTOS_URL = ESTUDO_CONFIG.minutosUrl;
 
+        // Cada painel tem sua própria rolagem e seu próprio atalho para retornar ao topo.
+        document.querySelectorAll('[data-voltar-topo]').forEach(botao => {
+            const painel = document.getElementById(botao.dataset.voltarTopo);
+            if (!painel) return;
+
+            const posicionarBotao = () => {
+                const painelRect = painel.getBoundingClientRect();
+                botao.style.left = `${Math.max(8, painelRect.right - botao.offsetWidth - 12)}px`;
+                botao.style.top = `${Math.max(8, painelRect.bottom - botao.offsetHeight - 12)}px`;
+            };
+
+            const atualizarBotao = () => {
+                const visivel = painel.scrollTop > 80;
+                botao.classList.toggle('hidden', !visivel);
+                botao.classList.toggle('flex', visivel);
+                if (visivel) requestAnimationFrame(posicionarBotao);
+            };
+
+            painel.addEventListener('scroll', atualizarBotao, { passive: true });
+            window.addEventListener('resize', posicionarBotao, { passive: true });
+            botao.addEventListener('click', () => painel.scrollTo({ top: 0, behavior: 'smooth' }));
+        });
+
         // ==============================
         // 1. CRONÔMETRO RESILIENTE (RN08)
         // ==============================
