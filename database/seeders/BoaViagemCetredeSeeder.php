@@ -8,6 +8,7 @@ use App\Enums\EstadoDominio;
 use App\Models\Banca;
 use App\Models\CicloBloco;
 use App\Models\Conhecimento;
+use App\Models\Configuracao;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
 use App\Models\Flashcard;
@@ -40,6 +41,21 @@ class BoaViagemCetredeSeeder extends Seeder
                     'dias_margem_revisao_final' => 10,
                     'ativo'      => true,
                 ]
+            );
+
+            // Base previsível para ambientes novos sem sobrescrever a rotina
+            // personalizada quando o seeder for executado novamente.
+            Configuracao::firstOrCreate(
+                ['chave' => 'rotina_semanal'],
+                ['valor' => json_encode([
+                    'novo_e_revisao',
+                    'novo_e_revisao',
+                    'novo_e_revisao',
+                    'novo_e_revisao',
+                    'novo_e_revisao',
+                    'novo_e_revisao',
+                    'novo_e_revisao',
+                ], JSON_THROW_ON_ERROR)],
             );
 
             // Estrutura atômica fiel ao Edital 001/2026:
