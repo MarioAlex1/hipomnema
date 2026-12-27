@@ -215,7 +215,7 @@
 
                 @if ($questao->imagem_path)
                     <div class="rounded-lg border border-slate-200 dark:border-slate-800 p-2 bg-slate-50 dark:bg-slate-950 max-w-xl">
-                        <img src="{{ asset('storage/' . $questao->imagem_path) }}" alt="Diagrama da questão" class="rounded max-h-72 object-contain">
+                        <img loading="lazy" decoding="async" src="{{ asset('storage/' . $questao->imagem_path) }}" alt="Diagrama da questão" class="rounded max-h-72 object-contain">
                     </div>
                 @endif
 

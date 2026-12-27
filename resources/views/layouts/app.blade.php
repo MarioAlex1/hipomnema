@@ -160,7 +160,7 @@
                     <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
                 </svg>
             </button>
-            <button type="button" onclick="toggleMobileSidebar()" aria-label="Abrir menu"
+            <button type="button" onclick="toggleMobileSidebar()" aria-label="Abrir menu" aria-controls="app-sidebar" aria-expanded="false"
                 class="p-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] theme-transition">
                 <i data-lucide="menu" class="w-4 h-4"></i>
             </button>
@@ -168,7 +168,7 @@
     </header>
 
     <!-- Backdrop mobile -->
-    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()"
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" role="presentation"
         class="fixed inset-0 bg-black/50 backdrop-blur-sm z-30 hidden md:hidden"></div>
 
     <!-- Sidebar esquerda -->
@@ -308,7 +308,7 @@
         </div>
 
         <div class="hidden md:block pt-3 border-t border-[var(--border-subtle)]">
-            <button id="sidebar-collapse-button" type="button" onclick="alternarSidebar()" title="Comprimir menu" aria-label="Comprimir menu"
+            <button id="sidebar-collapse-button" type="button" onclick="alternarSidebar()" title="Comprimir menu" aria-label="Comprimir menu" aria-controls="app-sidebar" aria-expanded="true"
                 class="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)] theme-transition text-xs font-medium">
                 <i id="sidebar-collapse-icon" data-lucide="panel-left-close" class="w-4 h-4 shrink-0"></i>
                 <span class="sidebar-collapse-label">Comprimir menu</span>
@@ -320,7 +320,7 @@
     <main class="flex-1 min-w-0 p-5 sm:p-6 md:p-8">
         <div class="max-w-6xl mx-auto">
             @if (session('sucesso') && !request()->routeIs('estudar.show'))
-                <div id="flash-sucesso"
+                <div id="flash-sucesso" role="status" aria-live="polite"
                     class="mb-5 p-3.5 rounded-xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--status-success)] text-sm flex items-center justify-between gap-3 transition-opacity duration-300">
                     <span>{{ session('sucesso') }}</span>
                     <button type="button" onclick="fecharFlashSucesso()" aria-label="Fechar aviso"
@@ -331,7 +331,7 @@
             @endif
 
             @if ($errors->any() && !request()->routeIs('estudar.show'))
-                <div
+                <div role="alert" aria-live="assertive"
                     class="mb-5 p-3.5 rounded-xl bg-[var(--status-error-bg)] border border-[var(--status-error-border)] text-[var(--status-error)] text-sm">
                     <ul class="list-disc list-inside space-y-1">
                         @foreach ($errors->all() as $erro)
@@ -345,73 +345,9 @@
         </div>
     </main>
 
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@latest" defer></script>
     <script src="{{ asset('js/theme.js') }}"></script>
-    <script>
-        if (window.lucide) {
-            lucide.createIcons();
-        }
-
-        function toggleMobileSidebar() {
-            const sidebar = document.getElementById('app-sidebar');
-            const backdrop = document.getElementById('sidebar-backdrop');
-            sidebar.classList.toggle('-translate-x-full');
-            backdrop.classList.toggle('hidden');
-        }
-
-        function aplicarEstadoSidebar(compacto) {
-            const sidebar = document.getElementById('app-sidebar');
-            const botao = sidebar?.querySelector('[onclick="alternarSidebar()"]');
-            const icone = document.getElementById('sidebar-collapse-icon');
-            if (!sidebar) return;
-
-            document.documentElement.classList.toggle('sidebar-is-collapsed', compacto);
-            sidebar.classList.toggle('sidebar-collapsed', compacto);
-            localStorage.setItem('hipomnema_sidebar', compacto ? 'compacto' : 'expandido');
-            if (botao) {
-                botao.title = compacto ? 'Expandir menu' : 'Comprimir menu';
-                botao.setAttribute('aria-label', botao.title);
-            }
-            sidebar.querySelectorAll('nav a').forEach(link => {
-                const label = link.querySelector('.sidebar-nav-label, span:first-child > span');
-                if (label) link.title = label.textContent.trim();
-            });
-            if (icone) {
-                icone.setAttribute('data-lucide', compacto ? 'panel-left-open' : 'panel-left-close');
-                if (window.lucide) lucide.createIcons();
-            }
-        }
-
-        function alternarSidebar() {
-            const sidebar = document.getElementById('app-sidebar');
-            aplicarEstadoSidebar(!sidebar?.classList.contains('sidebar-collapsed'));
-        }
-
-        aplicarEstadoSidebar(localStorage.getItem('hipomnema_sidebar') === 'compacto');
-        requestAnimationFrame(() => {
-            document.documentElement.classList.remove('sidebar-no-transition');
-        });
-
-        function fecharFlashSucesso() {
-            const el = document.getElementById('flash-sucesso');
-            if (!el) return;
-            el.classList.add('opacity-0');
-            setTimeout(() => el.remove(), 300);
-        }
-
-        if (document.getElementById('flash-sucesso')) {
-            setTimeout(fecharFlashSucesso, 4000);
-        }
-
-        document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                if (typeof fecharModais === 'function') fecharModais();
-                if (typeof fecharModalCiclo === 'function') fecharModalCiclo();
-                if (typeof fecharModalImportarPacote === 'function') fecharModalImportarPacote();
-                if (typeof fecharModaisQuestao === 'function') fecharModaisQuestao();
-            }
-        });
-    </script>
+    <script src="{{ asset('js/layout.js') }}" defer></script>
 
     @include('partials.modais-rapidos')
 </body>
