@@ -256,7 +256,7 @@ class QuestaoController extends Controller
                     'enunciado_resumido'  => Str::limit($questao->enunciado, 180),
                     'alternativa_marcada' => $marcada,
                     'gabarito'            => $questao->gabarito,
-                    'causa_raiz'          => $dados['causa_raiz'] ?: ($questao->causa_erro_padrao?->value ?? CausaErro::LACUNA_TEORICA->value),
+                    'causa_raiz'          => $dados['causa_raiz'] ?? ($questao->causa_erro_padrao?->value ?? CausaErro::LACUNA_TEORICA->value),
                     'conceito_chave'      => $questao->comentario ?: 'Revisar o conceito cobrado nesta questão.',
                 ]);
                 $erroCriado->save();

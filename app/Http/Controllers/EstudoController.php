@@ -18,6 +18,16 @@ class EstudoController extends Controller
 {
     public function show(Request $request, Conhecimento $conhecimento): View|RedirectResponse
     {
+        if (! $conhecimento->isFolha()) {
+            $folha = $conhecimento->nosFolhaDescendentes()->first();
+
+            if ($folha) {
+                return redirect()
+                    ->route('estudar.show', $folha)
+                    ->with('info', 'Escolha um subtema atômico para estudar e registrar seu progresso.');
+            }
+        }
+
         $conhecimento->load([
             'pai.pai.pai',
             'filhos' => fn ($q) => $q->with('filhos')->orderBy('id'),

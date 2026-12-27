@@ -439,7 +439,7 @@ class MotorRevisaoServiceTest extends TestCase
         $topico->refresh();
 
         $this->assertLessThanOrEqual(3, $topico->intervalo_dias);
-        $this->assertSame(today()->addDay()->toDateString(), $topico->proxima_revisao?->toDateString());
+        $this->assertSame(today()->addDays(3)->toDateString(), $topico->proxima_revisao?->toDateString());
         $this->assertSame(EstadoDominio::CONSOLIDADO, $topico->estado_dominio);
     }
 

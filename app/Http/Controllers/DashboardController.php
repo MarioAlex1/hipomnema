@@ -139,10 +139,11 @@ class DashboardController extends Controller
             $diaLivre = $cronograma->diaEstaLivre($data, $rotinaSemanal);
 
             $rotuloDia = match ($i) {
+                -2      => 'Anteontem',
                 -1      => 'Ontem',
                 0       => 'Hoje',
                 1       => 'Amanhã',
-                default => ucfirst($data->locale('pt_BR')->minDayName),
+                default => ucfirst($data->locale('pt_BR')->dayName),
             };
 
             $pendentesDia = $itensDia->filter(
@@ -170,12 +171,13 @@ class DashboardController extends Controller
             ];
         }
 
-        $atrasadosTotal = $objetivo
+        $novosAtrasados = $objetivo
             ? $objetivo->itens()
                 ->whereDate('data_planejada', '<', $hoje->toDateString())
                 ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
                 ->count()
             : 0;
+        $atrasadosTotal = $novosAtrasados + (int) ($resumo['revisoes_vencidas'] ?? 0);
 
         // Sequência de dias seguidos estudando (streak)
         $diasComSessao = SessaoPratica::toBase()

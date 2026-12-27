@@ -8,8 +8,10 @@ use App\Enums\CausaErro;
 use App\Models\Banca;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
+use App\Models\RevisaoAgenda;
 use App\Services\DiagnosticoService;
 use App\Services\CronogramaService;
+use App\Services\MotorRevisaoService;
 use App\Enums\EstadoDominio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,9 +19,12 @@ use Illuminate\View\View;
 
 class CronogramaController extends Controller
 {
-    public function index(Request $request, DiagnosticoService $diagnostico, CronogramaService $cronograma): View
+    public function index(Request $request, DiagnosticoService $diagnostico, CronogramaService $cronograma, MotorRevisaoService $motor): View
     {
         $objetivo = Objetivo::where('ativo', true)->first();
+        if ($objetivo) {
+            $motor->redistribuirRevisoesAcumuladas($objetivo, $motor->limiteRevisoes(session('modo_carga_diaria', 'dia_livre')), session('modo_carga_diaria', 'dia_livre'));
+        }
         $disciplinaId = $request->integer('disciplina_id') ?: null;
         $nos = Conhecimento::folhas()->with('pai.pai.pai', 'questoes', 'erros')->get();
         if ($disciplinaId) {
@@ -31,6 +36,9 @@ class CronogramaController extends Controller
         }
 
         $itens = $objetivo?->itens()->whereIn('conhecimento_id', $nos->pluck('id'))->get()->keyBy('conhecimento_id') ?? collect();
+        $agendas = $objetivo
+            ? RevisaoAgenda::pendentes()->where('objetivo_id', $objetivo->id)->whereIn('conhecimento_id', $itens->keys())->get()->keyBy('conhecimento_id')
+            : collect();
         $periodos = ['Hoje' => [], 'Amanhã' => [], 'Próximos 7 dias' => [], 'Futuro' => []];
         $atrasadas = [];
         $porDia = [];
@@ -39,12 +47,17 @@ class CronogramaController extends Controller
             $item = $itens->get($no->id);
             if ($item?->data_planejada && $no->estado_dominio === EstadoDominio::NAO_INICIADO) $this->addEntry($porDia, $periodos, ['tipo' => 'Conteúdo Novo', 'data' => $item->data_planejada, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)]);
             if ($no->proxima_revisao && $no->estado_dominio !== EstadoDominio::NAO_INICIADO) {
-                if ($no->proxima_revisao->lt(today())) {
+                $agenda = $agendas->get($no->id);
+                $dataRevisao = $agenda?->data_planejada ?? $no->proxima_revisao;
+                if ($no->proxima_revisao->lt(today()) && ! $agenda) {
                     $atrasadas[] = ['tipo' => 'Revisão Atrasada', 'data' => $no->proxima_revisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)];
+                } elseif ($no->proxima_revisao->lt(today())) {
+                    $atrasadas[] = ['tipo' => 'Revisão Atrasada · planejada', 'data' => $dataRevisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)];
+                    $this->addEntry($porDia, $periodos, ['tipo' => 'Revisão Atrasada', 'data' => $dataRevisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)]);
                 } else {
-                    $dataRevisao = $cronograma->diaEstaLivre($no->proxima_revisao, $rotinaSemanal)
-                        ? ($cronograma->proximoDiaDeEstudo($no->proxima_revisao, $rotinaSemanal) ?? $no->proxima_revisao)
-                        : $no->proxima_revisao;
+                    $dataRevisao = $agenda ? $dataRevisao : ($cronograma->diaEstaLivre($dataRevisao, $rotinaSemanal)
+                        ? ($cronograma->proximoDiaDeEstudo($dataRevisao, $rotinaSemanal) ?? $dataRevisao)
+                        : $dataRevisao);
                     $this->addEntry($porDia, $periodos, ['tipo' => 'Revisão Espaçada', 'data' => $dataRevisao, 'obj' => $no, 'saude' => $diagnostico->scoreSaude($no, $objetivo)]);
                 }
             }

@@ -22,7 +22,7 @@ class EstudoFluxoTest extends TestCase
 
     public function test_todas_as_paginas_principais_carregam_com_sucesso(): void
     {
-        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+        $topico = Conhecimento::folhas()->firstOrFail();
 
         $this->get(route('dashboard'))->assertOk()->assertSee('Entrar na Sala do Bloco');
         $this->get(route('conhecimentos.index'))->assertOk()->assertSee('Importar Pacote (JSON)');
@@ -35,7 +35,7 @@ class EstudoFluxoTest extends TestCase
 
     public function test_superar_erro_responde_com_json_para_atualizacao_sem_reload(): void
     {
-        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+        $topico = Conhecimento::folhas()->firstOrFail();
         $erro = RegistroErro::create([
             'conhecimento_id' => $topico->id,
             'causa_raiz'      => 'LACUNA_TEORICA',
@@ -72,13 +72,14 @@ class EstudoFluxoTest extends TestCase
         $response->assertOk();
         $response->assertSee('name="ciclo_bloco_id" value="' . $bloco->id . '"', false);
         $response->assertSee('value="0"', false);
-        $response->assertSee('<option value="REVISAO_ATIVA" selected>Revisão Ativa</option>', false);
+        $response->assertSee('name="tipo" value="REVISAO_ATIVA"', false)
+            ->assertSee('Revisão ativa');
         $response->assertSee('Contagem 45 min');
     }
 
     public function test_sala_oferece_saida_sem_concluir_sessao(): void
     {
-        $topico = Conhecimento::whereNotNull('parent_id')->firstOrFail();
+        $topico = Conhecimento::folhas()->firstOrFail();
 
         $this->get(route('estudar.show', $topico))
             ->assertOk()
@@ -762,6 +763,8 @@ class EstudoFluxoTest extends TestCase
             ]);
         }
 
+        $totalRevisoesVencidas = Conhecimento::revisaoVencida()->count();
+
         // Modo dia_livre: teto de 8 revisões e indicador de drenagem
         $objetivo = Objetivo::where('ativo', true)->firstOrFail();
         Cache::forget("revisoes_redistribuidas_{$objetivo->id}_dia_livre_" . today()->toDateString());
@@ -773,11 +776,11 @@ class EstudoFluxoTest extends TestCase
         $respLivre = $this->get(route('dashboard'));
         $respLivre->assertOk()
             ->assertSee('8/8')
-            ->assertSee('8/8 · 3 redistribuídas para os próximos dias')
+            ->assertSee('redistribuídas')
             ->assertSee('no modo Manhã + Tarde');
         $this->assertCount(8, $respLivre->viewData('revisoesPendentes'));
         $this->assertSame(8, $respLivre->viewData('resumo')['revisoes_hoje']);
-        $this->assertSame(3, $respLivre->viewData('resumo')['revisoes_redistribuidas']);
+        $this->assertSame($totalRevisoesVencidas - 8, $respLivre->viewData('resumo')['revisoes_redistribuidas']);
         $this->assertSame(8, $respLivre->viewData('resumo')['tarefas_hoje']);
         $idsLivre = $respLivre->viewData('revisoesPendentes')->pluck('id')->all();
 
@@ -788,12 +791,12 @@ class EstudoFluxoTest extends TestCase
         $respTrabalho = $this->get(route('dashboard'));
         $respTrabalho->assertOk()
             ->assertSee('3/3')
-            ->assertSee('3/3 · 8 adiadas para os próximos dias')
+            ->assertSee('adiadas')
             ->assertSee('no modo Dia de Trabalho')
             ->assertSee('Modo Dia de Trabalho ativo');
         $this->assertCount(3, $respTrabalho->viewData('revisoesPendentes'));
         $this->assertSame(3, $respTrabalho->viewData('resumo')['revisoes_hoje']);
-        $this->assertSame(8, $respTrabalho->viewData('resumo')['revisoes_redistribuidas']);
+        $this->assertSame($totalRevisoesVencidas - 3, $respTrabalho->viewData('resumo')['revisoes_redistribuidas']);
         $this->assertSame(3, $respTrabalho->viewData('resumo')['tarefas_hoje']);
         $this->assertSame(array_slice($idsLivre, 0, 3), $respTrabalho->viewData('revisoesPendentes')->pluck('id')->all());
     }

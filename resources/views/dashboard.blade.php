@@ -96,7 +96,7 @@
                 <div class="flex flex-wrap items-center gap-3">
                     @if (($atrasadosTotal ?? 0) > 0)
                         <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[var(--status-error-bg)] text-[var(--status-error)] border border-[var(--status-error-border)]">
-                            {{ $atrasadosTotal }} {{ $atrasadosTotal === 1 ? 'tópico atrasado' : 'tópicos atrasados' }} no cronograma
+                            {{ $atrasadosTotal }} {{ $atrasadosTotal === 1 ? 'pendência atrasada' : 'pendências atrasadas' }}
                         </span>
                     @else
                         <span class="text-xs text-[var(--text-muted)]">Cronograma em dia</span>
@@ -124,44 +124,44 @@
                         <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-tight">
                             @if ($dia['is_hoje'])
                                 @if ($dia['minutos'] > 0)
-                                    <span class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">✓ {{ $dia['minutos'] }}m</span>
+                                    <span class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">✓ {{ $dia['minutos'] }} min</span>
                                 @endif
                                 @if ($dia['dia_livre'] ?? false)
                                     <span class="text-emerald-600/80 dark:text-emerald-400/80 font-medium">Dia livre</span>
                                 @elseif ($dia['somente_revisao'] ?? false)
                                     <span class="font-medium text-amber-600 dark:text-amber-400">
-                                        {{ $resumo['revisoes_hoje'] > 0 ? $resumo['revisoes_hoje'] . ' rev · ' : '' }}Só rev./prática
+                                        {{ $resumo['revisoes_hoje'] > 0 ? $resumo['revisoes_hoje'] . ' ' . ($resumo['revisoes_hoje'] === 1 ? 'revisão' : 'revisões') . ' · ' : '' }}Apenas revisão e prática
                                     </span>
                                 @elseif ($dia['pendentes'] > 0 || ($dia['revisoes_dia'] ?? 0) > 0)
                                     <span class="text-slate-600 dark:text-slate-300 font-medium">
                                         @if ($dia['pendentes'] > 0)
-                                            <span class="text-blue-600 dark:text-blue-400">{{ $dia['pendentes'] }} {{ $dia['pendentes'] === 1 ? 'tópico' : 'tópicos' }}</span>
+                                            <span class="text-blue-600 dark:text-blue-400">{{ $dia['pendentes'] }} {{ $dia['pendentes'] === 1 ? 'tópico pendente' : 'tópicos pendentes' }}</span>
                                         @endif
                                         @if ($dia['pendentes'] > 0 && ($dia['revisoes_dia'] ?? 0) > 0)
                                             ·
                                         @endif
                                         @if (($dia['revisoes_dia'] ?? 0) > 0)
-                                            <span class="text-amber-600 dark:text-amber-400">{{ $dia['revisoes_dia'] }} rev</span>
+                                            <span class="text-amber-600 dark:text-amber-400">{{ $dia['revisoes_dia'] }} {{ $dia['revisoes_dia'] === 1 ? 'revisão' : 'revisões' }}</span>
                                         @endif
                                     </span>
                                 @elseif ($dia['minutos'] === 0)
-                                    <span class="text-slate-500 dark:text-slate-400">—</span>
+                                    <span class="text-slate-500 dark:text-slate-400">Sem atividade</span>
                                 @endif
                             @elseif ($dia['is_passado'])
                                 @if ($dia['minutos'] > 0)
-                                    <span class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">✓ {{ $dia['minutos'] }}m</span>
+                                    <span class="font-mono font-semibold text-emerald-600 dark:text-emerald-400">✓ {{ $dia['minutos'] }} min</span>
                                 @elseif ($dia['concluidos'] > 0)
                                     <span class="text-emerald-600 dark:text-emerald-400 font-medium">✓ Feito</span>
                                 @endif
                                 @if ($dia['pendentes'] > 0)
-                                    <span class="font-medium text-rose-600 dark:text-rose-400">{{ $dia['pendentes'] }} pend.</span>
+                                    <span class="font-medium text-rose-600 dark:text-rose-400">{{ $dia['pendentes'] }} {{ $dia['pendentes'] === 1 ? 'pendente' : 'pendentes' }}</span>
                                 @elseif ($dia['minutos'] === 0 && $dia['concluidos'] === 0)
                                     @if ($dia['dia_livre'] ?? false)
                                         <span class="text-emerald-600/80 dark:text-emerald-400/80 font-medium">Dia livre</span>
                                     @elseif ($dia['somente_revisao'] ?? false)
-                                        <span class="text-amber-600/80 dark:text-amber-400/80 font-medium">Só rev./prática</span>
+                                        <span class="text-amber-600/80 dark:text-amber-400/80 font-medium">Apenas revisão e prática</span>
                                     @else
-                                        <span class="text-slate-400 dark:text-slate-600">—</span>
+                                        <span class="text-slate-400 dark:text-slate-600">Sem atividade</span>
                                     @endif
                                 @endif
                             @else
@@ -169,16 +169,16 @@
                                     <span class="text-emerald-600/80 dark:text-emerald-400/80 font-medium">Dia livre</span>
                                 @elseif ($dia['somente_revisao'] ?? false)
                                     <span class="text-amber-600 dark:text-amber-400 font-medium">
-                                        {{ ($dia['revisoes_dia'] ?? 0) > 0 ? $dia['revisoes_dia'] . ' rev · ' : '' }}Só rev./prática
+                                        {{ ($dia['revisoes_dia'] ?? 0) > 0 ? $dia['revisoes_dia'] . ' ' . ($dia['revisoes_dia'] === 1 ? 'revisão' : 'revisões') . ' · ' : '' }}Apenas revisão e prática
                                     </span>
                                 @elseif ($dia['total_dia'] > 0 && ($dia['revisoes_dia'] ?? 0) > 0)
-                                    <span class="text-slate-600 dark:text-slate-300 font-medium">{{ $dia['total_dia'] }} tóp · {{ $dia['revisoes_dia'] }} rev</span>
+                                    <span class="text-slate-600 dark:text-slate-300 font-medium">{{ $dia['total_dia'] }} {{ $dia['total_dia'] === 1 ? 'tópico' : 'tópicos' }} · {{ $dia['revisoes_dia'] }} {{ $dia['revisoes_dia'] === 1 ? 'revisão' : 'revisões' }}</span>
                                 @elseif ($dia['total_dia'] > 0)
                                     <span class="text-slate-600 dark:text-slate-300 font-medium">{{ $dia['total_dia'] }} {{ $dia['total_dia'] === 1 ? 'tópico' : 'tópicos' }}</span>
                                 @elseif (($dia['revisoes_dia'] ?? 0) > 0)
                                     <span class="text-amber-600 dark:text-amber-400 font-medium">{{ $dia['revisoes_dia'] }} {{ $dia['revisoes_dia'] === 1 ? 'revisão' : 'revisões' }}</span>
                                 @else
-                                    <span class="text-slate-400 dark:text-slate-500">—</span>
+                                    <span class="text-slate-400 dark:text-slate-500">Sem atividade</span>
                                 @endif
                             @endif
                         </div>
@@ -436,6 +436,10 @@
                         @php
                             $nomeModo = ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'Dia de Trabalho' : 'Manhã + Tarde';
                         @endphp
+                        @php
+                            $redistribuidasHoje = (int) ($resumo['revisoes_redistribuidas'] ?? 0);
+                            $rotuloRedistribuidas = ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas';
+                        @endphp
                         <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                             @if ($hojeDiaLivre ?? false)
                                 <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
@@ -443,15 +447,10 @@
                                 </span>
                             @elseif (($resumo['revisoes_hoje'] ?? 0) > 0)
                                 <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                    Fila: {{ $revisoesPendentes->count() }}/{{ $limiteRevisoes ?? 8 }}
+                                    Fila: {{ $revisoesPendentes->count() }}/{{ $limiteRevisoes ?? 8 }}{{ $redistribuidasHoje > 0 ? " · {$redistribuidasHoje} {$rotuloRedistribuidas} para os próximos dias" : '' }}
                                 </span>
-                                @if (($resumo['revisoes_redistribuidas'] ?? 0) > 0)
-                                    <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                                        {{ $resumo['revisoes_redistribuidas'] }} {{ ($modoCarga ?? 'dia_livre') === 'dia_trabalho' ? 'adiadas' : 'redistribuídas' }} p/ próximos dias
-                                    </span>
-                                @endif
                                 <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                    Zera em {{ $diasParaZerar ?? 1 }}d · {{ $nomeModo }}
+                                    Zera em {{ $diasParaZerar ?? 1 }}d · no modo {{ $nomeModo }}
                                 </span>
                             @else
                                 <span class="text-slate-500 dark:text-slate-400">0 subtemas na fila · backlog zerado</span>

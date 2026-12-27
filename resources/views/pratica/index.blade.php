@@ -6,7 +6,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                    Praticar Questões
+                    Arena de Prática
                 </h1>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Resolva questões em uma sessão de treino. Filtre por banca, ano, assunto e dificuldade; use o modo intercalado para misturar assuntos.

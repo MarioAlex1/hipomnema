@@ -133,13 +133,12 @@ class CicloService
             ->orderByRaw('CASE WHEN data_planejada IS NULL THEN 1 ELSE 0 END')
             ->orderBy('data_planejada')
             ->orderBy('ordem')
-            ->limit($limite * 2)
             ->get();
 
         $selecionados = $this->intercalarPorDisciplina(
-            $itensPendentes->take($limite)->values(),
+            $itensPendentes,
             fn ($item) => $this->disciplinaRaizId($item->conhecimento)
-        );
+        )->take($limite)->values();
 
         DB::transaction(function () use ($objetivo, $selecionados, $limite): void {
             CicloBloco::where('objetivo_id', $objetivo->id)->delete();
@@ -230,8 +229,9 @@ class CicloService
     }
 
     /**
-     * Agrupa folhas pela disciplina (nível 2), mesmo quando a árvore possui
-     * Tópico e Subtema entre a folha e a disciplina.
+     * Agrupa pelos assuntos imediatos exibidos como "área" no ciclo. Isso
+     * mantém a alternância visível mesmo quando vários subtemas pertencem à
+     * mesma disciplina ampla.
      */
     private function disciplinaRaizId(?Conhecimento $conhecimento): int
     {
@@ -239,23 +239,7 @@ class CicloService
             return 0;
         }
 
-        $atual = $conhecimento;
-        $anterior = $conhecimento;
-        $visitados = [];
-        while ($atual->parent_id !== null && ! isset($visitados[$atual->id])) {
-            $visitados[$atual->id] = true;
-            $pai = $atual->relationLoaded('pai') ? $atual->pai : $atual->pai()->first();
-            if (! $pai) {
-                break;
-            }
-            $anterior = $atual;
-            $atual = $pai;
-            if ($atual->parent_id === null) {
-                return $anterior->id;
-            }
-        }
-
-        return $atual->id;
+        return $conhecimento->parent_id ?? $conhecimento->id;
     }
 
     public function registrarMinutos(CicloBloco $bloco, int $minutos, bool $concluirBloco = false): void

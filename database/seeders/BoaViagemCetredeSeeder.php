@@ -152,6 +152,7 @@ class BoaViagemCetredeSeeder extends Seeder
                         'subtemas' => [
                             ['titulo' => 'Scrum (Papéis, Eventos e Artefatos)', 'peso' => 5, 'estudado' => false, 'data' => '2026-12-17'],
                             ['titulo' => 'Kanban (Fluxo, WIP Limit e Métricas)', 'peso' => 5, 'estudado' => false, 'data' => '2026-12-18'],
+                            ['titulo' => 'Fundamentos Ágeis, Manifesto e Métricas', 'peso' => 5, 'estudado' => false, 'data' => '2026-12-18'],
                         ],
                     ],
                     ['titulo' => 'Testes de Software (Unitário, Integração, Funcional, Aceitação, Carga, Vulnerabilidade) e Automação', 'peso' => 5, 'estudado' => false, 'data' => '2026-12-19'],
@@ -163,6 +164,7 @@ class BoaViagemCetredeSeeder extends Seeder
                             ['titulo' => 'TDD (Test-Driven Development)', 'peso' => 4, 'estudado' => false, 'data' => '2026-12-20'],
                             ['titulo' => 'BDD (Behavior-Driven Development)', 'peso' => 4, 'estudado' => false, 'data' => '2026-12-21'],
                             ['titulo' => 'ATDD (Acceptance Test-Driven Development)', 'peso' => 4, 'estudado' => false, 'data' => '2026-12-21'],
+                            ['titulo' => 'Integração entre TDD, BDD e ATDD', 'peso' => 4, 'estudado' => false, 'data' => '2026-12-21'],
                         ],
                     ],
                     ['titulo' => 'Análise por Pontos de Função (IFPUG e NESMA)', 'peso' => 4, 'estudado' => false, 'data' => '2026-12-22'],
