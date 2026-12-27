@@ -11,6 +11,7 @@ use App\Models\Questao;
 use App\Models\RegistroErro;
 use App\Services\CicloService;
 use App\Services\MotorRevisaoService;
+use App\Services\QuestaoService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -145,7 +146,7 @@ class QuestaoController extends Controller
         return back()->with('sucesso', 'Questão atualizada com sucesso!');
     }
 
-    public function importarJson(Request $request): RedirectResponse
+    public function importarJson(Request $request, QuestaoService $questoes): RedirectResponse
     {
         $dados = $request->validate([
             'conhecimento_id' => ['required', 'exists:conhecimentos,id'],
@@ -159,46 +160,13 @@ class QuestaoController extends Controller
             return back()->withErrors(['payload_json' => 'O JSON precisa ser um array de questões.']);
         }
 
-        $importadas = 0;
-
-        DB::transaction(function () use ($lista, $dados, &$importadas): void {
-            foreach ($lista as $item) {
-                if (empty($item['enunciado']) || empty($item['alternativas']) || ! is_array($item['alternativas']) || empty($item['gabarito'])) {
-                    continue;
-                }
-
-                $alternativas = Questao::normalizarAlternativas($item['alternativas']);
-                if (count($alternativas) < 2) {
-                    continue;
-                }
-
-                Questao::create([
-                    'conhecimento_id' => $dados['conhecimento_id'],
-                    'banca_id'        => $dados['banca_id'] ?? null,
-                    'ano'             => $item['ano'] ?? null,
-                    'orgao'           => $item['orgao'] ?? null,
-                    'enunciado'       => $item['enunciado'],
-                    'alternativas'    => $alternativas,
-                    'gabarito'        => strtoupper(trim((string) $item['gabarito'])),
-                    'comentario'      => $item['comentario'] ?? null,
-                    'dificuldade'     => $item['dificuldade'] ?? 'MEDIO',
-                    'causa_erro_padrao' => $this->causaErroImportada($item['causa_erro_padrao'] ?? $item['causa_erro'] ?? $item['causa_raiz'] ?? null),
-                ]);
-
-                $importadas++;
-            }
-        });
+        $importadas = $questoes->importar(
+            $lista,
+            (int) $dados['conhecimento_id'],
+            isset($dados['banca_id']) ? (int) $dados['banca_id'] : null,
+        );
 
         return back()->with('sucesso', "{$importadas} questões importadas em lote com sucesso!");
-    }
-
-    private function causaErroImportada(mixed $valor): string
-    {
-        return match (strtoupper(trim((string) $valor))) {
-            'PEGADINHA', 'PEGADINHA_BANCA' => CausaErro::PEGADINHA_BANCA->value,
-            'ATENCAO', 'ATENÇÃO' => CausaErro::ATENCAO->value,
-            default => CausaErro::LACUNA_TEORICA->value,
-        };
     }
 
     public function responder(Request $request, Questao $questao, MotorRevisaoService $motor, CicloService $ciclo): RedirectResponse|JsonResponse

@@ -6,8 +6,9 @@ use Illuminate\Support\ServiceProvider;
 use App\Enums\CausaErro;
 use App\Models\Banca;
 use App\Models\Conhecimento;
+use App\Models\Flashcard;
 use App\Models\Objetivo;
-use App\Services\DiagnosticoService;
+use App\Models\RegistroErro;
 use Illuminate\Support\Facades\View;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,13 +26,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        View::composer(['layouts.app', 'flashcards.*', 'questoes.*', 'conhecimentos.*', 'estudar.*', 'erros.*'], function ($view): void {
+        // O layout precisa apenas de indicadores de navegação. Não execute o
+        // diagnóstico completo aqui: ele recalcula a agenda e pode redistribuir
+        // revisões durante o carregamento de qualquer página.
+        View::composer('layouts.app', function ($view): void {
             $objetivo = Objetivo::with('banca')->where('ativo', true)->first();
-            $resumo = app(DiagnosticoService::class)->resumoDashboard($objetivo);
+            $resumo = [
+                'tarefas_hoje' => Conhecimento::revisaoVencida()->count(),
+                'flashcards_hoje' => Flashcard::whereDate('proxima_revisao', '<=', today())->count(),
+                'erros_pendentes' => RegistroErro::where('superado', false)->count(),
+            ];
+
+            $view->with(compact('objetivo', 'resumo'));
+        });
+
+        View::composer(['flashcards.*', 'questoes.*', 'conhecimentos.*', 'estudar.*', 'erros.*'], function ($view): void {
+            $objetivo = Objetivo::with('banca')->where('ativo', true)->first();
 
             $view->with([
                 'objetivo'   => $objetivo,
-                'resumo'     => $resumo,
                 'topicos'    => Conhecimento::with('pai')->whereNotNull('parent_id')->orderBy('titulo')->get(),
                 'bancas'     => Banca::orderBy('nome')->get(),
                 'causasErro' => CausaErro::cases(),

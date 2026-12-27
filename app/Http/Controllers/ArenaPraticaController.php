@@ -14,6 +14,7 @@ use App\Models\Questao;
 use App\Models\RegistroErro;
 use App\Services\CicloService;
 use App\Services\MotorRevisaoService;
+use App\Services\ArenaPraticaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ use Illuminate\View\View;
 
 class ArenaPraticaController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ArenaPraticaService $arena): View
     {
         $bancaId = $request->filled('banca_id') ? $request->integer('banca_id') : null;
         $ano = $request->filled('ano') ? $request->integer('ano') : null;
@@ -34,45 +35,7 @@ class ArenaPraticaController extends Controller
         $dificuldadeMinima = DificuldadeQuestao::tryFrom($request->string('dificuldade_minima')->toString());
         $intercalado = $request->boolean('intercalado');
 
-        $query = Questao::with(['conhecimento.pai.pai.pai', 'banca']);
-
-        if ($bancaId !== null) {
-            $query->where('banca_id', $bancaId);
-        }
-
-        if ($ano !== null) {
-            $query->where('ano', $ano);
-        }
-
-        if ($disciplinaId !== null) {
-            $noSelecionado = Conhecimento::with('filhos.filhos.filhos')->find($disciplinaId);
-            if ($noSelecionado) {
-                $idsFolhas = $noSelecionado->nosFolhaDescendentes()->pluck('id')->all();
-                $query->whereIn('conhecimento_id', $idsFolhas !== [] ? $idsFolhas : [$disciplinaId]);
-            }
-        }
-
-        if ($status === 'ineditas') {
-            $query->where('vezes_resolvidas', 0);
-        } elseif ($status === 'erradas') {
-            $query->whereColumn('vezes_acertadas', '<', 'vezes_resolvidas');
-        }
-        if ($dificuldadeMinima) {
-            $rank = array_search($dificuldadeMinima->value, ['FACIL', 'MEDIO', 'DIFICIL'], true);
-            $query->whereRaw("CASE dificuldade WHEN 'FACIL' THEN 0 WHEN 'MEDIO' THEN 1 WHEN 'DIFICIL' THEN 2 ELSE 1 END >= ?", [$rank]);
-        }
-
-        if ($semelhantes) {
-            $query->withCount(['erros as erros_abertos_count' => fn ($q) => $q->where('superado', false)])
-                ->orderBy('vezes_resolvidas')
-                ->orderBy('erros_abertos_count')
-                ->orderByRaw("CASE dificuldade WHEN 'DIFICIL' THEN 2 WHEN 'MEDIO' THEN 1 ELSE 0 END DESC")
-                ->orderByDesc('id');
-        } else {
-            $query->latest();
-        }
-        $questoes = $query->limit(60)->get();
-        $questoes->each(fn (Questao $questao) => $questao->setAttribute('alternativas_exibicao', $questao->alternativasEmbaralhadas()));
+        $questoes = $arena->questoes(compact('bancaId', 'ano', 'disciplinaId', 'status', 'semelhantes', 'dificuldadeMinima'));
 
         if ($intercalado && $questoes->count() > 1) {
             $questoes = $this->intercalarQuestoes($questoes);
