@@ -139,11 +139,8 @@ class DiagnosticoService
         $ordenadas = $this->motor->ordenarRevisoesAtrasadas($vencidas, $objetivo);
 
         $planoHoje = $this->motor->planoHojeRedistribuido($objetivo, null, $modoCarga);
-        if ($planoHoje !== null && $planoHoje !== []) {
-            $filtradas = $ordenadas->whereIn('id', $planoHoje)->values();
-            if ($filtradas->isNotEmpty()) {
-                return $filtradas->take($limite)->values();
-            }
+        if ($planoHoje !== null) {
+            return $ordenadas->whereIn('id', $planoHoje)->take($limite)->values();
         }
 
         return $ordenadas->take($limite)->values();

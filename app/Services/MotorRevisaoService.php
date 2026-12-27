@@ -11,6 +11,7 @@ use App\Models\Flashcard;
 use App\Models\Objetivo;
 use App\Models\ObjetivoItem;
 use App\Models\RegistroErro;
+use App\Models\RevisaoAgenda;
 use App\Enums\CausaErro;
 use App\Models\SessaoPratica;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,7 @@ class MotorRevisaoService
         $conhecimento->ultimo_estudo = $sessao->data_pratica ?? $hoje;
         $conhecimento->ultima_interacao_real = now();
         $conhecimento->origem_status = $sessao->tipo === TipoSessao::REVISAO_ATIVA ? 'REVISAO' : 'USUARIO';
+        $this->concluirAgendasDoConhecimento($conhecimento);
 
         // RN02 (Parte 1): Estudo teórico sem bateria de questões
         if ($sessao->tipo === TipoSessao::TEORIA && $sessao->total_questoes === 0) {
@@ -263,9 +265,9 @@ class MotorRevisaoService
     /**
      * Ordena revisões vencidas de forma determinística conforme RN06:
      * 1. atraso absoluto em dias (mais atrasada primeiro)
-     * 2. existência de erros_pendentes_count (com erro antes de sem erro)
-     * 3. atraso relativo (dias_atraso / max(1, intervalo_dias)) DESC
-     * 4. peso no objetivo ativo DESC
+     * 2. peso no objetivo ativo DESC
+     * 3. existência de erros_pendentes_count (com erro antes de sem erro)
+     * 4. atraso relativo (dias_atraso / max(1, intervalo_dias)) DESC
      * 5. conhecimentos.id ASC
      *
      * @param Collection<int, Conhecimento> $acumuladas
@@ -293,6 +295,12 @@ class MotorRevisaoService
                 return $diasAtrasoB <=> $diasAtrasoA;
             }
 
+            $pesoA = (int) ($pesos[$a->id] ?? 1);
+            $pesoB = (int) ($pesos[$b->id] ?? 1);
+            if ($pesoA !== $pesoB) {
+                return $pesoB <=> $pesoA;
+            }
+
             $temErrosA = (int) ($a->erros_pendentes_count ?? 0) > 0;
             $temErrosB = (int) ($b->erros_pendentes_count ?? 0) > 0;
             if ($temErrosA !== $temErrosB) {
@@ -303,12 +311,6 @@ class MotorRevisaoService
             $atrasoRelativoB = $diasAtrasoB / max(1, (int) $b->intervalo_dias);
             if ($atrasoRelativoA !== $atrasoRelativoB) {
                 return $atrasoRelativoB <=> $atrasoRelativoA;
-            }
-
-            $pesoA = (int) ($pesos[$a->id] ?? 0);
-            $pesoB = (int) ($pesos[$b->id] ?? 0);
-            if ($pesoA !== $pesoB) {
-                return $pesoB <=> $pesoA;
             }
 
             return $a->id <=> $b->id;
@@ -346,7 +348,7 @@ class MotorRevisaoService
 
         $filaOrdenada = $this->ordenarRevisoesAtrasadas($acumuladas, $objetivo, $hoje)->values();
 
-        if ($acumuladas->count() <= $tetoHoje) {
+        if ($acumuladas->isEmpty()) {
             Cache::put(
                 $chavePlano,
                 $filaOrdenada->pluck('id')->all(),
@@ -364,6 +366,9 @@ class MotorRevisaoService
         $janelaDias = $this->calcularJanelaRedistribuicao($objetivo, $hoje);
 
         $fila = $filaOrdenada->all();
+        $pesosObjetivo = $objetivo
+            ? ObjetivoItem::where('objetivo_id', $objetivo->id)->pluck('peso', 'conhecimento_id')
+            : collect();
 
         $capacidades = $this->calcularCapacidadesDiarias($objetivo, $hoje, $janelaDias, count($fila), $tetoHoje);
 
@@ -384,6 +389,20 @@ class MotorRevisaoService
                 // A fila global já está ordenada; manter o consumo sequencial
                 // garante que dia_trabalho seja sempre o prefixo de dia_livre.
                 $escolhido = array_shift($fila);
+
+                if ($objetivo) {
+                    $peso = (int) ($pesosObjetivo[$escolhido->id] ?? 1);
+                    RevisaoAgenda::updateOrCreate(
+                        ['objetivo_id' => $objetivo->id, 'conhecimento_id' => $escolhido->id],
+                        [
+                            'data_vencimento' => $escolhido->proxima_revisao,
+                            'data_planejada' => $dataAlvo,
+                            'peso_snapshot' => max(1, $peso),
+                            'status' => 'PENDENTE',
+                            'concluida_em' => null,
+                        ]
+                    );
+                }
 
                 $agendamentos[] = [$escolhido, $dataAlvo];
                 $qtdDia++;
@@ -406,6 +425,14 @@ class MotorRevisaoService
             }
         }
 
+        if ($objetivo) {
+            $planoHoje = RevisaoAgenda::pendentes()
+                ->where('objetivo_id', $objetivo->id)
+                ->whereDate('data_planejada', $hoje)
+                ->pluck('conhecimento_id')
+                ->all();
+        }
+
         Cache::put(
             $chavePlano,
             $planoHoje,
@@ -426,6 +453,13 @@ class MotorRevisaoService
     public function planoHojeRedistribuido(?Objetivo $objetivo = null, ?Carbon $hoje = null, string $modoCarga = 'dia_livre'): ?array
     {
         $hoje = $hoje ?? today();
+        if ($objetivo) {
+            return RevisaoAgenda::pendentes()
+                ->where('objetivo_id', $objetivo->id)
+                ->whereDate('data_planejada', $hoje)
+                ->pluck('conhecimento_id')
+                ->all();
+        }
         $plano = Cache::get($this->chavePlanoRedistribuicao($objetivo, $hoje, $modoCarga));
 
         return is_array($plano) ? $plano : null;
@@ -482,6 +516,20 @@ class MotorRevisaoService
             ->pluck('total', 'proxima_revisao')
             ->mapWithKeys(fn ($qtd, $dt) => [Carbon::parse((string) $dt)->toDateString() => (int) $qtd]);
 
+        if ($objetivo) {
+            $agendadas = RevisaoAgenda::pendentes()
+                ->where('objetivo_id', $objetivo->id)
+                ->whereBetween('data_planejada', [$hoje->copy()->addDay()->toDateString(), $fim->toDateString()])
+                ->toBase()
+                ->selectRaw('data_planejada, COUNT(*) as total')
+                ->groupBy('data_planejada')
+                ->pluck('total', 'data_planejada');
+            foreach ($agendadas as $data => $qtd) {
+                $chave = Carbon::parse((string) $data)->toDateString();
+                $jaAgendadasFuturo[$chave] = (int) ($jaAgendadasFuturo[$chave] ?? 0) + (int) $qtd;
+            }
+        }
+
         $capacidades = [];
         for ($offset = 0; $offset < $janelaDias; $offset++) {
             $chave = $hoje->copy()->addDays($offset)->toDateString();
@@ -510,5 +558,12 @@ class MotorRevisaoService
         ksort($capacidades);
 
         return $capacidades;
+    }
+
+    private function concluirAgendasDoConhecimento(Conhecimento $conhecimento): void
+    {
+        RevisaoAgenda::pendentes()
+            ->where('conhecimento_id', $conhecimento->id)
+            ->update(['status' => 'CONCLUIDA', 'concluida_em' => now()]);
     }
 }

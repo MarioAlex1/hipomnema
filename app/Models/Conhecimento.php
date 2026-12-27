@@ -86,6 +86,11 @@ class Conhecimento extends Model
         return $this->hasMany(RegistroErro::class, 'conhecimento_id');
     }
 
+    public function revisaoAgendas(): HasMany
+    {
+        return $this->hasMany(RevisaoAgenda::class, 'conhecimento_id');
+    }
+
     /**
      * RN07: Apenas nós-folha (sem filhos) entram na fila de estudo/revisão diária.
      */
