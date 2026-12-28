@@ -122,11 +122,15 @@ class CicloService
     }
 
     /**
-     * Monta o ciclo com os 4 próximos blocos priorizando a data planejada
-     * e intercalando disciplinas para favorecer a prática intercalada.
+     * Monta o ciclo com até $limite blocos. Primeiro entram os tópicos novos
+     * do edital; quando eles acabam, o espaço restante é ocupado pelas
+     * revisões vencidas. Assim o ciclo continua útil depois de zerar o edital.
+     *
+     * @return array{limite:int, novos:int, revisoes:int, total:int, sem_conteudo:bool}
      */
-    public function sincronizarComCronograma(Objetivo $objetivo, int $limite = 4): void
+    public function sincronizarComCronograma(Objetivo $objetivo, int $limite = 4): array
     {
+        $limite = max(1, min(4, $limite));
         $itensPendentes = $objetivo->itens()
             ->with('conhecimento.pai')
             ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
@@ -135,58 +139,54 @@ class CicloService
             ->orderBy('ordem')
             ->get();
 
-        $selecionados = $this->intercalarPorDisciplina(
+        $novosSelecionados = $this->intercalarPorDisciplina(
             $itensPendentes,
             fn ($item) => $this->disciplinaRaizId($item->conhecimento)
         )->take($limite)->values();
 
-        DB::transaction(function () use ($objetivo, $selecionados, $limite): void {
+        $idsNovos = $novosSelecionados->pluck('conhecimento_id');
+        $revisoesRestantes = collect();
+        if ($novosSelecionados->count() < $limite) {
+            $revisoesRestantes = Conhecimento::with('pai')
+                ->revisaoVencida()
+                ->when($idsNovos->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $idsNovos))
+                ->orderBy('proxima_revisao')
+                ->orderBy('intervalo_dias')
+                ->limit($limite - $novosSelecionados->count())
+                ->get();
+        }
+
+        $selecionados = $novosSelecionados->concat($revisoesRestantes)->values();
+
+        DB::transaction(function () use ($objetivo, $selecionados): void {
             CicloBloco::where('objetivo_id', $objetivo->id)->delete();
 
             if ($selecionados->isNotEmpty()) {
                 foreach ($selecionados as $idx => $item) {
-                    $conhecimento = $item->conhecimento;
+                    $ehRevisao = $item instanceof Conhecimento;
+                    $conhecimento = $ehRevisao ? $item : $item->conhecimento;
                     $isEspecifico = str_starts_with($conhecimento?->pai?->titulo ?? '', 'Específicos');
-                    $minutosMeta = ($isEspecifico || ($item->peso ?? 0) >= 4) ? 75 : 60;
+                    $minutosMeta = $ehRevisao ? 45 : (($isEspecifico || ($item->peso ?? 0) >= 4) ? 75 : 60);
 
                     CicloBloco::create([
                         'objetivo_id'        => $objetivo->id,
-                        'conhecimento_id'    => $item->conhecimento_id,
+                        'conhecimento_id'    => $conhecimento->id,
                         'ordem'              => $idx + 1,
                         'minutos_meta'       => $minutosMeta,
                         'minutos_feitos'     => 0,
                         'concluido_na_volta' => false,
                     ]);
                 }
-
-                return;
-            }
-
-            // Fallback de consolidação: todos iniciados -> usa as 4 revisões mais urgentes intercaladas (apenas nós-folha)
-            $revisoes = Conhecimento::with('pai')
-                ->folhas()
-                ->orderByRaw('CASE WHEN proxima_revisao IS NULL THEN 1 ELSE 0 END')
-                ->orderBy('proxima_revisao')
-                ->orderBy('intervalo_dias')
-                ->limit($limite)
-                ->get();
-
-            $revisoesIntercaladas = $this->intercalarPorDisciplina(
-                $revisoes,
-                fn (Conhecimento $c) => $this->disciplinaRaizId($c)
-            );
-
-            foreach ($revisoesIntercaladas as $idx => $conhecimento) {
-                CicloBloco::create([
-                    'objetivo_id'        => $objetivo->id,
-                    'conhecimento_id'    => $conhecimento->id,
-                    'ordem'              => $idx + 1,
-                    'minutos_meta'       => 45,
-                    'minutos_feitos'     => 0,
-                    'concluido_na_volta' => false,
-                ]);
             }
         });
+
+        return [
+            'limite'       => $limite,
+            'novos'        => $novosSelecionados->count(),
+            'revisoes'     => $revisoesRestantes->count(),
+            'total'        => $selecionados->count(),
+            'sem_conteudo' => $selecionados->isEmpty(),
+        ];
     }
 
     /**

@@ -269,9 +269,21 @@
 
             @if ($cicloBlocos->isEmpty())
                 <p class="text-sm text-slate-500 dark:text-slate-400 py-2">
-                    Nenhum bloco configurado no ciclo. Clique em <strong>Configurar Ciclo</strong> para montar sua sequência.
+                    @if (($cicloDisponibilidade['total'] ?? 0) === 0)
+                        Não há mais tópicos novos nem revisões vencidas disponíveis. O edital e a fila de revisões estão em dia.
+                    @else
+                        Nenhum bloco configurado no ciclo. Clique em <strong>Configurar Ciclo</strong> para montar sua sequência.
+                    @endif
                 </p>
             @else
+                @if (! $blocoAtual)
+                    <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                        Esta volta do ciclo foi concluída. Você pode reiniciá-la ou configurar uma nova composição.
+                        @if (($cicloDisponibilidade['total'] ?? 0) === 0)
+                            Não há mais tópicos novos nem revisões vencidas disponíveis no momento.
+                        @endif
+                    </div>
+                @endif
                 @if ($blocoAtual)
                     @php
                         $pctAtual = min(100, (int) round(($blocoAtual->minutos_feitos / max(1, $blocoAtual->minutos_meta)) * 100));

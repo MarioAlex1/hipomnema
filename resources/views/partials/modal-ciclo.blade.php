@@ -97,12 +97,20 @@
         <!-- Rodapé -->
         <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-4">
-                <button type="button" onclick="confirmarSincronizarCicloAjax()"
-                    title="Substitui os blocos atuais pelos 4 próximos conteúdos do cronograma intercalando disciplinas"
-                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                    <span id="texto-sincronizar-ciclo">Sincronizar 4 próximos</span>
-                </button>
+                <div class="inline-flex items-center gap-1.5">
+                    <label for="ciclo-limite-sincronizar" class="text-xs text-slate-500 dark:text-slate-400">Montar com</label>
+                    <select id="ciclo-limite-sincronizar" class="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs px-1.5 py-1 outline-none">
+                        @foreach ([1, 2, 3, 4] as $quantidade)
+                            <option value="{{ $quantidade }}">{{ $quantidade }} {{ $quantidade === 1 ? 'bloco' : 'blocos' }}</option>
+                        @endforeach
+                    </select>
+                    <button type="button" onclick="confirmarSincronizarCicloAjax()"
+                        title="Substitui os blocos atuais pela quantidade escolhida de conteúdos novos e revisões vencidas"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span id="texto-sincronizar-ciclo">Sincronizar</span>
+                    </button>
+                </div>
 
                 <button type="button" onclick="confirmarReiniciarVoltaCiclo()"
                     class="text-xs font-medium text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300 transition">
@@ -496,14 +504,14 @@
             clearTimeout(sincronizarTimeout);
             sincronizarTimeout = setTimeout(() => {
                 sincronizarConfirmando = false;
-                if (textoEl) textoEl.textContent = 'Sincronizar 4 próximos';
+                if (textoEl) textoEl.textContent = 'Sincronizar';
             }, 3500);
             return;
         }
 
         clearTimeout(sincronizarTimeout);
         sincronizarConfirmando = false;
-        if (textoEl) textoEl.textContent = 'Sincronizar 4 próximos';
+        if (textoEl) textoEl.textContent = 'Sincronizar';
         await sincronizarCicloAjax();
     }
 
@@ -513,8 +521,10 @@
             method: 'POST',
             headers: {
                 'Accept': 'application/json',
+                'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': CICLO_CSRF
-            }
+            },
+            body: JSON.stringify({ limite: Number(document.getElementById('ciclo-limite-sincronizar')?.value || 4) })
         });
 
         if (resp.ok) {
@@ -524,7 +534,7 @@
             cicloEditandoId = null;
             filtrarOpcoesAdicionarCiclo();
             renderizarBlocosCiclo();
-            mostrarStatusCiclo('Sincronizado (4 blocos)');
+            mostrarStatusCiclo(data.mensagem || `Sincronizado (${data.blocos.length} blocos)`);
         } else {
             mostrarStatusCiclo('Erro ao sincronizar', true);
         }

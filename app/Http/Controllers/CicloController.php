@@ -176,18 +176,34 @@ class CicloController extends Controller
 
     public function sincronizar(Request $request, CicloService $ciclo): RedirectResponse|JsonResponse
     {
+        $dados = $request->validate([
+            'limite' => ['nullable', 'integer', 'min:1', 'max:4'],
+        ]);
         $objetivo = Objetivo::where('ativo', true)->firstOrFail();
-        $ciclo->sincronizarComCronograma($objetivo, 4);
+        $resultado = $ciclo->sincronizarComCronograma($objetivo, (int) ($dados['limite'] ?? 4));
+        $mensagem = $resultado['sem_conteudo']
+            ? 'Não há mais tópicos novos nem revisões vencidas disponíveis para este ciclo.'
+            : sprintf(
+                'Ciclo atualizado com %d %s%s.',
+                $resultado['total'],
+                $resultado['total'] === 1 ? 'bloco' : 'blocos',
+                $resultado['revisoes'] > 0
+                    ? ' (' . $resultado['novos'] . ' novos e ' . $resultado['revisoes'] . ' revisões)'
+                    : ''
+            ) . ($resultado['total'] < $resultado['limite']
+                ? ' Só há ' . $resultado['total'] . ' ' . ($resultado['total'] === 1 ? 'conteúdo disponível' : 'conteúdos disponíveis') . ' agora.'
+                : '');
 
         if ($request->expectsJson()) {
             return response()->json([
                 'sucesso'  => true,
-                'mensagem' => 'Ciclo sincronizado com os 4 próximos tópicos intercalados!',
+                'mensagem' => $mensagem,
+                'resultado' => $resultado,
                 'blocos'   => $this->blocosSerializados($objetivo->id),
             ]);
         }
 
-        return back()->with('sucesso', 'Ciclo sincronizado com os 4 próximos tópicos do cronograma!');
+        return back()->with('sucesso', $mensagem);
     }
 
     public function pular(Request $request, CicloBloco $bloco, CicloService $ciclo): RedirectResponse|JsonResponse

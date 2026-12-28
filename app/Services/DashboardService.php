@@ -60,6 +60,7 @@ class DashboardService
         $hojeSomenteRevisao = ! $hojeDiaLivre && ! $this->cronograma->diaPermiteConteudoNovo($hoje, $rotinaSemanal);
         $metasHoje = $this->metasHoje($objetivo, $modoCarga, $hojeDiaLivre, $hojeSomenteRevisao, $adiados);
         $itensCiclo = $this->itensCiclo($objetivo);
+        $cicloDisponibilidade = $this->disponibilidadeCiclo($objetivo);
         $semana = $this->semana($objetivo, $resumo, $rotinaSemanal, $hoje);
         $novosAtrasados = $this->novosAtrasados($objetivo, $hoje);
         $diasComSessao = SessaoPratica::toBase()
@@ -84,6 +85,7 @@ class DashboardService
             'blocoAtual'         => $blocoAtual,
             'cicloBlocos'        => $objetivo?->cicloBlocos ?? collect(),
             'itensCiclo'         => $itensCiclo,
+            'cicloDisponibilidade' => $cicloDisponibilidade,
             'semanaDias'         => $semana,
             'atrasadosTotal'     => $novosAtrasados + (int) ($resumo['revisoes_vencidas'] ?? 0),
             'sequenciaDias'      => $sequenciaDias,
@@ -157,6 +159,19 @@ class DashboardService
             ->whereIn('conhecimento_id', $objetivo->cicloBlocos->pluck('conhecimento_id'))
             ->get()
             ->keyBy('conhecimento_id');
+    }
+
+    /** @return array{novos:int, revisoes:int, total:int} */
+    private function disponibilidadeCiclo(?Objetivo $objetivo): array
+    {
+        $novos = $objetivo
+            ? $objetivo->itens()
+                ->whereHas('conhecimento', fn ($q) => $q->folhas()->where('estado_dominio', EstadoDominio::NAO_INICIADO))
+                ->count()
+            : 0;
+        $revisoes = Conhecimento::revisaoVencida()->count();
+
+        return ['novos' => $novos, 'revisoes' => $revisoes, 'total' => $novos + $revisoes];
     }
 
     private function novosAtrasados(?Objetivo $objetivo, Carbon $hoje): int
