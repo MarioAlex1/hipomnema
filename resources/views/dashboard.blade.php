@@ -277,7 +277,7 @@
                 </p>
             @else
                 @if (! $blocoAtual)
-                    <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                    <div class="rounded-lg border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-3 py-2 text-sm text-[var(--status-success)]">
                         Esta volta do ciclo foi concluída. Você pode reiniciá-la ou configurar uma nova composição.
                         @if (($cicloDisponibilidade['total'] ?? 0) === 0)
                             Não há mais tópicos novos nem revisões vencidas disponíveis no momento.
