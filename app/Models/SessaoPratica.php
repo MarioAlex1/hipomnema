@@ -18,7 +18,8 @@ class SessaoPratica extends Model
         'acertos',
         'minutos_liquidos',
         'data_pratica',
-        'processada_em'
+        'processada_em',
+        'arena_checkpoint_id',
     ];
 
     protected function casts(): array

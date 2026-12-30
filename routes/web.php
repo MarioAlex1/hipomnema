@@ -26,6 +26,7 @@ Route::post('/cronograma/redistribuir', [CronogramaController::class, 'redistrib
 
 Route::get('/pratica', [ArenaPraticaController::class, 'index'])->name('pratica.index');
 Route::post('/pratica/responder', [ArenaPraticaController::class, 'responder'])->name('pratica.responder');
+Route::post('/pratica/sessao/checkpoint', [ArenaPraticaController::class, 'registrarCheckpoint'])->name('pratica.checkpoint');
 Route::post('/praticas', [PraticaController::class, 'store'])->name('praticas.store');
 Route::post('/revisoes/redistribuir', [DashboardController::class, 'redistribuirRevisoes'])->name('revisoes.redistribuir');
 Route::post('/ciclo/{bloco}/registrar', [CicloController::class, 'registrar'])->name('ciclo.registrar');

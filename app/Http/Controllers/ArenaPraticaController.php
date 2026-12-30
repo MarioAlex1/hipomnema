@@ -7,11 +7,13 @@ namespace App\Http\Controllers;
 use App\Enums\CausaErro;
 use App\Enums\DificuldadeQuestao;
 use App\Enums\EstadoDominio;
+use App\Enums\TipoSessao;
 use App\Models\Banca;
 use App\Models\Conhecimento;
 use App\Models\Objetivo;
 use App\Models\Questao;
 use App\Models\RegistroErro;
+use App\Models\SessaoPratica;
 use App\Services\CicloService;
 use App\Services\MotorRevisaoService;
 use App\Services\ArenaPraticaService;
@@ -25,6 +27,32 @@ use Illuminate\View\View;
 
 class ArenaPraticaController extends Controller
 {
+    public function registrarCheckpoint(Request $request): JsonResponse
+    {
+        $dados = $request->validate([
+            'checkpoint_id' => ['required', 'uuid'],
+            'minutos' => ['required', 'integer', 'min:0', 'max:1440'],
+            'questoes' => ['nullable', 'integer', 'min:0'],
+            'acertos' => ['nullable', 'integer', 'min:0', 'lte:questoes'],
+        ]);
+
+        abort_if(($dados['minutos'] ?? 0) === 0 && ($dados['questoes'] ?? 0) === 0, 422);
+
+        $sessao = SessaoPratica::firstOrCreate(
+            ['arena_checkpoint_id' => $dados['checkpoint_id']],
+            [
+                'conhecimento_id' => null,
+                'tipo' => TipoSessao::QUESTOES,
+                'total_questoes' => $dados['questoes'] ?? 0,
+                'acertos' => $dados['acertos'] ?? 0,
+                'minutos_liquidos' => $dados['minutos'],
+                'data_pratica' => today(),
+            ]
+        );
+
+        return response()->json(['registrado' => $sessao->wasRecentlyCreated]);
+    }
+
     public function index(Request $request, ArenaPraticaService $arena): View
     {
         $bancaId = $request->filled('banca_id') ? $request->integer('banca_id') : null;
@@ -245,10 +273,8 @@ class ArenaPraticaController extends Controller
      */
     private function intercalarQuestoes(Collection $questoes): Collection
     {
-        $grupos = $questoes->groupBy('conhecimento_id')
-            ->map(fn (Collection $g) => $g->shuffle()->values())
-            ->shuffle()
-            ->values();
+        // Ordem estável para a sessão poder ser restaurada após atualizar a página.
+        $grupos = $questoes->groupBy('conhecimento_id')->values();
 
         $resultado = collect();
         $indice = 0;

@@ -286,12 +286,107 @@
     <script>
         const ARENA_CSRF = @json(csrf_token());
         const ARENA_CAUSAS = @json(collect($causasErro)->map(fn ($c) => ['value' => $c->value, 'label' => $c->label()])->values());
+        const ARENA_CHECKPOINT_URL = @json(route('pratica.checkpoint'));
+        const ARENA_SESSION_KEY = 'hipomnema_arena_' + new URLSearchParams(location.search).toString();
+        const ARENA_QUESTION_IDS = [...document.querySelectorAll('[data-arena-index]')].map(el => el.id);
         let arenaRespondidas = 0;
         let arenaAcertos = 0;
         let arenaSegundos = 0;
         let arenaTimerRodando = false;
         let arenaTimerModo = 'livre';
         let arenaLimiteSegundos = {{ max(1, $questoes->count() * 3) * 60 }};
+        let arenaRespostaIds = [];
+        let arenaStoredResponses = {};
+        let arenaMinutosCheckpoint = 0;
+        let arenaPendingSeconds = 0;
+        let arenaCheckpointBusy = false;
+        let arenaCheckpointId = null;
+
+        function salvarEstadoArena() {
+            localStorage.setItem(ARENA_SESSION_KEY, JSON.stringify({
+                questionIds: ARENA_QUESTION_IDS,
+                current: [...document.querySelectorAll('[data-arena-index]')].findIndex(el => !el.classList.contains('hidden')),
+                answered: arenaRespostaIds,
+                correct: arenaAcertos,
+                seconds: arenaSegundos,
+                mode: arenaTimerModo,
+                limit: arenaLimiteSegundos,
+                running: arenaTimerRodando,
+                savedAt: Date.now(),
+                checkpointMinutes: arenaMinutosCheckpoint,
+                responses: arenaStoredResponses,
+                pendingSeconds: arenaPendingSeconds,
+                checkpointId: arenaCheckpointId
+            }));
+        }
+
+        async function registrarMinutoArena() {
+            if (arenaPendingSeconds < 60 || arenaCheckpointBusy) return;
+            arenaCheckpointBusy = true;
+            const minutos = Math.floor(arenaPendingSeconds / 60);
+            arenaCheckpointId ||= crypto.randomUUID();
+            try {
+                const response = await fetch(ARENA_CHECKPOINT_URL, {
+                    method: 'POST', keepalive: true,
+                    headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': ARENA_CSRF},
+                    body: JSON.stringify({checkpoint_id: arenaCheckpointId, minutos, questoes: 0, acertos: 0})
+                });
+                if (!response.ok) throw new Error('checkpoint');
+                arenaPendingSeconds -= minutos * 60;
+                arenaMinutosCheckpoint += minutos;
+                arenaCheckpointId = null;
+                salvarEstadoArena();
+            } catch (_) {
+                // O tempo continua salvo localmente para tentar novamente.
+            } finally {
+                arenaCheckpointBusy = false;
+            }
+        }
+
+        try {
+            const saved = JSON.parse(localStorage.getItem(ARENA_SESSION_KEY) || 'null');
+            if (saved && JSON.stringify(saved.questionIds) === JSON.stringify(ARENA_QUESTION_IDS)) {
+                arenaSegundos = Number(saved.seconds) || 0;
+                arenaTimerModo = saved.mode || 'livre';
+                arenaLimiteSegundos = Number(saved.limit) || arenaLimiteSegundos;
+                arenaMinutosCheckpoint = Number(saved.checkpointMinutes) || 0;
+                arenaPendingSeconds = Math.max(0, arenaSegundos - arenaMinutosCheckpoint * 60);
+                arenaPendingSeconds = Number(saved.pendingSeconds ?? arenaPendingSeconds);
+                arenaCheckpointId = saved.checkpointId || null;
+                arenaStoredResponses = saved.responses || {};
+                arenaAcertos = Number(saved.correct) || 0;
+                arenaRespostaIds = Array.isArray(saved.answered) ? saved.answered : [];
+                arenaRespondidas = arenaRespostaIds.length;
+                const artigos = [...document.querySelectorAll('[data-arena-index]')];
+                artigos.forEach((article, index) => {
+                    const answered = arenaRespostaIds.includes(article.id);
+                    article.classList.toggle('hidden', index !== Math.max(0, Math.min(saved.current || 0, artigos.length - 1)));
+                    if (answered) {
+                        article.querySelectorAll('input, select').forEach(input => input.disabled = true);
+                        article.querySelector('#btn-arena-responder-' + article.id.replace('arena-questao-', ''))?.classList.add('hidden');
+                        article.querySelector('[data-arena-next]')?.classList.remove('hidden');
+                        const savedAnswer = arenaStoredResponses[article.id];
+                        if (savedAnswer) {
+                            article.querySelectorAll('.arena-alt-label').forEach(label => {
+                                if (label.dataset.letra === savedAnswer.gabarito) label.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-500/15');
+                                else if (!savedAnswer.acertou && label.dataset.letra === savedAnswer.marcada) label.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-500/15');
+                            });
+                            const feedback = article.querySelector('[id^="arena-feedback-"]');
+                            feedback.classList.remove('hidden');
+                            feedback.textContent = savedAnswer.mensagem || (savedAnswer.acertou ? 'Resposta correta.' : 'Resposta registrada com erro.');
+                        }
+                    }
+                });
+                document.getElementById('arena-placar').textContent = `${arenaRespondidas} respondidas · ${arenaAcertos} acertos`;
+                if (artigos.length) {
+                    const atual = Math.max(0, Math.min(saved.current || 0, artigos.length - 1));
+                    document.getElementById('arena-progresso').textContent = `Questão ${atual + 1} de ${artigos.length}`;
+                    document.getElementById('arena-progresso-barra').style.width = `${((atual + 1) / artigos.length) * 100}%`;
+                }
+                arenaTimerRodando = false;
+            }
+        } catch (_) { localStorage.removeItem(ARENA_SESSION_KEY); }
+        atualizarTimerArena();
 
         function formatarDuracaoArena(seg) {
             const total = Math.max(0, seg);
@@ -375,12 +470,16 @@
                 return;
             }
             arenaTimerRodando = !arenaTimerRodando;
+            salvarEstadoArena();
             atualizarTimerArena();
         }
 
         setInterval(() => {
             if (!arenaTimerRodando) return;
             arenaSegundos++;
+            arenaPendingSeconds++;
+            salvarEstadoArena();
+            if (arenaPendingSeconds >= 60) registrarMinutoArena();
             if (arenaTimerModo === 'inverso' && arenaSegundos >= arenaLimiteSegundos) {
                 arenaSegundos = arenaLimiteSegundos;
                 arenaTimerRodando = false;
@@ -448,6 +547,17 @@
             }
 
             const data = await resp.json();
+            arenaStoredResponses['arena-questao-' + questaoId] = {
+                acertou: data.acertou, marcada: data.marcada, gabarito: data.gabarito,
+                mensagem: data.mensagem, comentario: data.comentario,
+                checkpointId: crypto.randomUUID()
+            };
+            fetch(ARENA_CHECKPOINT_URL, {
+                method: 'POST', keepalive: true,
+                headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': ARENA_CSRF},
+                body: JSON.stringify({checkpoint_id: arenaStoredResponses['arena-questao-' + questaoId].checkpointId,
+                    minutos: 0, questoes: 1, acertos: data.acertou ? 1 : 0})
+            }).catch(() => {});
 
             form.querySelectorAll('.arena-alt-label').forEach(label => {
                 const letra = label.dataset.letra;
@@ -474,6 +584,7 @@
                 fb.className += 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-500/15 dark:border-rose-500/30 dark:text-rose-300';
             }
             arenaRespondidas++;
+            arenaRespostaIds.push('arena-questao-' + questaoId);
 
             let html = `<p class="font-semibold">${escapeHtmlArena(data.mensagem)}</p>`;
             if (data.comentario) {
@@ -508,6 +619,7 @@
             document.getElementById('arena-stats-' + questaoId).textContent = `Resolvida ${data.vezes_resolvidas}x (${data.vezes_acertadas} acertos)`;
             document.getElementById('arena-placar').textContent = `${arenaRespondidas} respondidas · ${arenaAcertos} acertos`;
             atualizarTimerArena();
+            salvarEstadoArena();
 
             btn.disabled = false;
             btn.classList.add('hidden');
@@ -568,12 +680,14 @@
                 document.getElementById('arena-progresso').textContent = `Questão ${indiceAtual + 2} de ${artigos.length}`;
                 document.getElementById('arena-progresso-barra').style.width = `${((indiceAtual + 2) / artigos.length) * 100}%`;
                 proximo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                salvarEstadoArena();
                 return;
             }
 
             document.getElementById('arena-progresso').textContent = 'Sessão concluída';
             document.getElementById('arena-progresso-barra').style.width = '100%';
             atual.innerHTML = `<div class="py-10 text-center space-y-3"><h2 class="text-xl font-bold">Sessão concluída</h2><p class="text-sm text-slate-500">${arenaRespondidas} respondidas · ${arenaAcertos} acertos</p><a href="${location.pathname + location.search}" class="inline-flex px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold">Recomeçar sessão</a></div>`;
+            localStorage.removeItem(ARENA_SESSION_KEY);
         }
 
         function escapeHtmlArena(str) {
