@@ -924,11 +924,18 @@
         async function responderQuestaoAjax(e, questaoId) {
             e.preventDefault();
             const form = e.target;
+            const btn = document.getElementById('btn-responder-' + questaoId);
+
+            // Escolher uma alternativa apenas marca o rádio. A resposta só é
+            // registrada quando o botão "Responder" é acionado explicitamente.
+            // Isso também evita o envio implícito ao pressionar Enter sobre uma
+            // alternativa.
+            if (e.submitter !== btn) return false;
+
             const marcadaEl = form.querySelector('input[name="marcada"]:checked');
             if (!marcadaEl) return false;
 
             const causaEl = form.querySelector('select[name="causa_raiz"]');
-            const btn = document.getElementById('btn-responder-' + questaoId);
             btn.disabled = true;
 
             const resp = await fetch(form.action, {
